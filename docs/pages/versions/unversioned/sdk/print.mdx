@@ -186,3 +186,27 @@ const { uri } = await Print.printToFileAsync({
 ```
 
 有关更多细节，请参阅 MDN 上的 [`@page` 文档](https://developer.mozilla.org/en-US/docs/Web/CSS/@page)。
+
+<a id="paper-size" />
+
+## 纸张尺寸
+
+**在 iOS 上**，打印对话框初始使用打印机的默认纸张，通常是 US Letter 或 A4，并缩放每一页以适应纸张。要以其他纸张开始，例如 4 × 6 英寸卡片，请将 `preferredPaperSize` 设为以点（1/72 英寸）为单位的纸张尺寸。用户选择打印机时，对话框会选取该打印机最匹配该尺寸的纸张，用户仍可以选择其他纸张。如果用户改选其他打印机，对话框就不再使用 `preferredPaperSize`。
+
+同时将 `width` 和 `height` 设为与纸张形状相同的页面尺寸。否则，HTML 会先渲染为 US Letter 页面，然后缩小以适合纸张。
+
+```js
+await Print.printAsync({
+  html,
+  width: 576,
+  height: 384,
+  margins: { top: 0, right: 0, bottom: 0, left: 0 },
+  preferredPaperSize: { width: 432, height: 288 },
+});
+```
+
+用户选择打印机前，对话框会提供固定的标准纸张列表，并保留其默认纸张。
+
+传入 `printerUrl` 后，`printAsync` 会直接打印，不打开对话框。作业会使用打印机上最匹配 `preferredPaperSize` 的纸张。
+
+**在 Android 上**，打印对话框也初始使用打印机的默认纸张。提供 `preferredPaperSize` 时，对话框会初始使用与该尺寸最匹配的 [标准纸张尺寸](https://developer.android.com/reference/android/print/PrintAttributes.MediaSize)，即尺寸相差不超过一点的纸张，或能容纳指定尺寸的最小纸张。例如，`{ width: 595, height: 842 }` 会选择 A4。Android 应用无法读取打印机的纸张列表。如果打印机没有所选纸张，对话框会保留打印机的默认纸张。

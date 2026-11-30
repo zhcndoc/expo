@@ -1,0 +1,95 @@
+---
+title: 在 Expo Simulators 上运行 Expo 或 React Native 应用
+sidebar_title: Expo 和 React Native
+description: 在远程 Android 或 iOS 模拟器上安装 Expo 或 React Native 的开发构建或发布构建，并使用 Fast Refresh、组件检查和性能分析功能。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+
+Expo Simulators 的所有功能都适用于 Expo 和 React Native 应用。使用 Expo Build 或自己的计算机创建模拟器构建，然后在会话中安装。连接到 Metro 的开发构建还支持 Fast Refresh 和 agent-device 的 React Native 功能。
+
+<a id="choose-a-build" />
+
+## 选择构建类型
+
+| 目标 | 构建类型 | 指南 |
+| ----------------------------------------- | ------------------------------------ | -------------------------------------------------------------------- |
+| 通过 Fast Refresh 查看源码改动 | 连接到 Metro 的开发构建 | [迭代代码](/eas/simulators/how-to/iterate-on-your-code/) |
+| 检查固定版本的构建产物或收集证据 | 发布构建 | [安装应用](/eas/simulators/how-to/install-your-app/) |
+| 测试没有自定义原生代码的项目 | Expo Go | [Expo Go](/eas/simulators/works-with/expo-go/) |
+
+发布构建包含构建时的 JavaScript。即使连接到 Metro，也仍使用发布时嵌入的 bundle。
+
+<a id="expo-projects" />
+
+## Expo 项目
+
+Expo 项目已满足 EAS CLI 的要求。将项目关联到 Expo Services 一次：
+
+<Terminal cmd={['$ eas init']} />
+
+`eas init` 会将 Expo Services 项目 ID 添加到应用配置。然后通过应用来源启动会话：
+
+<Terminal
+  cmd={[
+    '$ eas build --platform ios --profile remote-device --non-interactive',
+    '$ eas simulator:start --platform ios --type agent-device --build-id <build-id> --name "Release build review" --non-interactive',
+  ]}
+/>
+
+`remote-device` 配置在 Android 上需要 APK 构建类型，在 iOS 上需要 `ios.simulator: true`。参阅 [构建与模拟器兼容的应用](/eas/simulators/how-to/install-your-app/#build-a-simulator-compatible-app)。
+
+<a id="react-native-projects-without-expo" />
+
+## 未使用 Expo 的 React Native 项目
+
+EAS CLI 从当前目录查找 Expo Services 项目。它需要 **package.json** 以及包含项目 ID 的应用配置。如果项目还没有应用配置，请在仓库根目录添加：
+
+```json app.json
+{
+  "expo": {
+    "name": "my-app",
+    "slug": "my-app",
+    "extra": {
+      "eas": {
+        "projectId": "<project-id>"
+      }
+    }
+  }
+}
+```
+
+如果使用 REST API，将项目 ID 作为 `appId` 传入。这种方式无需读取仓库中的文件。参阅 [Expo Simulators REST API](/eas/simulators/reference/rest-api/)。
+
+<a id="use-react-native-features" />
+
+## 使用 React Native 功能
+
+agent-device 为 React Native 应用提供以下功能：
+
+- 检查 React 组件、props 和 Hooks
+- 分析 React 渲染性能，例如缓慢的提交和重新渲染
+- 通过 Metro 的 Chrome DevTools Protocol（CDP）执行 JavaScript
+
+组件检查和渲染性能分析需要 Metro 和 React DevTools 连接。在 React Native 0.87 及更高版本中，将 `agent-react-devtools` 添加为开发依赖，并运行一次 `npx agent-react-devtools init`。执行 JavaScript 只需要 Metro。使用这些功能时，请保持 Metro 运行。要查看与版本匹配的说明，请通过会话读取 agent-device 的帮助：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest help react-native',
+    '$ eas simulator:exec npx agent-device@latest help react-devtools',
+  ]}
+/>
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="需要在应用中添加库吗？">
+
+已安装的应用可直接执行获取快照、按下控件、输入文字、截屏和读取日志等设备级操作，无需为项目添加库。
+
+</Collapsible>
+
+</FAQ>

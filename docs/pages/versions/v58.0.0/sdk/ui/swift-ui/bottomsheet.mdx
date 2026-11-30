@@ -199,7 +199,7 @@ export default function BottomSheetFitsContentExample() {
 
 默认情况下，工作表使用系统的半透明材质背景（iOS 26 上为 Liquid Glass）。在 `Group` 上使用 [`presentationBackground`](modifiers/#presentationbackgroundstyle) 修饰符来自定义工作表背景，同时工作表也不会再使用该半透明材质。它接受任何 `ShapeStyle`：纯色、材质或渐变
 
-> **info** iOS 26 会将材质（例如 `{ type: 'material', material: 'ultraThin' }`）渲染为纯色，而不是半透明模糊效果。请选择在不透明状态下也清晰易读的背景
+> **info** 在 iOS 26 及更高版本上，向 `presentationBackground` 修饰符传入材质（例如 `{ type: 'material', material: 'ultraThin' }`）会渲染为纯色。若要显示半透明模糊效果，请使用 [`presentationBackground` 属性](#translucent-material-background)。
 
 > **info** 建议优先使用 `presentationBackground`，而不是在工作表内容上使用 `background` 修饰符。`background` 位于内容自身背景的后面，因此 `Form` 或 `List` 会覆盖它，并且当工作表在不同 detent 之间移动时，颜色显示也不一致。`presentationBackground` 会直接设置工作表表面的颜色，因此在每个 detent 下都能保持一致。当内容为 `Form` 或 `List` 时，还应添加 [`scrollContentBackground('hidden')`](modifiers/#scrollcontentbackgroundvisible)，以便工作表颜色透过分组背景显示
 
@@ -265,11 +265,84 @@ export default function BottomSheetBackgroundColorExample() {
 
 </ComponentExample>
 
+<a id="translucent-material-background" />
+
+### 半透明材质背景
+
+使用 `presentationBackground` 属性让视图填满整个面板。这对应 SwiftUI 的 [`presentationBackground(alignment:content:)`](<https://developer.apple.com/documentation/swiftui/view/presentationbackground(alignment:content:)>)。在 iOS 26 及更高版本上，该视图中的材质会保持半透明模糊效果。
+
+<ComponentExample
+  title="BottomSheetMaterialExample.tsx"
+  src="/static/images/expo-ui/examples/bottomsheet-material-ios-light.webp"
+  darkSrc="/static/images/expo-ui/examples/bottomsheet-material-ios-dark.webp"
+  alt="停在中间高度的底部面板，背景为超薄材质，显示 Translucent sheet background">
+
+```tsx
+import { useState } from 'react';
+import {
+  Host,
+  BottomSheet,
+  Button,
+  Group,
+  Rectangle,
+  Text,
+} from '@expo/ui/swift-ui';
+import {
+  foregroundStyle,
+  padding,
+  presentationDetents,
+} from '@expo/ui/swift-ui/modifiers';
+
+export default function BottomSheetMaterialExample() {
+  const [isPresented, setIsPresented] = useState(false);
+
+  return (
+    <Host style={{ flex: 1 }}>
+      <BottomSheet
+        isPresented={isPresented}
+        onIsPresentedChange={setIsPresented}
+        anchor={
+          <Button
+            label="Open sheet"
+            onPress={() => setIsPresented(true)}
+          />
+        }
+        presentationBackground={
+          <Rectangle
+            modifiers={[
+              foregroundStyle({
+                type: 'material',
+                material: 'ultraThin',
+              }),
+            ]}
+          />
+        }>
+        <Group
+          modifiers={[
+            presentationDetents(['medium']),
+            padding({ all: 20 }),
+          ]}>
+          <Text>Translucent sheet background</Text>
+        </Group>
+      </BottomSheet>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
 ### 颜色方案
 
 底部弹窗默认跟随设备的浅色或深色外观。若要改用应用的外观，请将 [`preferredColorScheme`](modifiers/#preferredcolorschemecolorscheme) 修饰器添加到 `Group`。`Host` 的 `colorScheme` 属性会更改弹窗内容的外观，但不会更改其背景。
 
-```tsx BottomSheetColorSchemeExample.tsx
+<ComponentExample
+  title="BottomSheetColorSchemeExample.tsx"
+  src="/static/images/expo-ui/examples/bottomsheet-color-scheme-ios-light.webp"
+  darkSrc="/static/images/expo-ui/examples/bottomsheet-color-scheme-ios-dark.webp"
+  alt="停在中间高度的底部面板，深色配色方案下显示白色文字">
+
+```tsx
 import { useState } from 'react';
 import {
   Host,
@@ -316,6 +389,8 @@ export default function BottomSheetColorSchemeExample() {
   );
 }
 ```
+
+</ComponentExample>
 
 ### 带有停靠位置的底部弹窗
 

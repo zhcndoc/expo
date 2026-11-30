@@ -1,21 +1,20 @@
 ---
 title: 通过 .easignore 忽略文件
-description: 了解如何配置 EAS 在构建过程中忽略不必要的文件。
-hideTOC: true
+description: 了解如何配置 Expo Build，以在构建过程中忽略不需要的文件。
 ---
 
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 
-A **.easignore** 文件定义了 [EAS](https://expo.dev/services) 上传项目到 [EAS Build](/build/introduction) 服务器时应忽略哪些文件。
+**.easignore** 文件定义 [Expo Services](https://expo.dev/services) 将项目上传到 [Expo Build](/build/introduction) 服务器时应忽略哪些文件。
 
 > **info** 忽略不必要的文件可以帮助减少应用程序归档大小和上传时间。
 
-默认情况下，[EAS CLI](/build/setup/#install-the-latest-eas-cli) 会参考 [**.gitignore**](https://git-scm.com/docs/gitignore) 文件（如果存在）来确定要忽略哪些文件。如果你创建了 **.easignore** 文件，EAS CLI 会优先使用它而不是 **.gitignore** 文件。创建 **.easignore** 文件时，请包含 **.gitignore** 文件中的所有文件和目录，并添加你想要额外忽略的文件。
+默认情况下，[EAS CLI](/build/setup/#install-the-latest-eas-cli) 会读取 [**.gitignore**](https://git-scm.com/docs/gitignore)（若存在），确定要忽略哪些文件。如果创建 **.easignore**，EAS CLI 会用它代替仓库中所有的 **.gitignore** 文件。创建 **.easignore** 时，请先包含 **.gitignore** 中的所有文件与目录，再添加其他要忽略的文件。
 
 <Step label="1">
 
-在项目根目录下创建一个 **.easignore** 文件。
+在 Git 仓库根目录创建 **.easignore** 文件。
 
 </Step>
 
@@ -24,20 +23,20 @@ A **.easignore** 文件定义了 [EAS](https://expo.dev/services) 上传项目�
 将 **.gitignore** 文件的内容复制到 **.easignore** 文件中。然后，添加任何构建过程中不需要的文件。
 
 ```bash .easignore
-# 将你 .gitignore 文件中的所有内容复制到这里
+# Copy everything from your .gitignore file here
 
-# 忽略 EAS Build 构建你的应用不需要的文件和目录
+# Ignore files and directories that Expo Build doesn't need to build your app
 /docs
 
-# 忽略原生目录（如果你正在使用 EAS Build）
+# Ignore native directories (if you are using Expo Build)
 /android
 /ios
 
-# 忽略测试覆盖率报告
+# Ignore test coverage reports
 /coverage
 ```
 
-如果你的项目不包含 **android** 和 **ios** 目录，[EAS Build 将运行 Prebuild](/workflow/continuous-native-generation/#usage-with-eas-build) 以在编译前生成这些原生目录。
+如果你的项目不包含 **android** 和 **ios** 目录，[Expo Build 将运行 Prebuild](/workflow/continuous-native-generation/#usage-with-expo-build) 以在编译前生成这些原生目录。
 
 </Step>
 
@@ -51,9 +50,11 @@ A **.easignore** 文件定义了 [EAS](https://expo.dev/services) 上传项目�
 
 你已成功配置 **.easignore** 文件。
 
+<a id="adding-files-to-your-project-upload-with-easignore" />
+
 ## 使用 .easignore 将文件添加到你的项目上传中
 
-除了忽略 **gitignore** 文件中已有内容之外，你还可以使用 **.easignore** 文件将不在源代码管理中的文件包含到 EAS Build 上传中。如果你有自定义脚本，会在构建前刚刚生成构建过程所需的临时文件，这会很有用。要将不在源代码管理中的文件上传到 EAS Build，请在 **.easignore** 文件中为其添加 `!` 前缀，并保留其余 **.gitignore** 内容。带 `!` 前缀的文件应放在最后，这样它会优先于任何先前会忽略它的规则。
+除了忽略 **gitignore** 文件中已有内容之外，你还可以使用 **.easignore** 文件将不在源代码管理中的文件包含到 Expo Build 上传中。如果你有自定义脚本，会在构建前刚刚生成构建过程所需的临时文件，这会很有用。要将不在源代码管理中的文件上传到 Expo Build，请在 **.easignore** 文件中为其添加 `!` 前缀，并保留其余 **.gitignore** 内容。带 `!` 前缀的文件应放在最后，这样它会优先于任何先前会忽略它的规则。
 
 ```bash .easignore
 # 将你 .gitignore 文件中的所有内容复制到这里
@@ -64,3 +65,30 @@ A **.easignore** 文件定义了 [EAS](https://expo.dev/services) 上传项目�
 # 包含一个不在源代码管理中的文件
 !temp_file.json
 ```
+
+如果文件包含机密值，请使用[文件环境变量](/eas/environment-variables/faq/#can-i-use-file-environment-variables-in-my-expo-services-project)传递该文件，避免把它加入项目归档。
+
+<a id="check-which-files-eas-cli-uploads" />
+
+## 检查 EAS CLI 上传的文件
+
+使用 `eas build:inspect` 的 `archive` 阶段，可将 EAS CLI 会上传的文件复制到电脑上的目录。该命令不会启动构建。
+
+<Terminal cmd={['$ eas build:inspect --platform android --stage archive --output ./eas-archive']} />
+
+- 运行此命令前，使用 `eas login` 登录 Expo 账号。
+- 输出目录不能已存在。加上 `--force` 可以先删除已有输出目录。
+- 在完整 Git 工作流中，请在运行命令之前提交改动。该命令不会提示提交改动。
+
+打开输出目录，确认包含构建所需的文件，并已排除所有应忽略的文件。
+
+<a id="how-eas-cli-applies-easignore" />
+
+## EAS CLI 如何应用 .easignore
+
+- EAS CLI 仅读取 Git 仓库根目录的 **.easignore**。在 monorepo 中，仓库根目录可以是项目目录的上级。
+- 在[无版本控制工作流](/build-reference/project-upload/#no-vcs-workflow)中，EAS CLI 从 `EAS_PROJECT_ROOT` 环境变量指定的目录读取 **.easignore**。如果未设置变量，则从 Git 仓库根目录读取。没有仓库时使用当前目录。
+- 要在项目归档中排除浅克隆的 **.git** 目录，将 `.git` 添加到 **.easignore**。
+- 在[完整 Git 工作流](/build-reference/project-upload/#full-git-workflow)中，EAS CLI 仍会应用 **.easignore** 并从克隆中删除匹配的文件。由于 Expo Build 中的项目与当前提交不再一致，EAS CLI 会显示警告。要隐藏此警告，请将 `EAS_SUPPRESS_REQUIRE_COMMIT_EASIGNORE_WARNING` 环境变量设为 `1`。
+
+各工作流上传的文件见 [EAS CLI 如何上传项目](/build-reference/project-upload/)。

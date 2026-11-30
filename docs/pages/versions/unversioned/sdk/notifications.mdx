@@ -35,7 +35,7 @@ import { PlatformTags } from '~/ui/components/Tag/PlatformTags';
 
 - 为特定日期或从现在起的某个时间安排一次性通知
 - 以某个时间间隔安排重复通知（或在 iOS 上按日历日期匹配）
-- 获取并设置应用角标图标数字
+- 管理应用图标角标，各平台的 [行为有所不同](#app-icon-badges)
 - 获取原生设备推送令牌，以便你可以使用 FCM（适用于 Android）和 APNs（适用于 iOS）发送推送通知
 - 获取 Expo 推送令牌，以便你可以使用 [Expo Push Service](/push-notifications/sending-notifications/) 发送推送通知
 - 监听前台和后台中的传入通知
@@ -118,19 +118,19 @@ export default function App() {
         alignItems: 'center',
         justifyContent: 'space-around',
       }}>
-      <Text>你的 expo 推送令牌：{expoPushToken}</Text>
+      <Text>Your expo push token: {expoPushToken}</Text>
       <Text>{`Channels: ${JSON.stringify(
         channels.map(c => c.id),
         null,
         2
       )}`}</Text>
       <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <Text>标题：{notification && notification.request.content.title} </Text>
-        <Text>正文：{notification && notification.request.content.body}</Text>
-        <Text>数据：{notification && JSON.stringify(notification.request.content.data)}</Text>
+        <Text>Title: {notification && notification.request.content.title} </Text>
+        <Text>Body: {notification && notification.request.content.body}</Text>
+        <Text>Data: {notification && JSON.stringify(notification.request.content.data)}</Text>
       </View>
       <Button
-        title="按下以安排通知"
+        title="Press to schedule a notification"
         onPress={async () => {
           await schedulePushNotification();
         }}
@@ -143,7 +143,7 @@ async function schedulePushNotification() {
   await Notifications.scheduleNotificationAsync({
     content: {
       title: "You've got mail! 📬",
-      body: '这里是通知正文',
+      body: 'Here is the notification body',
       data: { data: 'goes here', test: { test1: 'more data' } },
     },
     trigger: {
@@ -158,7 +158,7 @@ async function registerForPushNotificationsAsync() {
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('myNotificationChannel', {
-      name: '显示权限提示所需的渠道',
+      name: 'A channel is needed for the permissions prompt to appear',
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#FF231F7C',
@@ -175,9 +175,9 @@ async function registerForPushNotificationsAsync() {
     alert('Failed to get push token for push notification!');
     return;
   }
-  // 了解更多关于 projectId：
+  // Learn more about projectId:
   // https://docs.expo.dev/push-notifications/push-notifications-setup/#configure-projectid
-  // 此处使用的是 EAS projectId。
+  // Expo Services projectId is used here.
   try {
     const projectId =
       Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
@@ -354,7 +354,7 @@ export default function App() {
 
 ### 应用配置
 
-要配置 `expo-notifications`，请在应用配置（**app.json** 或 **app.config.js**）中使用内置的 [配置插件](/config-plugins/introduction/)，用于 [EAS Build](/build/introduction) 或通过 `npx expo run:[android|ios]`。该插件允许你配置以下在运行时无法设置、且需要构建新的应用二进制文件才能生效的属性：
+要配置 `expo-notifications`，请在应用配置（**app.json** 或 **app.config.js**）中使用内置的 [配置插件](/config-plugins/introduction/)，用于 [Expo Build](/build/introduction) 或通过 `npx expo run:[android|ios]`。该插件允许你配置以下在运行时无法设置、且需要构建新的应用二进制文件才能生效的属性：
 
 <ConfigPluginProperties
   properties={[
@@ -637,6 +637,16 @@ await Notifications.scheduleNotificationAsync({
 在 iOS 上，通知类别还允许你进一步自定义通知。对于每个类别，你可以设置用户可执行的交互操作，并配置诸如用户为你的应用关闭通知预览时显示的占位文本等内容。
 
 ## 平台特定指南
+
+<a id="app-icon-badges" />
+
+### 应用图标角标
+
+Android 的应用图标角标依赖活动通知、启动器和用户设置。启动器可以显示圆点、数字或隐藏角标。Android 无法独立于通知设置应用图标的角标计数。
+
+通知的 [`badge`](#notificationcontentinput) 值提供计数，通知渠道的 [`showBadge`](#notificationchannel) 设置允许显示角标。应用图标是否显示数字取决于启动器。参阅 [Android 通知角标指南](https://developer.android.com/develop/ui/views/notifications/badges)。
+
+在 Android 上，无论角标是否可见，[`getBadgeCountAsync()`](#getbadgecountasync) 始终返回 `0`。[`setBadgeCountAsync()`](#setbadgecountasyncbadgecount-options) 对于非零计数返回 `false`。设置为 `0` 会清除应用的通知并返回 `true`。
 
 ### 处理通知渠道&ensp;<PlatformTags platforms={['android 8+']} />
 

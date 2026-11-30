@@ -1,6 +1,6 @@
 ---
 title: 使用图像选择器
-description: 本教程将学习如何使用 Expo Image Picker。
+description: 在本教程中，了解如何使用 Expo Image Picker 从媒体库选择图片，并让 React Native 应用在 Android、iOS 和 Web 上显示它。
 hasVideoLink: true
 ---
 
@@ -11,11 +11,11 @@ import { Step } from '~/ui/components/Step';
 import { Tabs, Tab } from '~/ui/components/Tabs';
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-React Native 通过 `<View>`、`<Text>`、`<Pressable>` 等内置组件作为标准构成元素提供支持。这里要实现的是从设备的媒体图库中选择图片的功能。仅靠核心组件无法实现这一点，因此需要借助库为应用添加此功能。
+React Native 提供 `<View>`、`<Text>` 和 `<Pressable>` 等内置组件作为基本构建单元。现在要实现从设备媒体库选择图片的功能，这需要在核心组件之外引入一个库。
 
-我们将使用 Expo SDK 的库 [`expo-image-picker`](/versions/latest/sdk/imagepicker)。
+我们将使用 [Expo SDK](/versions/latest/) 提供的 [`expo-image-picker`](/versions/latest/sdk/imagepicker) 库。
 
-> `expo-image-picker` 提供了访问系统 UI 的能力，用于从设备的媒体库中选择图片和视频。
+> `expo-image-picker` 提供对系统界面的访问，可从设备媒体库选择图片和视频。
 
 <VideoBoxLink
   videoId="iEQZU58naS8"
@@ -50,7 +50,7 @@ React Native 通过 `<View>`、`<Text>`、`<Pressable>` 等内置组件作为标
 
 ## 从设备的媒体图库中选择图片
 
-`expo-image-picker` 提供了 `launchImageLibraryAsync()` 方法，用于显示系统 UI，以便从设备的媒体库中选择图片或视频。我们将使用上一章中创建的 primary 主题按钮，从设备的媒体库中选择图片，并创建一个用于启动设备图片库的函数来实现此功能。
+`expo-image-picker` 提供 `launchImageLibraryAsync()` 方法，用于打开系统界面并从设备媒体库选择图片或视频。我们会创建一个调用该方法的函数，再将它绑定到上一章创建的主按钮。
 
 在 **src/app/(tabs)/index.tsx** 中导入 `expo-image-picker` 库，并在 `Index` 组件中创建 `pickImageAsync()` 函数。
 
@@ -60,113 +60,49 @@ React Native 通过 `<View>`、`<Text>`、`<Pressable>` 等内置组件作为标
 /* @tutinfo `ImagePicker` をインポートします。 */ import * as ImagePicker from 'expo-image-picker';/* @end */
 
 export default function Index() {
-  /* @tutinfo 向 `launchImageLibraryAsync()` 传递图片选择器选项 */
+  /* @tutinfo `launchImageLibraryAsync()` に画像ピッカーのオプションを渡します */
   const pickImageAsync = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
+    const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
       quality: 1,
     });
 
     if (!result.canceled) {
-      /* @tutinfo 如果选择了图片，将其信息输出到终端窗口。 */
+      /* @tutinfo 画像が選択された場合、その情報をターミナルウィンドウに出力します。 */
       console.log(result);
       /* @end */
     } else {
-      /* @tutinfo 如果用户没有选择图片，则显示警告。 */
-      alert('你没有选择任何图片。');
+      /* @tutinfo ユーザーが画像を選択しなかった場合、アラートを表示します。 */
+      alert('You did not select any image.');
       /* @end */
     }
   };
   /* @end */
 
-  // ...其余代码保持不变
+  // ...rest of the code remains same
 }
 ```
 
 让我们确认一下上面这段代码的作用。
 
-- `launchImageLibraryAsync()` 接受一个用于指定各种选项的对象。这个对象是 [`ImagePickerOptions`](/versions/latest/sdk/imagepicker/#imagepickeroptions) 对象，需要在调用该方法时传入。
-- 将 `allowsEditing` 设为 `true` 后，在 Android 和 iOS 上可以在选择图片时对其进行裁剪。
+- `launchImageLibraryAsync()` 方法接受一个对象来指定选项。调用该方法时传入 [`ImagePickerOptions`](/versions/latest/sdk/imagepicker/#imagepickeroptions) 对象。
+- `allowsEditing` 设为 `true` 时，用户可以在 Android 和 iOS 上选图时裁剪图片。Web 上会打开浏览器文件选择器，直接选择图片。
 
 </Step>
 
 <Step label="3">
 
-## 更新按钮组件
+<a id="ボタンを画像ピッカーに接続する" />
 
-按下 primary 按钮时，从 `Button` 组件调用 `pickImageAsync()` 函数。在 **src/components/button.tsx** 中更新 `Button` 组件的 `onPress` 属性。
+## 将按钮连接到图片选择器
 
-{/* prettier-ignore */}
-```tsx src/components/button.tsx
-import { StyleSheet, View, Pressable, Text } from 'react-native';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-
-type Props = {
-  label: string;
-  theme?: 'primary';
-  /* @tutinfo 定义 `onPress` 属性的类型。 */
-  onPress?: () => void;
-  /* @end */
-};
-
-export default function Button({ label, theme, /* @tutinfo 传递该属性，以便从父组件触发处理方法。 */onPress/* @end */ }: Props) {
-  if (theme === 'primary') {
-    return (
-      <View
-        style={[
-          styles.buttonContainer,
-          { borderWidth: 4, borderColor: '#ffd33d', borderRadius: 18 },
-        ]}>
-        <Pressable style={[styles.button, { backgroundColor: '#fff' }]} onPress={/* @tutinfo */onPress/* @end */}>
-          <FontAwesome name="picture-o" size={18} color="#25292e" style={styles.buttonIcon} />
-          <Text style={[styles.buttonLabel, { color: '#25292e' }]}>{label}</Text>
-        </Pressable>
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.buttonContainer}>
-      <Pressable style={styles.button} onPress={() => alert('You pressed a button.')}>
-        <Text style={styles.buttonLabel}>{label}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  buttonContainer: {
-    width: 320,
-    height: 68,
-    marginHorizontal: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 3,
-  },
-  button: {
-    borderRadius: 10,
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  buttonIcon: {
-    paddingRight: 8,
-  },
-  buttonLabel: {
-    color: '#fff',
-    fontSize: 16,
-  },
-});
-```
-
-在 **src/app/(tabs)/index.tsx** 中，将 `pickImageAsync()` 函数添加到第一个 `<Button>` 的 `onPress` 属性中。
+上一章创建的 `Button` 组件已经接受 `onPress` 属性。在 **src/app/(tabs)/index.tsx** 中，将 `pickImageAsync()` 函数传给第一个 `<Button>` 的 `onPress` 属性。
 
 {/* prettier-ignore */}
 ```tsx src/app/(tabs)/index.tsx
-import { View, StyleSheet } from 'react-native';
+import { Platform, View, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 
 import Button from '@/components/button';
@@ -176,7 +112,7 @@ const PlaceholderImage = require('@/assets/images/background-image.png');
 
 export default function Index() {
   const pickImageAsync = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
+    const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
       quality: 1,
@@ -185,20 +121,20 @@ export default function Index() {
     if (!result.canceled) {
       console.log(result);
     } else {
-      alert('你没有选择任何图片。');
+      alert('You did not select any image.');
     }
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.imageContainer}>
         <ImageViewer imgSource={PlaceholderImage} />
       </View>
       <View style={styles.footerContainer}>
-        <Button theme="primary" label="选择一张照片" onPress={/* @tutinfo 添加这个。 */pickImageAsync/* @end */} />
-        <Button label="使用这张照片" />
+        <Button theme="primary" label="Choose a photo" onPress={/* @tutinfo `alert()` 関数を `pickImageAsync` に置き換えます。 */pickImageAsync/* @end */} />
+        <Button label="Use this photo" onPress={() => alert('You pressed a button.')} />
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -210,6 +146,7 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     flex: 1,
+    paddingTop: Platform.select({ web: 96, default: 20 }),
   },
   footerContainer: {
     flex: 1 / 3,
@@ -256,17 +193,18 @@ const styles = StyleSheet.create({
 {
   "assets": [
     {
-      "assetId": "99D53A1F-FEEF-40E1-8BB3-7DD55A43C8B7/L0/001",
+      "assetId": null,
       "base64": null,
       "duration": null,
       "exif": null,
-      "fileName": "IMG_0004.JPG",
-      "fileSize": 2548364,
-      "height": 1669,
+      "fileName": null,
+      "fileSize": 1117716,
+      "height": 804,
       "mimeType": "image/jpeg",
+      "pairedVideoAsset": null,
       "type": "image",
-      "uri": "file:///data/user/0/host.exp.exponent/cache/ExperienceData/%2540anonymous%252FStickerSmash-13f21121-fc9d-4ec6-bf89-bf7d6165eb69/ImagePicker/ea574eaa-f332-44a7-85b7-99704c22b402.jpeg",
-      "width": 1668
+      "uri": "file:///Users/your-username/Library/Developer/CoreSimulator/Devices/5119422D-B277-4A92-A3A7-486CE7DAE180/data/Containers/Data/Application/31FB73D4-CBA3-4A39-B487-10D01CE6E8DD/Library/Caches/ImagePicker/DAA4F160-F5D7-41EC-B8CE-7AD0E52EA6BD.jpg",
+      "width": 1205
     }
   ],
   "canceled": false
@@ -281,10 +219,14 @@ const styles = StyleSheet.create({
 {
   "assets": [
     {
-      "fileName": "some-image.png",
-      "height": 720,
-      "mimeType": "image/png",
-      "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABQAA"
+      "file": {},
+      "fileName": "test-photo.jpg",
+      "fileSize": 104756,
+      "height": 1600,
+      "mimeType": "image/jpeg",
+      "type": "image",
+      "uri": "blob:http://localhost:8081/b139661f-8776-484e-a838-165e95a9a84c",
+      "width": 1200
     }
   ],
   "canceled": false
@@ -311,11 +253,12 @@ const styles = StyleSheet.create({
 
 {/* prettier-ignore */}
 ```tsx src/app/(tabs)/index.tsx
-import { View, StyleSheet } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-/* @tutinfo 从 `react` 导入 `useState` 钩子。*/
+/* @tutinfo `react` から `useState` フックをインポートします。*/
 import { useState } from 'react';
 /* @end */
+import { Platform, View, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
 
 import Button from '@/components/button';
 import ImageViewer from '@/components/image-viewer';
@@ -323,38 +266,38 @@ import ImageViewer from '@/components/image-viewer';
 const PlaceholderImage = require('@/assets/images/background-image.png');
 
 export default function Index() {
-  /* @tutinfo 创建一个 state 变量，用于保存所选图片的值。 */
+  /* @tutinfo 選択された画像の値を保持する state 変数を作成します。 */
   const [selectedImage, setSelectedImage] = useState<string | undefined>(undefined);
   /* @end */
 
   const pickImageAsync = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
+    const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
       quality: 1,
     });
 
     if (!result.canceled) {
-      /* @tutinfo 从 `assets` 数组中获取第一个 uri。并且一次只会选择一张图片，所以这里不需要修改。 */
+      /* @tutinfo `assets` 配列から最初の uri を取得します。また、一度に選択される画像は 1 つだけなので、ここを変更する必要はありません。 */
       setSelectedImage(result.assets[0].uri);
       /* @end */
     } else {
-      alert('你没有选择任何图片。');
+      alert('You did not select any image.');
     }
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.imageContainer}>
-        /* @tutinfo 将所选图片的 URI 传递给 `ImageViewer` 组件。 */
+        /* @tutinfo 選択された画像の URI を `ImageViewer` コンポーネントに渡します。 */
         <ImageViewer imgSource={PlaceholderImage} selectedImage={selectedImage} />
         /* @end */
       </View>
       <View style={styles.footerContainer}>
-        <Button theme="primary" label="选择一张照片" onPress={pickImageAsync} />
-        <Button label="使用这张照片" />
+        <Button theme="primary" label="Choose a photo" onPress={pickImageAsync} />
+        <Button label="Use this photo" onPress={() => alert('You pressed a button.')} />
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -366,6 +309,7 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     flex: 1,
+    paddingTop: Platform.select({ web: 96, default: 20 }),
   },
   footerContainer: {
     flex: 1 / 3,
@@ -382,22 +326,22 @@ const styles = StyleSheet.create({
 
 {/* prettier-ignore */}
 ```tsx src/components/image-viewer.tsx
-import { ImageSourcePropType, StyleSheet } from 'react-native';
-import { Image } from 'expo-image';
+import { StyleSheet } from 'react-native';
+import { Image, type ImageSource } from 'expo-image';
 
 type Props = {
-  imgSource: ImageSourcePropType;
+  imgSource: ImageSource;
   /* @tutinfo */
   selectedImage?: string;
   /* @end */
 };
 
-export default function ImageViewer({ imgSource, /* @tutinfo 传递 `selectedImage` 属性。*/selectedImage/* @end */ }: Props) {
-  /* @tutinfo 如果所选图片不为 null，则显示来自设备的图片；否则显示占位图片。 */
+export default function ImageViewer({ imgSource, /* @tutinfo `selectedImage` プロパティを渡します。*/selectedImage/* @end */ }: Props) {
+  /* @tutinfo `selectedImage` に値がある場合は、デバイスからの画像を表示します。それ以外の場合は、プレースホルダー画像を表示します。 */
   const imageSource = selectedImage ? { uri: selectedImage } : imgSource;
   /* @end */
 
-  /* @tutinfo 用 `imageSource` 替换 `imgSource`。 */
+  /* @tutinfo `imgSource` を `imageSource` に置き換えます。 */
   return <Image source={imageSource} style={styles.image} />;
   /* @end */
 }
@@ -411,11 +355,11 @@ const styles = StyleSheet.create({
 });
 ```
 
-在上面的代码片段中，Image 组件使用条件运算符加载图片源。所选图片是一个 [`uri` 字符串](https://reactnative.dev/docs/images#network-images)，而不是像占位图片那样的本地资源。
+上述代码中的 `Image` 组件使用条件运算符加载图片源。选中的图片用 [`uri` 字符串](https://reactnative.dev/docs/images#network-images)表示，占位图则使用本地资源。
 
 让我们查看一下应用的效果。
 
-<ContentSpotlight file="tutorial/03-image-picker-demo.mp4" />
+<ContentSpotlight file="tutorial/image-picker-selected-image.mp4" />
 
 > 本教程示例应用中使用的图片来自 [Unsplash](https://unsplash.com)。
 

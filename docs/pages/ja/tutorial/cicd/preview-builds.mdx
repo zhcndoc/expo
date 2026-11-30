@@ -1,7 +1,7 @@
 ---
-title: 'EAS Workflows 为拉取请求创建预览构建'
+title: 'Expo Workflows 为拉取请求创建预览构建'
 sidebar_title: 预览构建
-description: 了解如何使用 EAS Workflows 创建预览构建工作流，用于 Slack 通知或 PR 预览。
+description: 了解如何使用 Expo Workflows 创建预览构建工作流，用于 Slack 通知或 PR 预览。
 ---
 
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
@@ -36,9 +36,9 @@ import { Step } from '~/ui/components/Step';
 
 </Requirement>
 
-<Requirement title="EAS Update の設定">
+<Requirement title="已配置 Expo Update">
 
-EAS Update を設定するには、次のコマンドを実行します。
+要配置 Expo Update，运行：
 
 <Terminal cmd={['$ eas update:configure']} />
 
@@ -48,7 +48,7 @@ EAS Update を設定するには、次のコマンドを実行します。
 
 <Requirement title="プレビュービルドの作成">
 
-PR プレビューアップデートを受け取るには、レビュアーのデバイスに `expo-updates` と EAS Update のチャンネルが組み込まれたプレビュービルドがインストールされている必要があります。作成するには次のコマンドを実行します。
+要接收 PR 预览更新，审阅者设备上需要安装带有 `expo-updates` 和 Expo Update channel 的预览构建。要创建一个：
 
 <Terminal cmd={['$ eas build --profile preview --platform all']} />
 
@@ -132,10 +132,10 @@ jobs:
 
 <Terminal cmd={['$ eas workflow:run .eas/workflows/preview.yml']} />
 
-EAS ダッシュボードでは、このワークフローが[開発ビルド](/ja/tutorial/cicd/development-builds/#フィンガープリントで不要なビルドをスキップする)で実装したものと同じフィンガープリントのパターンをたどっていることが分かります。プレビュービルドを作成するのは初めてなので、Android と iOS のビルドジョブが実行されます。ネイティブコードを変更せずに `main` ブランチへ別のコミットをプッシュした場合は、互換性のあるビルドがすでに存在するため、ワークフローはビルドジョブをスキップします。
+在 Expo 控制台中，可以看到此工作流使用了与[开发构建](/ja/tutorial/cicd/development-builds/#フィンガープリントで不要なビルドをスキップする)相同的指纹模式。由于这是首次创建预览构建，会运行 Android 和 iOS 构建任务。如果未修改原生代码，又向 `main` 分支推送一次提交，工作流会找到兼容的构建产物并跳过构建任务。
 
 <ContentSpotlight
-  alt="互換性のある Android と iOS のビルドがすでに存在するため、fingerprint ジョブと get-build ジョブがビルドジョブをスキップしている EAS Workflows のプレビュー実行。"
+  alt="EAS 工作流预览运行，其中指纹和 get-build 作业会跳过构建作业，因为已存在兼容的 Android 和 iOS 构建。"
   src="/static/images/tutorial/cicd/eas-workflows-preview-fingerprint-skip.png"
   className="max-w-160"
 />
@@ -146,19 +146,19 @@ EAS ダッシュボードでは、このワークフローが[開発ビルド](/
 
 > **info** このセクションは任意です。Slack を使っていない場合は、PR プレビューについての次のセクションまで読み飛ばしてかまいません。
 
-多くのチームは、EAS ダッシュボードを確認しなくてもビルドの状況が分かるように、ビルド通知に Slack を使っています。ビルドが完了（またはスキップ）したとき、事前パッケージ済みの [`slack`](/eas/workflows/pre-packaged-jobs/#slack) ジョブがステータスをチャンネルに投稿します。
+许多团队使用 Slack 发送构建通知，这样团队成员无需查看 Expo 仪表板就能看到构建状态。当构建完成（或跳过）时，[`slack`](/eas/workflows/pre-packaged-jobs/#slack) 预打包任务会将状态发布到某个频道。
 
 <Step label="1">
 
 ### Slack の Webhook URL を作成する
 
-EAS Workflows から Slack のチャンネルにメッセージを送るには、Slack の設定から Webhook URL を取得する必要があります。
+要将 Expo Workflows 中的消息发送到我们的 Slack 频道，我们需要一个来自 Slack 设置的 webhook URL：
 
 1. [api.slack.com/apps](https://api.slack.com/apps) にアクセスして、新しい Slack アプリを作成します（既存のものを使ってもかまいません）。
 2. **Features** の下にある **Incoming Webhooks** を選択し、有効に切り替えます。
 3. **Add New Webhook** をクリックし、通知を投稿するチャンネルを選択します。
 4. Webhook URL をコピーします。`https://hooks.slack.com/services/TD000/B000/XXXXXXXXXX` のような形式です。
-5. この Webhook URL を `SLACK_WEBHOOK_URL` という名前の EAS 環境変数として追加します。EAS ダッシュボードでプロジェクトの [Environment variables](https://expo.dev/accounts/[account]/projects/[project]/environment-variables) ページを開き、`preview` 環境用の変数を作成して、[可視性](/eas/environment-variables/#visibility-settings-for-environment-variables)を **secret** に設定します。この値を読み取る必要があるのは EAS のサーバーだけだからです。[EAS CLI](/eas/environment-variables/manage/) で作成することもできます。
+5. 将 webhook URL 添加为名为 `SLACK_WEBHOOK_URL` 的 Expo Services 环境变量。在 Expo 控制台中打开项目的[环境变量](https://expo.dev/accounts/[account]/projects/[project]/environment-variables)页面，为 `preview` 环境创建变量。因为只需让 Expo 服务器读取，请将其[可见性](/eas/environment-variables/#visibility-settings-for-environment-variables)设置为 **secret**。也可以用 [EAS CLI](/eas/environment-variables/manage/) 创建它。
 
 <Terminal
   cmd={[
@@ -207,10 +207,10 @@ jobs:
 
 <Terminal cmd={['$ eas workflow:run .eas/workflows/preview.yml']} />
 
-EAS ダッシュボードで、`Notify on Slack` ジョブが正常に実行されたことを確認できます。
+在 Expo 仪表板上，我们可以验证 `Notify on Slack` 任务是否成功运行。
 
 <ContentSpotlight
-  alt="Android と iOS のビルドジョブのあとに Notify on Slack ジョブが正常に完了している EAS Workflows のプレビュー実行。"
+  alt="Expo Workflows 预览运行，显示在 Android 和 iOS 构建任务完成后，Notify on Slack 任务成功完成。"
   src="/static/images/tutorial/cicd/eas-workflows-preview-slack-notify-job.png"
   className="max-w-160"
 />
@@ -218,22 +218,22 @@ EAS ダッシュボードで、`Notify on Slack` ジョブが正常に実行さ�
 アプリと連携している Slack のチャンネルでも確認できます。
 
 <ContentSpotlight
-  alt="Expo プロジェクトの Android と iOS のプレビュービルドの完了ステータスを伝える、EAS Workflows が投稿した Slack メッセージ。"
+  alt="Expo Workflows 发送的一条 Slack 消息，显示 Expo 项目的 Android 和 iOS 预览构建完成状态。"
   src="/static/images/tutorial/cicd/eas-workflows-preview-slack-notification.webp"
   className="max-w-90"
 />
 
 </Step>
 
-## EAS Update を使った PR プレビュー
+## 使用 Expo Update 的 PR 预览
 
 PR のレビュアーは差分を読むことはできますが、変更を目で見て確かめたり、デバイス上でテストしたりはできません。
 
 Web チームは、これをデプロイプレビューで解決しています。誰かがプルリクエストを開くと、CI/CD のワークフローがプレビューリンクを生成します。レビュアーはそのリンクを開くだけで、ブランチをチェックアウトせずに変更を確認できます。
 
-モバイルでも、[EAS Update](/eas-update/introduction/) を使って同じことができます。EAS Update は、互換性のあるビルドがすでにインストールされているデバイスへ JavaScript バンドルを配信するので、ネイティブのコンパイル工程を省けます。PR プレビューにアップデートが向いているのは、レビュアーがすぐに開いてテストし、そのまま PR にフィードバックを残せるからです。
+モバイルでも、[Expo Update](/eas-update/introduction/) を使って同じことができます。Expo Update は、互換性のあるビルドがすでにインストールされているデバイスへ JavaScript バンドルを配信するので、ネイティブのコンパイル工程を省けます。PR プレビューにアップデートが向いているのは、レビュアーがすぐに開いてテストし、そのまま PR にフィードバックを残せるからです。
 
-EAS Workflows はこのために、事前パッケージ済みの [`github-comment`](/eas/workflows/pre-packaged-jobs/#github-comment) ジョブを提供しています。アップデートが公開されたあとにプルリクエストへコメントを投稿し、レビュアーが自分のデバイスでアップデートを開けるようリンクや QR コードを渡します。
+Expo Workflows 提供了一个 [`github-comment`](/eas/workflows/pre-packaged-jobs/#github-comment) 预置作业来完成这件事。它会在更新发布后在拉取请求上发表评论，为审阅者提供一个链接或二维码，以便在他们的设备上打开该更新。
 
 <Step label="1">
 
@@ -260,7 +260,7 @@ jobs:
     type: github-comment
 ```
 
-> **important** 上のワークフローをテストする前に、**pr-preview.yml** をコミットして GitHub リポジトリの `main` ブランチにプッシュしてください。**EAS Workflows はデフォルトブランチからワークフローファイルを読み取ります。**
+> **重要** 在测试上述工作流之前，请提交 **pr-preview.yml** 并将其推送到 GitHub 仓库的 `main` 分支。**Expo Workflows 会从默认分支读取工作流文件。**
 
 </Step>
 
@@ -279,10 +279,10 @@ GitHub リポジトリでプルリクエストを作成して、ワークフロ�
   cmdCopy="git add . && git commit -m 'Test PR preview' && git push origin test-preview"
 />
 
-GitHub で `test-preview` から `main` へのプルリクエストを開きます。プルリクエストを作成すると、ワークフローが自動的に実行されます。EAS ダッシュボードでは、まず `publish_preview` ジョブが実行され、それが成功したあとに `comment` ジョブが実行されることを確認できます。
+在 GitHub 上创建一个从 `test-preview` 到 `main` 的拉取请求。创建拉取请求后，工作流会自动运行。在 Expo 控制台中，我们可以确认 `publish_preview` 作业会先运行，随后 `comment` 作业在其成功后运行。
 
 <ContentSpotlight
-  alt="publish_preview ジョブに続いて、アップデートのリンクを GitHub に投稿する comment ジョブが実行されている EAS Workflows のプルリクエストプレビュー実行。"
+  alt="Expo Workflows 拉取请求预览运行，显示 publish_preview 作业，随后是向 GitHub 发布更新链接的 comment 作业。"
   src="/static/images/tutorial/cicd/eas-workflows-preview-pr-publish-comment.png"
   className="max-w-160"
 />
@@ -290,7 +290,7 @@ GitHub で `test-preview` から `main` へのプルリクエストを開きま�
 GitHub のプルリクエストには、デバイスでアップデートをテストするためのリンクまたは QR コードを含んだコメントが表示されるはずです。
 
 <ContentSpotlight
-  alt="提案された変更の EAS Update プレビューへのリンクを含む、EAS Workflows が投稿した GitHub プルリクエストのコメント。"
+  alt="Expo Workflows 发布的 GitHub 拉取请求评论，链接到一个用于提议更改的 Expo Update 预览。"
   src="/static/images/tutorial/cicd/eas-workflows-preview-github-pr-comment.png"
   className="max-w-160"
 />
@@ -304,9 +304,9 @@ GitHub のプルリクエストには、デバイスでアップデートをテ�
 <ProgressTracker
   currentChapterSlug="/tutorial/cicd/preview-builds"
   name="CICD_TUTORIAL"
-  chapterTitle="第 3 章：プレビュービルド"
-  summary="フィンガープリントを使ったプレビュービルドのワークフローを作成し、ビルドのステータスを知らせる Slack 通知を追加し、EAS Update による PR プレビューを設定して、レビュアーがブランチをチェックアウトせずに変更をテストできるようにしました。"
-  nextChapterDescription="次の章では、EAS Workflows のジョブで Maestro によるエンドツーエンドテストを実行する方法を学びます。"
-  nextChapterTitle="E2E テスト"
+  chapterTitle="第 3 章：预览构建"
+  summary="创建了使用指纹的预览构建工作流，添加了报告构建状态的 Slack 通知，并通过 Expo Update 设置拉取请求预览，让审查者无需检出分支即可测试改动。"
+  nextChapterDescription="下一章将介绍如何在 Expo Workflows 任务中用 Maestro 执行端到端测试。"
+  nextChapterTitle="端到端测试"
   nextChapterLink="/ja/tutorial/cicd/e2e-tests"
 />

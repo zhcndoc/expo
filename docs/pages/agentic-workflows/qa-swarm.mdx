@@ -1,0 +1,471 @@
+---
+title: 使用多个 AI 智能体并发测试应用
+sidebar_title: 多智能体 QA
+description: 添加智能体工作流，让多个编码智能体同时在各自的云端模拟器上各测试一条流程，返回一份包含证据的报告。
+---
+
+import { Star06Icon } from '@expo/styleguide-icons/outline/Star06Icon';
+
+import { AgentPrompt } from '~/ui/components/AgentPrompt';
+import { BoxLink } from '~/ui/components/BoxLink';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+
+import { QaSwarmDiagram } from '~/scenes/eas/agentic-workflows/AgenticWorkflowDiagram';
+
+QA Swarm 是一种自动化工作流，多个编码智能体同时测试应用。每个智能体使用自己的云端模拟器并执行一条简短的测试流程。完整测试的耗时由最慢的流程决定。每项测试结论都附带截图和证据站点。
+
+<a id="how-qa-swarm-works" />
+
+## QA Swarm 的运行方式
+
+高亮步骤在 Expo Workflows、Expo Simulators 和 Expo Hosting 上运行：
+
+<QaSwarmDiagram />
+
+1. 你启动工作流。也可以提供一个拉取请求（PR）编号，以便在该 PR 上报告结果。
+2. 工作流为每个平台查找原生代码相同的构建产物，或创建新的构建产物，然后将当前的 JavaScript 添加进去。
+3. 每条并行分支启动自己的 Expo Simulators 会话。分支中的编码智能体按一条流程操作并保存截图。
+4. 各分支部署一个包含测试结论、截图和会话录屏的证据站点。结论为 `PASS` 以外的值时，分支作业失败。
+5. 工作流显示一份包含各分支结论的报告。如果运行时提供了 PR 编号，还会将报告发布到 PR。
+
+每条流程是一个简短的 Markdown 文件。为应用中要测试的每一部分编写一条流程。
+
+<AgentPrompt
+  title="使用 AI 智能体添加 QA Swarm"
+  description="将此提示粘贴到 Claude、Cursor、Codex 或其他智能体中。">
+
+```text wrap
+Add the QA Swarm workflow to my Expo project. Use https://docs.expo.dev/agentic-workflows/qa-swarm.md as the source for each step and each file.
+
+1. Check each step on https://docs.expo.dev/agentic-workflows/setup.md, except the GitHub token step. Do each step that is not done. Use the version of .eas/agents/run-agent.sh for the agent that I name, and the version of .eas/agents/start-session.sh for the controller that I name: agent-device or Argent.
+2. Create each file that the page shows, at the same path and with the same content.
+3. Read my app and write two flows in .eas/qa-flows/ for its most important screens, in the same format as the example flows.
+4. When a step needs a token, an account, or a choice, stop and ask me. Do not print or save a token.
+5. Run `eas workflow:validate .eas/workflows/qa-swarm.yml`.
+6. Commit the files, but do not push them. Tell me which files you added and which commands I must run.
+```
+
+</AgentPrompt>
+
+## 设置你的项目
+
+按照 [为智能体工作流设置项目](/agentic-workflows/setup/) 的步骤完成一次项目设置。QA Swarm 仅在向 PR 发布报告时需要 GitHub 令牌。参阅 [智能体可以做什么](/agentic-workflows/setup/#what-the-agent-can-do)，了解适用于智能体的限制。
+
+<a id="add-the-qa-swarm-workflow" />
+
+## 添加 QA Swarm 工作流
+
+<Step label="1">
+
+<a id="add-the-flows" />
+
+### 添加流程
+
+每条并行分支运行一条流程。在 **.eas/qa-flows** 中以 Markdown 文件添加流程。以下两条示例流程适用于大多数应用：
+
+```md .eas/qa-flows/launch.md|wrap
+Check that the app starts.
+
+1. The app opens on its first screen. Save a screenshot.
+2. Check that the screen shows content, and no error, warning, or empty screen.
+
+Out of scope for this lane: do not tap any element, and do not sign in.
+
+Pass condition: the first screen shows content and no error.
+```
+
+```md .eas/qa-flows/navigation.md|wrap
+Check that each main screen opens.
+
+1. The app opens on its first screen. Find the tab bar or the main menu.
+2. Open each tab or main screen one time. Save a screenshot of each one.
+3. Check that each screen shows content, and no error.
+
+Out of scope for this lane: do not change data. Do not add, edit, or delete items, and do not sign out.
+
+Pass condition: each main screen opens and shows content without an error.
+```
+
+然后为应用的重要部分编写流程。每条流程应简短，并包括以下内容：
+
+- **步骤：** 按顺序描述用户操作，并写出用户会在屏幕上看到的文字。
+- **范围之外的操作：** 智能体必须避开的内容。每条并行分支有自己的模拟器，设备数据彼此隔离。如果应用将数据保存在服务器上，某条流程对数据的更改可能影响同时运行的其他流程。
+- **通过条件：** 获得 `PASS` 结论所需的结果。
+
+名为 **&lt;flow&gt;.android.md** 或 **&lt;flow&gt;.ios.md** 的文件会在对应平台上替换 **&lt;flow&gt;.md**。当某个控件在 Android 和 iOS 上的行为不同时，可使用平台专用文件。
+
+</Step>
+
+<Step label="2">
+
+<a id="add-the-lane-prompt" />
+
+### 添加分支提示
+
+每条分支会将自身的流程和 **agent-output/device.md** 添加到此提示末尾：
+
+```md .eas/agents/qa-lane.md|wrap
+You are one lane of a QA swarm. Other agents test other flows of this app at the same time, each on its own cloud simulator. The app is installed and open on a remote Android Emulator or iOS Simulator. The flow of this lane and the details of the device are at the end of this prompt.
+
+1. Read the flow. Do only the steps of the flow. Do not touch what the flow marks as out of scope.
+2. Run only the shell command in the Device section. If a command is denied, continue with the command of the Device section.
+3. Save a screenshot after each step.
+4. Write the file agent-output/evidence/verdict.md. Line 1 is "PASS: <one sentence>" or "FAIL: <one sentence>". Then list each step, what you did, what you saw, and the names of the screenshots.
+
+Write FAIL when a step fails or when you are not sure. Do not change the files of the project.
+```
+
+</Step>
+
+<Step label="3">
+
+<a id="add-the-lane-script" />
+
+### 添加分支脚本
+
+每条分支运行下面的脚本：
+
+```sh .eas/agents/qa-lane.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${BUILD_ID:?No build. Check the build or repack job of this run.}"
+: "${PLATFORM:?No platform. Set PLATFORM to android or ios in the lane job.}"
+: "${FLOW:?No flow. Set FLOW to the name of a file in .eas/qa-flows.}"
+
+FLOW_FILE=".eas/qa-flows/$FLOW.$PLATFORM.md"
+[ -f "$FLOW_FILE" ] || FLOW_FILE=".eas/qa-flows/$FLOW.md"
+[ -f "$FLOW_FILE" ] || { echo "No flow file for $FLOW. Add .eas/qa-flows/$FLOW.md." >&2; exit 1; }
+
+source .eas/agents/start-session.sh "$PLATFORM" "$BUILD_ID" "QA Swarm: $PLATFORM $FLOW" qa-swarm
+
+{
+  cat .eas/agents/qa-lane.md
+  printf '\n## Flow\n\n'
+  cat "$FLOW_FILE"
+  printf '\n'
+  cat agent-output/device.md
+} > agent-output/prompt.md
+
+env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+  timeout 15m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
+
+[ -s agent-output/evidence/verdict.md ] || echo 'FAIL: The agent did not write a verdict.' > agent-output/evidence/verdict.md
+VERDICT=$(head -n 1 agent-output/evidence/verdict.md)
+
+SITE_URL=$(env -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY \
+  -u CODEX_API_KEY -u CURSOR_API_KEY -u XAI_API_KEY \
+  npx --yes eas-simulator-evidence@0.2.4 run agent-output/evidence --stop \
+  --subject "QA Swarm: $PLATFORM $FLOW" --verdict-file agent-output/evidence/verdict.md \
+  --build-id "$BUILD_ID" --deploy-alias "qa-$PLATFORM-$FLOW-evidence" | tail -n 1)
+
+set-output verdict "$VERDICT"
+set-output site_url "$SITE_URL"
+
+case "$VERDICT" in
+  PASS:*) exit 0 ;;
+  *) exit 1 ;;
+esac
+```
+
+脚本按以下顺序执行任务：
+
+1. 查找对应平台的流程文件。
+2. 使用构建产物启动会话。然后编写提示，并以 `device` 模式运行智能体。
+3. 使用 [eas-simulator-evidence](https://github.com/jacobhammerle/eas-simulator-evidence) 停止会话并构建证据站点。站点包含测试结论、截图、操作时间线、性能图表和会话录屏。该工具会将站点部署到 [Expo Hosting](/eas/hosting/introduction/)，并使用设备控制工具提供的机器人令牌 `EXPO_TOKEN` 停止会话和部署站点。脚本会从环境中移除其他令牌和智能体密钥。请在使用前查看 0.2.4 版代码，因为此工具使用机器人令牌运行。
+4. 最后输出测试结论。分支作业仅在结论为 `PASS` 时通过。
+
+> **warning** Expo Hosting 上的证据站点是公开的。任何知道链接的人都能查看截图和录屏。要让证据保持私有，请从命令中移除 `--deploy-alias`，再将工具生成的文件夹上传到私有托管服务。
+
+</Step>
+
+<Step label="4">
+
+### 添加工作流
+
+Expo Workflows 当前需要为每条分支分别定义作业。此示例运行四条分支，在 Android 和 iOS 上分别运行两条示例流程。
+
+```yaml .eas/workflows/qa-swarm.yml
+name: QA Swarm
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: The number of a pull request to post the report on
+        type: string
+        default: ''
+
+jobs:
+  fingerprint:
+    type: fingerprint
+    environment: preview
+
+  get_build_android:
+    type: get-build
+    needs: [fingerprint]
+    params:
+      platform: android
+      profile: preview
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  get_build_ios:
+    type: get-build
+    needs: [fingerprint]
+    params:
+      platform: ios
+      profile: preview
+      simulator: true
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  build_android:
+    type: build
+    needs: [get_build_android]
+    if: ${{ !needs.get_build_android.outputs.build_id }}
+    params:
+      platform: android
+      profile: preview
+
+  build_ios:
+    type: build
+    needs: [get_build_ios]
+    if: ${{ !needs.get_build_ios.outputs.build_id }}
+    params:
+      platform: ios
+      profile: preview
+
+  repack_android:
+    type: repack
+    needs: [get_build_android]
+    if: ${{ needs.get_build_android.outputs.build_id }}
+    params:
+      build_id: ${{ needs.get_build_android.outputs.build_id }}
+      profile: preview
+
+  repack_ios:
+    type: repack
+    needs: [get_build_ios]
+    if: ${{ needs.get_build_ios.outputs.build_id }}
+    params:
+      build_id: ${{ needs.get_build_ios.outputs.build_id }}
+      profile: preview
+
+  lane_android_launch:
+    needs: [get_build_android]
+    after: [build_android, repack_android]
+    environment: preview
+    env:
+      BUILD_ID: ${{ after.build_android.outputs.build_id || after.repack_android.outputs.build_id }}
+      PLATFORM: android
+      FLOW: launch
+    outputs:
+      verdict: ${{ steps.lane.outputs.verdict }}
+      site_url: ${{ steps.lane.outputs.site_url }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - id: lane
+        run: bash .eas/agents/qa-lane.sh
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: qa-android-launch-evidence
+          path: agent-output/evidence/**/*
+
+  lane_android_navigation:
+    needs: [get_build_android]
+    after: [build_android, repack_android]
+    environment: preview
+    env:
+      BUILD_ID: ${{ after.build_android.outputs.build_id || after.repack_android.outputs.build_id }}
+      PLATFORM: android
+      FLOW: navigation
+    outputs:
+      verdict: ${{ steps.lane.outputs.verdict }}
+      site_url: ${{ steps.lane.outputs.site_url }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - id: lane
+        run: bash .eas/agents/qa-lane.sh
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: qa-android-navigation-evidence
+          path: agent-output/evidence/**/*
+
+  lane_ios_launch:
+    needs: [get_build_ios]
+    after: [build_ios, repack_ios]
+    environment: preview
+    env:
+      BUILD_ID: ${{ after.build_ios.outputs.build_id || after.repack_ios.outputs.build_id }}
+      PLATFORM: ios
+      FLOW: launch
+    outputs:
+      verdict: ${{ steps.lane.outputs.verdict }}
+      site_url: ${{ steps.lane.outputs.site_url }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - id: lane
+        run: bash .eas/agents/qa-lane.sh
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: qa-ios-launch-evidence
+          path: agent-output/evidence/**/*
+
+  lane_ios_navigation:
+    needs: [get_build_ios]
+    after: [build_ios, repack_ios]
+    environment: preview
+    env:
+      BUILD_ID: ${{ after.build_ios.outputs.build_id || after.repack_ios.outputs.build_id }}
+      PLATFORM: ios
+      FLOW: navigation
+    outputs:
+      verdict: ${{ steps.lane.outputs.verdict }}
+      site_url: ${{ steps.lane.outputs.site_url }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - id: lane
+        run: bash .eas/agents/qa-lane.sh
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: qa-ios-navigation-evidence
+          path: agent-output/evidence/**/*
+
+  report:
+    type: doc
+    after: [lane_android_launch, lane_android_navigation, lane_ios_launch, lane_ios_navigation]
+    params:
+      md: |
+        # QA Swarm report
+
+        - **Android, launch:** ${{ after.lane_android_launch.outputs.verdict || 'FAIL: The lane did not finish.' }} [Evidence site](${{ after.lane_android_launch.outputs.site_url }})
+        - **Android, navigation:** ${{ after.lane_android_navigation.outputs.verdict || 'FAIL: The lane did not finish.' }} [Evidence site](${{ after.lane_android_navigation.outputs.site_url }})
+        - **iOS, launch:** ${{ after.lane_ios_launch.outputs.verdict || 'FAIL: The lane did not finish.' }} [Evidence site](${{ after.lane_ios_launch.outputs.site_url }})
+        - **iOS, navigation:** ${{ after.lane_ios_navigation.outputs.verdict || 'FAIL: The lane did not finish.' }} [Evidence site](${{ after.lane_ios_navigation.outputs.site_url }})
+```
+
+这些作业执行以下任务：
+
+- `fingerprint`、`get_build_*`、`build_*` 和 `repack_*` 为各平台查找或创建构建产物。重新打包会将当前的 JavaScript 添加到已有的构建产物中。
+- 每个 `lane_*` 作业使用对应平台和流程运行分支脚本。所有分支同时运行。
+- `report` 在工作流运行页面展示各分支的结论和证据站点。
+
+要添加分支，请添加流程文件，复制一个 `lane_*` 作业并修改名称及 `FLOW`。然后将新分支添加到 `after` 列表和 `report` 的 Markdown 中。如果只测试一个平台，可删除另一个平台的作业。
+
+</Step>
+
+<Step label="5">
+
+<a id="push-the-workflow" />
+
+### 推送工作流
+
+<Terminal
+  cmd={[
+    '$ git add .eas/qa-flows .eas/agents/qa-lane.md .eas/agents/qa-lane.sh .eas/workflows/qa-swarm.yml',
+    '$ git commit -m "Add QA Swarm"',
+    '$ git push',
+  ]}
+/>
+
+</Step>
+
+<a id="run-qa-swarm" />
+
+## 运行 QA Swarm
+
+在默认分支启动工作流：
+
+<Terminal cmd={['$ eas workflow:run .eas/workflows/qa-swarm.yml --ref main']} />
+
+要测试某个 PR 的代码，请在该 PR 分支运行工作流：
+
+<Terminal
+  cmd={['$ eas workflow:run .eas/workflows/qa-swarm.yml --ref <branch> -F pr_number=<number>']}
+/>
+
+每次运行都会为各平台执行一次构建或重新打包，为每条分支使用一个最长 30 分钟的 Expo Simulators 会话，并消耗各分支智能体的模型 token。
+
+<a id="read-the-result" />
+
+## 查看结果
+
+所有分支完成后，expo.dev 上的工作流运行页面会显示 **QA Swarm 报告**：
+
+- **各分支的结论：** `PASS` 或 `FAIL`，以及智能体的一句话说明。
+- **各分支的证据站点：** 结论、智能体报告、截图、操作时间线、性能图表及会话录屏。
+
+结论为 `PASS` 以外的值时，分支作业会失败，工作流运行页面会显示失败的分支。各分支作业的产物也会包含截图和智能体日志。
+
+> **warning** 智能体的结论可能有误。即使应用功能正常，流程中的说明或缺失的信息也可能导致 `FAIL`。请先查看证据站点，再报告缺陷。要处理误报的 `FAIL`，请将缺失的信息添加到流程，或添加到所有流程共用的 **.eas/agents/app-facts.md**。
+
+<a id="post-the-report-on-a-pull-request" />
+
+## 在拉取请求中发布报告
+
+要将报告发布到 PR，请将 [向 Expo Services 添加 GitHub 令牌](/agentic-workflows/setup/#add-a-github-token-to-expo-services) 中的 `GITHUB_TOKEN` 和 `GITHUB_REPOSITORY` 变量添加到 **preview** 环境。然后将以下作业添加到 **.eas/workflows/qa-swarm.yml**：
+
+```yaml .eas/workflows/qa-swarm.yml
+pr_comment:
+  after: [lane_android_launch, lane_android_navigation, lane_ios_launch, lane_ios_navigation]
+  if: ${{ inputs.pr_number }}
+  environment: preview
+  env:
+    PR_NUMBER: ${{ inputs.pr_number }}
+    REPORT: |
+      ## QA Swarm
+
+      - **Android, launch:** ${{ after.lane_android_launch.outputs.verdict || 'FAIL: The lane did not finish.' }} [Evidence site](${{ after.lane_android_launch.outputs.site_url }})
+      - **Android, navigation:** ${{ after.lane_android_navigation.outputs.verdict || 'FAIL: The lane did not finish.' }} [Evidence site](${{ after.lane_android_navigation.outputs.site_url }})
+      - **iOS, launch:** ${{ after.lane_ios_launch.outputs.verdict || 'FAIL: The lane did not finish.' }} [Evidence site](${{ after.lane_ios_launch.outputs.site_url }})
+      - **iOS, navigation:** ${{ after.lane_ios_navigation.outputs.verdict || 'FAIL: The lane did not finish.' }} [Evidence site](${{ after.lane_ios_navigation.outputs.site_url }})
+  steps:
+    - run: |
+        node -e '
+          const { GITHUB_REPOSITORY, GITHUB_TOKEN, PR_NUMBER, REPORT } = process.env;
+          fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments`, {
+            method: "POST",
+            headers: { accept: "application/vnd.github+json", authorization: `Bearer ${GITHUB_TOKEN}` },
+            body: JSON.stringify({ body: REPORT }),
+          }).then(response => {
+            if (!response.ok) {
+              console.error(`GitHub returned ${response.status}. Check GITHUB_TOKEN and GITHUB_REPOSITORY in the preview environment.`);
+              process.exit(1);
+            }
+          });
+        '
+```
+
+将作业放在 `jobs` 下，与 `report` 同级。
+
+<a id="next-steps" />
+
+## 下一步
+
+<BoxLink
+  title="使用 AI 智能体测试拉取请求"
+  description="Agentic CI：编码智能体在远程 Android 或 iOS 模拟器上测试每个拉取请求，并发布测试结论和证据。"
+  href="/agentic-workflows/agentic-ci/"
+  Icon={Star06Icon}
+/>
+
+<BoxLink
+  title="使用 AI 智能体分诊缺陷报告"
+  description="Bug triage：编码智能体会在远程 Android 或 iOS 模拟器上复现 GitHub 议题或 TestFlight 反馈中的缺陷。"
+  href="/agentic-workflows/bug-triage/"
+  Icon={Star06Icon}
+/>

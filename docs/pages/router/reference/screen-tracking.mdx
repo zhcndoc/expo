@@ -33,6 +33,53 @@ export default function Layout() {
 
 现在，当用户切换路由时，分析提供商将收到通知。
 
+<a id="tracking-focused-screens" />
+
+## 跟踪获得焦点的界面
+
+> **info** 适用于 **SDK 58 及更高版本**。
+
+Expo Router 会为导航事件记录性能标记。可以观察这些标记并将详情发送给分析服务商，跟踪界面何时获得焦点，包括已挂载界面重新获得焦点的情况。
+
+在根布局挂载前启用实验性性能集成。观察 `expo-router:page-focused` 标记并将详情发送给分析服务商。
+
+```tsx src/app/_layout.tsx
+import { useEffect } from 'react';
+import {
+  Slot,
+  unstable_enablePerformanceIntegration,
+  unstable_PerformanceObserver,
+  type RouterPageFocusedMark,
+} from 'expo-router';
+
+unstable_enablePerformanceIntegration();
+
+export default function Layout() {
+  useEffect(() => {
+    const observer = new unstable_PerformanceObserver(list => {
+      for (const entry of list.getEntriesByName('expo-router:page-focused')) {
+        // The mark name determines the type of its detail.
+        const { detail } = entry as RouterPageFocusedMark;
+        analytics.track({
+          pathname: detail.pathname,
+          params: detail.params,
+          screenId: detail.screenId,
+        });
+      }
+    });
+
+    observer.observe({ type: 'mark', buffered: true });
+    return () => observer.disconnect();
+  }, []);
+
+  return <Slot />;
+}
+```
+
+将 `analytics.track` 换成分析服务商的事件方法。`buffered` 选项包含观察器启动前记录的标记，包括初始界面。预加载的界面只有在用户导航过去时才会产生焦点标记。每个标记都有一个 `startTime`，单位为毫秒，从 `performance.timeOrigin` 开始计时。如果服务商要求 Unix 时间戳，请发送 `performance.timeOrigin + entry.startTime`。
+
+Expo Router 还会记录 `expo-router:page-preloaded`、`expo-router:page-blurred`、`expo-router:page-removed`、`expo-router:action-enqueued` 和 `expo-router:action-dispatched` 标记。需要更多导航事件时可观察这些名称。此 API 为实验性功能，名称可能会变更。
+
 ## 从 React Navigation 迁移
 
 React Navigation 的[屏幕跟踪指南](https://reactnavigation.org/docs/screen-tracking/)无法像 Expo Router 那样对导航状态做出相同的假设。因此，实现需要使用 `onReady` 和 `onStateChange` 回调。尽可能避免使用这些方法，因为根 `<NavigationContainer />` 并不会直接暴露，并且在 Expo Router 中支持级联。

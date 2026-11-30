@@ -169,6 +169,8 @@ export async function generateStaticParams(params: {
 }
 ```
 
+<a id="root-html" />
+
 ## 根 HTML
 
 默认情况下，每个页面都会被一些简短的 HTML 脚手架包裹，这称为 **根 HTML**。
@@ -177,39 +179,48 @@ export async function generateStaticParams(params: {
 
 > **注意**：全局上下文提供者应放在 [根布局](/router/basics/navigation-layouts/#root-layout) 组件中，而不是根 HTML 组件中。
 
+从 SDK 58 开始，静态渲染要求自定义 HTML 组件渲染从 `useServerDocumentContext()` 获取的值。在 `<head>` 中渲染 `headNodes`，在 `<body>` 中的 `children` 后渲染 `bodyNodes`。
+
 ```tsx src/app/+html.tsx
-import { ScrollViewStyleReset } from 'expo-router/html';
+import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import { type PropsWithChildren } from 'react';
 
-// 此文件仅用于 Web，并用于为每个
-// 在静态渲染期间的网页配置根 HTML。
-// 此函数的内容仅在 Node.js 环境中运行，
-// 无法访问 DOM 或浏览器 API。
+// This file is web-only and used to configure the root HTML for every
+// web page during static rendering.
+// The contents of this function only run in Node.js environments and
+// do not have access to the DOM or browser APIs.
 export default function Root({ children }: PropsWithChildren) {
+  const { headNodes, bodyNodes, htmlAttributes, bodyAttributes } = useServerDocumentContext();
+
   return (
-    <html lang="en">
+    <html lang="en" {...htmlAttributes}>
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
 
         {/*
-          禁用 Web 上的 body 滚动。这会使 ScrollView 组件的行为更接近原生端。
-          不过，在移动端 Web 上，body 滚动通常也很有用。如果你想启用它，请删除这一行。
+          Disable body scrolling on web. This makes ScrollView components work closer to how they do on native.
+          However, body scrolling is often nice to have for mobile web. If you want to enable it, remove this line.
         */}
         <ScrollViewStyleReset />
 
-        {/* 添加你希望在 Web 上全局可用的任何额外 <head> 元素... */}
+        {/* Add any additional <head> elements that you want globally available on web... */}
+        {headNodes}
       </head>
-      <body>{children}</body>
+      <body {...bodyAttributes}>
+        {children}
+        {bodyNodes}
+      </body>
     </html>
   );
 }
 ```
 
 - `children` 属性会包含根 `<div id="root" />` 标签。
-- JavaScript 脚本会在静态渲染之后附加。
-- React Native Web 样式会自动进行静态注入。
+- `pathname` 和 `params` 属性包含正在渲染的路由的路径名和 URL 参数。适用于 **SDK 58 及更高版本**。
+- `headNodes` 包含生成的元数据和样式，例如 React Native Web 样式。
+- `bodyNodes` 包含字体资源和 JavaScript 包。
 - 不要将全局 CSS 导入到这个文件中。应改为使用 [根布局](/router/basics/navigation-layouts/#root-layout)。Expo Router 会从根布局开始遍历依赖图，因此在其他地方导入 CSS 可能会导致意外的加载顺序，使 **node_modules** 中的 CSS 优先于你的自定义样式。
 - 诸如 `window.location` 之类的浏览器 API 在此组件中不可用，因为它只会在静态渲染期间于 Node.js 中运行。
 
@@ -217,30 +228,36 @@ export default function Root({ children }: PropsWithChildren) {
 
 来自 `expo-router/html` 的导出与根 HTML 组件相关。
 
+- `useServerDocumentContext` 返回生成的头部节点、主体节点和文档属性，供根 HTML 组件渲染。
 - `ScrollViewStyleReset`：对于带有根 `<ScrollView />` 的全屏 [React Native Web 应用](https://necolas.github.io/react-native-web/docs/setup/#root-element)，应使用根样式重置，以确保与原生端保持一致。
+
+<a id="meta-tags" />
 
 ## Meta 标签
 
-你可以使用 `expo-router` 中的 `<Head />` 模块为页面添加 meta 标签：
+从 SDK 58 开始，可以从路由导出 `generateMetadata()` 函数，以便在生成的 HTML 中加入元数据。Expo CLI 在构建时会为每个静态路径计算该函数。
 
 ```tsx src/app/about.tsx
-import Head from 'expo-router/head';
+import type { Metadata } from 'expo-router/server';
 import { Text } from 'react-native';
 
+export function generateMetadata(): Metadata {
+  return {
+    title: 'My Blog Website',
+    description: 'This is my blog.',
+  };
+}
+
 export default function Page() {
-  return (
-    <>
-      <Head>
-        <title>我的博客网站</title>
-        <meta name="description" content="这是我的博客。" />
-      </Head>
-      <Text>关于我的博客</Text>
-    </>
-  );
+  return <Text>About my blog</Text>;
 }
 ```
 
-可以使用相同的 API 动态更新 head 元素。不过，为了 SEO，提前静态渲染 head 元素会很有用。
+此函数可以是异步的。第一个参数为 `undefined`，第二个参数为路由的参数。静态渲染不提供请求对象，开发时也是如此。支持的字段及动态示例见[服务端渲染中的元数据](/router/web/server-rendering/#metadata)。
+
+使用 `generateMetadata()` 提供必须在 JavaScript 运行前就绪的元数据。`expo-router/head` 的 `<Head>` 组件可在水合后更新元数据，但它的标签不会包含在初始静态 HTML 中。在 SDK 57 及更早版本中，使用 `<Head>` 提供初始静态元数据。
+
+从 SDK 57 升级时，请按照[迁移静态页面元数据](/router/migrate/sdk-57-to-58/#migrate-static-page-metadata)中的步骤迁移现有的 `Head` 标签和文档属性。
 
 ## 静态文件
 
@@ -336,7 +353,7 @@ export default function App() {
 
 你可以将静态渲染的网站部署到任何静态托管服务。以下是一些常见的选项：
 
-- [EAS Hosting](/eas/hosting/introduction/)
+- [Expo Hosting](/eas/hosting/introduction/)
 - [Netlify](https://www.netlify.com/)
 - [Cloudflare Pages](https://pages.cloudflare.com/)
 - [AWS Amplify](https://aws.amazon.com/amplify/)

@@ -1,0 +1,108 @@
+---
+title: 智能体工作流简介
+sidebar_title: 简介
+description: 了解编码智能体如何在云端模拟器上测试应用并返回证据以供审阅。
+---
+
+import { Star06Icon } from '@expo/styleguide-icons/outline/Star06Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
+import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
+
+import { AgenticWorkflowDiagram } from '~/scenes/eas/agentic-workflows/AgenticWorkflowDiagram';
+
+你可能已经在计算机上使用 [编码智能体](/agents/)，例如 Claude Code、Codex 或 Cursor。你让智能体修改代码，然后打开应用，检查功能是否符合预期。
+
+智能体工作流会在云端替你运行编码智能体。项目中发生事件时，工作流就会启动，例如队友发起拉取请求（PR）。智能体在云端模拟器上测试应用中的改动。然后，工作流将结果发布到 PR，供人员查看并决定下一步。
+
+本节包含四篇指南，每篇指南都为你的项目添加一个智能体工作流。
+
+<a id="how-an-agentic-workflow-works" />
+
+## 智能体工作流的运行方式
+
+每个智能体工作流由三个部分组成：
+
+- **工作流** 启动任务。在这些指南中，[Expo Workflows](/eas/workflows/introduction/) 在云端运行作业。PR、TestFlight 反馈、GitHub Action 或手动运行都可以启动工作流。
+- **编码智能体** 执行任务，例如测试改动、编写新功能或修复缺陷。在工作流中，智能体从命令行运行，无需人工操作。
+- **Expo Simulators 会话** 在云端 Android 或 iOS 模拟器上运行应用，供智能体使用。智能体像用户一样操作应用并保存证据。
+
+下图展示了一次智能体工作流运行。高亮步骤在 Expo Workflows 和 Expo Simulators 上运行：
+
+<AgenticWorkflowDiagram />
+
+<a id="why-the-agent-needs-a-simulator" />
+
+## 智能体为何需要模拟器
+
+编码智能体可以读取和修改代码。要确认应用功能是否符合预期，智能体需要一台可以运行应用的设备。
+
+有了 [Expo Simulators](/eas/simulators/introduction/)，工作流可以使用 Expo 云基础设施上的 Android 和 iOS 模拟器。工作流中的某个作业会启动会话。然后，智能体使用 [agent-device](/agents/agent-device/) 或 [Argent](/agents/argent/) 等控制工具在应用中点击、输入和滚动。
+
+<a id="what-the-agent-returns" />
+
+## 智能体返回的结果
+
+合并或发布改动由人员负责。智能体返回以下证据供审阅：
+
+- 结论，例如 `PASS` 或 `FAIL`，以及每项检查的报告。
+- 智能体保存的截图。
+- Expo 仪表盘会话页面上的会话录屏。
+- 在浏览器预览中打开构建版本的链接。
+
+例如，Agentic CI 会在 PR 评论中发布这些证据：
+
+<ContentSpotlight
+  alt="GitHub 拉取请求中的 Agentic CI 评论，包含 PASS 结论以及会话录屏、智能体报告和浏览器预览的链接"
+  src="/static/images/eas-workflows/agentic-ci-comment.webp"
+  darkSrc="/static/images/eas-workflows/agentic-ci-comment-dark.webp"
+/>
+
+[智能体可以做什么](/agentic-workflows/setup/#what-the-agent-can-do) 介绍了这些工作流中智能体的权限范围。
+
+<a id="before-you-start" />
+
+## 开始之前
+
+智能体工作流依赖其他 Expo 工具。如果你是首次接触这些工具，请按以下顺序完成设置：
+
+1. [创建项目](/get-started/create-a-project/) 并推送到 GitHub 仓库。
+2. [开始使用 Expo Workflows](/eas/workflows/get-started/) 并运行第一个工作流。
+3. 在计算机上 [设置编码智能体](/agents/)，并在项目中试用。
+4. 确认你的 Expo 账户有权使用 [Expo Simulators](/eas/simulators/introduction/)。
+
+然后按 [为智能体工作流设置项目](/agentic-workflows/setup/) 的步骤完成一次项目设置。所有指南共用这份设置。
+
+<a id="agentic-workflow-guides" />
+
+## 智能体工作流指南
+
+以下指南展示了在 Expo Simulators 上使用智能体工作流的场景。每篇指南都会添加一个工作流和对应的智能体文件：
+
+<BoxLink
+  title="使用 AI 智能体测试拉取请求"
+  description="Agentic CI：编码智能体在远程 Android 或 iOS 模拟器上测试每个拉取请求，并发布测试结论和证据。"
+  href="/agentic-workflows/agentic-ci/"
+  Icon={Star06Icon}
+/>
+
+<BoxLink
+  title="使用 AI 智能体根据议题实现功能"
+  description="Issue to PR：编码智能体根据 GitHub 议题编写改动并发起拉取请求，由 Agentic CI 完成测试。"
+  href="/agentic-workflows/issue-to-pr/"
+  Icon={Star06Icon}
+/>
+
+<BoxLink
+  title="使用 AI 智能体分诊缺陷报告"
+  description="Bug triage：编码智能体会在远程 Android 或 iOS 模拟器上复现 GitHub 议题或 TestFlight 反馈中的缺陷。"
+  href="/agentic-workflows/bug-triage/"
+  Icon={Star06Icon}
+/>
+
+<BoxLink
+  title="使用多个 AI 智能体并发测试应用"
+  description="QA Swarm：多个编码智能体同时测试应用，每个智能体在各自的云端模拟器上测试一条流程。"
+  href="/agentic-workflows/qa-swarm/"
+  Icon={Star06Icon}
+/>

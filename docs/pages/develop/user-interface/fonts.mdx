@@ -417,7 +417,7 @@ import { Platform } from 'react-native';
 
 > **注意：** 使用 `useFonts` hook 加载 Google 字体，与自行嵌入自定义字体具有相同的优点和限制。更多信息请参见[使用 `useFonts` hook 加载本地字体文件](#with-usefonts-hook)。
 
-每个 Google Fonts 包都提供了 `useFonts` hook 来异步加载字体。该 hook 会跟踪加载状态，并在应用初始化时加载字体。字体包还会导入字体文件，因此你无需显式导入它。
+使用 `expo-font` 的 [`useFonts`](/versions/latest/sdk/font/#usefonts) Hook 异步加载 Google Fonts 字体。此 Hook 会跟踪加载状态，并在应用初始化时加载字体。字体包也会导入字体文件，无需显式导入。
 
 <Step label="1">
 
@@ -441,21 +441,24 @@ import { Platform } from 'react-native';
 安装字体包后，在项目中的顶层组件中使用 `useFonts` hook 映射字体，例如根布局（**src/app/\_layout.tsx**）文件：
 
 ```tsx src/app/_layout.tsx
-// 其余导入语句
-/* @info 从 `@expo-google-fonts/inter` 导入 `Inter_900Black` 和 `useFonts` hook */
-import { Inter_900Black, useFonts } from '@expo-google-fonts/inter';
+// Rest of the import statements
+/* @info Import `useFonts` hook from `expo-font`. */
+import { useFonts } from 'expo-font';
 /* @end */
-/* @info 导入 `SplashScreen`，这样在字体尚未加载时，我们就可以继续显示 `SplashScreen`。 */
+/* @info Import `Inter_900Black` from its own subpath. The package root requires every font file of the family. */
+import { Inter_900Black } from '@expo-google-fonts/inter/900Black';
+/* @end */
+/* @info Import `SplashScreen` so that when the fonts are not loaded, we can continue to show `SplashScreen`. */
 import * as SplashScreen from 'expo-splash-screen';
 /* @end */
 import {useEffect} from 'react';
 
-/* @info 这可以防止 `SplashScreen` 在字体加载期间自动隐藏。 */
+/* @info This prevents `SplashScreen` from auto hiding while the fonts are in loading state. */
 SplashScreen.preventAutoHideAsync();
 /* @end */
 
 export default function RootLayout() {
-  /* @info 使用 `useFonts` hook 映射字体文件。 */
+  /* @info Map the font file using `useFonts` hook. */
   const [loaded, error] = useFonts({
     Inter_900Black,
   });
@@ -463,7 +466,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (loaded || error) {
-      /* @info 字体加载完成后，我们就可以隐藏启动画面并显示应用界面。 */
+      /* @info After the custom fonts have loaded, we can hide the splash screen and display the app screen. */
       SplashScreen.hideAsync();
       /* @end */
     }

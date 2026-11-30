@@ -1,13 +1,13 @@
 ---
 title: iOS 构建流程
-description: 了解 iOS 项目如何在 EAS Build 上构建。
+description: 了解 iOS 项目如何在 Expo Build 上构建。
 ---
 
-本页面描述了使用 EAS Build 构建 iOS 项目的过程。如果你对构建服务的实现细节感兴趣，建议阅读本文。
+本页面描述了使用 Expo Build 构建 iOS 项目的过程。如果你对构建服务的实现细节感兴趣，建议阅读本文。
 
 ## 构建流程
 
-让我们更详细地看看使用 EAS Build 构建 iOS 项目的步骤。我们会先在你的本地机器上执行一些步骤来准备项目，然后再在远程服务上构建项目。
+让我们更详细地看看使用 Expo Build 构建 iOS 项目的步骤。我们会先在你的本地机器上执行一些步骤来准备项目，然后再在远程服务上构建项目。
 
 ### 本地步骤
 
@@ -15,15 +15,15 @@ description: 了解 iOS 项目如何在 EAS Build 上构建。
 
 1. 如果 **eas.json** 中的 `cli.requireCommit` 设置为 `true`，则检查 git 索引是否干净——这意味着没有任何未提交的更改。如果不干净，EAS CLI 会提供一个选项，让你提交本地更改，或者中止构建过程。
 1. 准备构建所需的凭证。
-   - 根据 `builds.ios.PROFILE_NAME.credentialsSource` 的值，凭证会从本地 **credentials.json** 文件或 EAS 服务器获取。如果选择了 `remote` 模式但尚未存在凭证，系统会提示你生成它们。
+   - 根据 `builds.ios.PROFILE_NAME.credentialsSource` 的值，凭证会从本地 **credentials.json** 文件或 Expo 服务器获取。如果选择了 `remote` 模式但尚未存在凭证，系统会提示你生成它们。
 
-1. 管理自身原生目录（**android** 和 **ios**）的项目，需要额外执行一个步骤：检查 Xcode 项目是否已配置为可在 EAS 服务器上构建（以确保设置了正确的 bundle identifier 和 Apple Team ID）。
-1. 创建包含仓库副本的 tarball。实际行为取决于你正在使用的 [VCS 工作流](https://expo.fyi/eas-vcs-workflow)。
-1. 将项目 tarball 上传到私有的 Google Cloud Storage（GCS）存储桶，并向 EAS Build 发送构建请求。
+1. 管理自身原生目录（**android** 和 **ios**）的项目，需要额外执行一个步骤：检查 Xcode 项目是否已配置为可在 Expo 服务器上构建（以确保设置了正确的 bundle identifier 和 Apple Team ID）。
+1. 创建包含仓库副本的 tarball。具体行为取决于所用的[版本控制工作流](/build-reference/project-upload/#version-control-workflows)。
+1. 将项目 tarball 上传到私有的 Google Cloud Storage（GCS）存储桶，并向 Expo Build 发送构建请求。
 
 ### 远程步骤
 
-在下一阶段，当 EAS Build 接收到你的请求时，会发生以下事情：
+在下一阶段，当 Expo Build 接收到你的请求时，会发生以下事情：
 
 1. 为此次构建创建一个新的 macOS VM。
    - 每次构建都会获得自己全新的 macOS VM，并在那里安装好所有构建工具（Xcode、Fastlane 等）。
@@ -60,7 +60,7 @@ description: 了解 iOS 项目如何在 EAS Build 上构建。
 
 我们使用 [Fastlane](https://fastlane.tools/) 来构建 iOS 项目。更准确地说，我们使用 `fastlane gym` 命令（[查看 Fastlane 文档以了解更多信息](https://docs.fastlane.tools/actions/gym/)）。这个命令允许你在 **Gymfile** 中声明构建配置。
 
-EAS Build 可以使用你自己的 **Gymfile**。你只需要把这个文件放在 **ios** 目录中即可。
+Expo Build 可以使用你自己的 **Gymfile**。你只需要把这个文件放在 **ios** 目录中即可。
 
 ### 默认 Gymfile
 

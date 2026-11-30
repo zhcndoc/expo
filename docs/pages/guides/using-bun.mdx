@@ -1,6 +1,6 @@
 ---
 title: 使用 Bun
-description: 关于在 Expo 和 EAS 中使用 Bun 的指南。
+description: 了解如何在 Expo 和 Expo Services 中使用 Bun。
 ---
 
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
@@ -32,15 +32,19 @@ import { Terminal } from '~/ui/components/Snippet';
 
 <Terminal cmd={['$ bun expo install expo-audio']} />
 
-## 在 EAS 构建中使用 Bun
+<a id="use-bun-with-expo-build" />
 
-EAS 会根据你代码库中的锁文件来决定使用哪个包管理器。如果你希望 EAS 使用 Bun，请在你的代码库中运行 `bun install`。这会创建一个 Bun 锁文件：在 Bun 1.2 及更新版本中为 **bun.lock**，而在使用较旧版本 Bun 时为 **bun.lockb**。只要你的代码库中存在其中任意一个锁文件，Bun 就会被用作构建的包管理器。请确保删除由其他包管理器生成的任何锁文件。
+## 在 Expo Build 中使用 Bun
 
-### 在 EAS 上自定义 Bun 版本
+Expo Build 根据代码库中的锁文件选择包管理器。要让 Expo Build 使用 Bun，请在代码库中运行 `bun install`。Bun 1.2 及更新版本会生成 **bun.lock**，较旧版本会生成 **bun.lockb**。代码库中存在其中任一锁文件时，构建就会使用 Bun 作为包管理器。请删除其他包管理器生成的锁文件。
 
-使用 EAS 时，Bun 会默认安装。请参阅 [Android 服务器镜像](/build-reference/infrastructure/#android-server-images) 和 [iOS 服务器镜像](/build-reference/infrastructure/#ios-server-images)，了解你的构建镜像使用的是哪个 Bun 版本。
+<a id="customize-bun-version-on-expo-build" />
 
-要在 EAS 中使用 [Bun 的精确版本](/eas/json/#bun)，请在 **eas.json** 中构建配置的 build profile 下添加版本号。例如，下面的配置为 `development` 构建配置指定了 Bun 版本 `1.0.0`：
+### 自定义 Expo Build 上的 Bun 版本
+
+使用 Expo Build 时默认安装 Bun。要了解构建镜像使用的 Bun 版本，请参阅 [Android 服务器镜像](/build-reference/infrastructure/#android-server-images)和 [iOS 服务器镜像](/build-reference/infrastructure/#ios-server-images)。
+
+要在 Expo Build 上使用[指定版本的 Bun](/eas/json/#bun)，请在 **eas.json** 的构建配置文件中添加版本号。例如，以下配置为 `development` 构建配置文件指定了 Bun `1.0.0`。
 
 {/* prettier-ignore */}
 ```json eas.json
@@ -78,7 +82,7 @@ EAS 会根据你代码库中的锁文件来决定使用哪个包管理器。如�
 
 ## 常见错误
 
-### 在使用 Sentry 和 Bun 时 EAS Build 失败
+### 在使用 Sentry 和 Bun 时 Expo Build 失败
 
 如果你正在使用 `sentry-expo` 或 `@sentry/react-native`，它们依赖于 `@sentry/cli`，后者会在构建期间将 source maps 上传到 Sentry。`@sentry/cli` 包有一个 `postinstall` 脚本，需要运行它，“上传 source maps”脚本才会可用。
 
@@ -87,3 +91,23 @@ EAS 会根据你代码库中的锁文件来决定使用哪个包管理器。如�
 ```json package.json
 "trustedDependencies": ["@sentry/cli"]
 ```
+
+<a id="expo-build-fails-with-a-runtime-version-mismatch-when-using-patched-dependencies" />
+
+### 使用打过补丁的依赖项时，Expo Build 因运行时版本不匹配而失败
+
+当 Bun 安装在 [`patchedDependencies`](https://bun.sh/docs/pm/cli/patch) 中声明过补丁的软件包时，会在包目录中写入名为 **.bun-tag-&lt;hash&gt;** 的空标签文件。标签文件名取决于 Bun 版本，因此不同的 Bun 版本会为同一个补丁生成不同的文件名。
+
+如果打过补丁的软件包是原生模块或配置插件，则在 SDK 57 及更早版本中，或者在 SDK 58 及更新版本使用 `strict` [预设](/versions/latest/sdk/fingerprint/#fingerprintpreset)时，[指纹](/versions/latest/sdk/fingerprint/)会包含标签文件。如果指纹包含该文件，且 Expo Build 与本地使用不同版本的 Bun，就会生成不同的指纹。使用 `fingerprint` [运行时版本策略](/versions/latest/sdk/updates/#automatic-configuration-using-runtime-version-policies)时，构建会在 **Configure expo-updates** 阶段失败，并显示以下错误。
+
+```text
+Runtime version calculated on local machine not equal to runtime version calculated during build.
+```
+
+要修复此问题，请在项目根目录的 **.fingerprintignore** 中添加这些标签文件。
+
+```ignore .fingerprintignore
+**/node_modules/**/.bun-tag-*
+```
+
+开头的 `**/` 也会匹配父级 **node_modules** 目录中的标签文件，例如 monorepo 的根目录。也可以让 [Expo Build 和本机使用相同的 Bun 版本](/eas/json/#bun)。

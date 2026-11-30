@@ -1,9 +1,9 @@
 ---
 title: 客户端 ID
-description: 读取 EAS Observe 记录在每项指标和事件上的 EAS 客户端 ID，并使用它将数据与其他服务关联。
+description: 读取 Expo Observe 为每条指标和事件记录的 Expo Services 客户端 ID，并利用它将数据与其他服务相关联。
 ---
 
-EAS Observe 发送的每项指标、事件和日志记录都带有一个 **EAS 客户端 ID**：用于标识你的应用某次安装的随机标识符。仪表板和 EAS CLI 使用它按安装分组数据，而 `Observe.clientId` 会向你的应用公开同一个值。
+Expo Observe 发送的每条指标、事件和日志记录都包含 **Expo Services 客户端 ID**，这是某个应用安装实例的随机标识符。控制台和 EAS CLI 用此 ID 按安装实例分组，`Observe.clientId` 会向应用提供相同的值。
 
 使用它从其他工具（例如崩溃报告工具、分析服务提供商或你自己的后端）查询某次安装的 Observe 数据。
 
@@ -22,7 +22,7 @@ console.log(Observe.clientId);
 
 ## 与其他服务关联
 
-将客户端 ID 附加到你发送到其他地方的数据中。然后，当你在该服务中发现问题时，就可以在 EAS Observe 中查询同一次安装。
+将客户端 ID 附加到你发送到其他地方的数据中。然后，当你在该服务中发现问题时，就可以在 Expo Observe 中查询同一次安装。
 
 以下示例会将客户端 ID 与报告一并发送到你自己的后端：
 
@@ -40,15 +40,15 @@ async function reportFeedback(message: string) {
 }
 ```
 
-崩溃报告和分析 SDK 通常会为此提供标签、自定义属性或上下文字段。在启动时设置一次，然后使用该值在 EAS Observe 中查找对应的安装。
+崩溃报告和分析 SDK 通常会为此提供标签、自定义属性或上下文字段。在启动时设置一次，然后使用该值在 Expo Observe 中查找对应的安装。
 
 若要反向查询，请使用 `--json` 运行 [`eas observe:metrics`](/eas/observe/eas-cli/#eas-observemetrics) 或 [`eas observe:events`](/eas/observe/eas-cli/#eas-observeevents)。每个样本都包含其 `easClientId`。
 
 ## 客户端 ID 的行为
 
-- 首次有 EAS 客户端库需要该 ID 时，会在设备上生成此 ID，并将其存储在原生偏好设置中。它并非根据任何硬件或账户标识符生成。
-- 在应用启动、应用更新和 EAS Updates 期间保持稳定。
-- 它会与你应用中的其他 EAS 客户端库共享，例如 `expo-updates`。同一次安装在所有这些库中使用同一个 ID。
+- 设备在 Expo Services 客户端库首次需要 ID 时生成它，并将其存入原生偏好设置。它与硬件或账号标识符无关。
+- 应用重新启动、应用升级或通过 Expo Update 更新后，此 ID 保持稳定。
+- 应用中的其他 Expo Services 客户端库（如 `expo-updates`）共用此 ID。同一安装实例在这些库中的 ID 相同。
 - 清除应用数据或重新安装应用时，ID 会改变，但备份恢复（包括重新安装时的 Android Auto Backup）可能会保留之前的 ID。
 
 由于该 ID 标识的是一次安装而非某个人，请将其视为假名化数据。如果你将其发送到第三方服务，请确认你的隐私政策涵盖了这种用途。

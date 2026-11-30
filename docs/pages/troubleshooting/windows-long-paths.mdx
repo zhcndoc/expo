@@ -1,0 +1,87 @@
+---
+title: 'Windows 上的“Filename longer than 260 characters”错误'
+sidebar_title: Windows 长路径
+description: 了解如何修复在 Windows 上构建 Android 应用时出现的“Filename longer than 260 characters”错误。
+---
+
+import { Terminal } from '~/ui/components/Snippet';
+
+在 Windows 上构建 Android 应用时，原生（C++）构建可能因以下错误而失败：
+
+```text
+Execution failed for task ':app:buildCMakeDebug[arm64-v8a]'.
+  C++ build system [build] failed while executing:
+  ninja: error: Stat(safeareacontext_autolinked_build/CMakeFiles/react_codegen_safeareacontext.dir/D_/my-project/node_modules/react-native-safe-area-context/common/cpp/react/renderer/components/safeareacontext/RNCSafeAreaViewShadowNode.cpp.o): Filename longer than 260 characters
+```
+
+## 为什么会发生这种情况
+
+新架构会编译每个原生库的 C++ 代码，生成的目标文件深层嵌套在 **android/app/.cxx** 中。如果项目位于较深的目录中，或者包名称较长，完整路径就可能超过 Windows 默认的 260 字符限制。
+
+错误来自 CMake 使用的构建工具 [Ninja](https://ninja-build.org/)。Ninja 自 [1.12.0 版](https://github.com/ninja-build/ninja/releases/tag/v1.12.0) 起支持更长的路径。默认情况下，Android 构建使用 Android SDK 的 CMake 3.22.1 包，其中包含 Ninja 1.10.2。使用 Ninja 1.12 时，还需在 Windows 中启用长路径。
+
+<a id="solution" />
+
+## 解决方案
+
+<a id="enable-long-paths-in-windows" />
+
+### 在 Windows 中启用长路径
+
+设置 `LongPathsEnabled` 注册表值。以管理员身份在 PowerShell 中运行以下命令，然后重启计算机：
+
+{/* prettier-ignore */}
+<Terminal
+  cmd={[
+    '$ New-ItemProperty -Path "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem" -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force',
+  ]}
+/>
+
+关于组策略等其他设置方式，参阅 Windows 文档中的 [最大路径长度限制](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation)。
+
+<a id="use-a-newer-cmake-version" />
+
+### 使用较新版本的 CMake
+
+Ninja 1.10.2 无法处理长路径。启用长路径后，还需安装包含较新 Ninja 的 CMake 包。例如，Android SDK 的 CMake 3.31.6 包包含 Ninja 1.12.1。
+
+1. 在 Android Studio 中打开 **Settings** > **Languages & Frameworks** > **Android SDK** > **SDK Tools**，选择 **Show Package Details**，然后在 **CMake** 下安装 **CMake 3.31.6**。
+2. 在 Gradle 用户目录下的 **gradle.properties** 文件（**%USERPROFILE%\\.gradle\gradle.properties**）中设置 `android.cmakeVersion` Gradle 属性。如果文件不存在，请创建：
+
+```properties gradle.properties
+android.cmakeVersion=3.31.6
+```
+
+3. 删除 **android/app/.cxx** 和 **android/app/build**，使 CMake 重新生成构建文件，然后再次构建。
+
+从 SDK 57 起，无论项目使用 [prebuild](/workflow/continuous-native-generation/) 还是包含 **android** 目录，Expo 都会读取 `android.cmakeVersion` 属性。这是你计算机上的本地文件。Expo Build 和其他计算机上的构建继续使用默认 CMake 版本。
+
+<a id="set-the-cmake-version-in-your-project" />
+
+#### 在项目中设置 CMake 版本
+
+还可以在项目中设置 CMake 版本。在 **app.json** 中使用 [`expo-build-properties`](/versions/latest/sdk/build-properties/) 的 `android.cmakeVersion` 选项，或在 **android/gradle.properties** 中设置 `android.cmakeVersion` 属性。此设置适用于项目的所有构建，包括 Expo Build。Expo Build 在 Linux 上运行 Android 构建，无需处理此路径长度限制。由于未安装 CMake 3.31.6，构建会失败并显示 `CMake '3.31.6' was not found in SDK, PATH, or by cmake.dir property`。
+
+如果项目使用 prebuild，可仅在 Windows 上构建时设置 CMake 版本。将 `expo-build-properties` 条目添加到 **app.config.js** 中，并从 **app.json** 迁出：
+
+```js app.config.js
+const isWindows = process.platform === 'win32';
+
+export default ({ config }) => ({
+  ...config,
+  plugins: [
+    ...(config.plugins ?? []),
+    ['expo-build-properties', { android: isWindows ? { cmakeVersion: '3.31.6' } : {} }],
+  ],
+});
+```
+
+Expo Build 在 Linux 构建服务器上运行 `npx expo prebuild`，因此该处不会设置 `cmakeVersion`。在自己的计算机上，更改配置后运行 `npx expo prebuild --clean`。
+
+<a id="move-the-project-to-a-shorter-path" />
+
+### 将项目移到较短的路径
+
+若要确认问题是否由路径长度导致，或作为临时解决方案，请将项目移至较短的目录，例如 **C:\dev\my-app**，然后再次构建。
+
+> **info** `git config core.longpaths true` 只影响 Git 检出长路径文件的行为。Android 构建由构建工具单独处理。

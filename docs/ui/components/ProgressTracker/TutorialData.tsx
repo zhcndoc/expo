@@ -35,7 +35,7 @@ export const GET_STARTED_TUTORIAL_CHAPTERS: Chapter[] = [
     title: 'Chapter 3: Build a screen',
     slug: '/tutorial/build-a-screen',
     summary:
-      "We've successfully implemented the initial design to start building our app's first screen.",
+      "我们使用 Expo Image 和 Expo UI 的原生按钮构建了应用的首个页面。",
     nextDescription:
       "In the next chapter, we'll add the functionality to pick an image from the device's media library.",
   },
@@ -51,7 +51,7 @@ export const GET_STARTED_TUTORIAL_CHAPTERS: Chapter[] = [
     title: 'Chapter 5: Create a modal',
     slug: '/tutorial/create-a-modal',
     summary:
-      "We've successfully created the emoji picker modal and implemented the logic to select an emoji and display it over the image.",
+      "我们使用 Expo UI 的底部面板和原生按钮创建了表情符号选择器，并实现了在图片上显示所选表情符号的逻辑。",
     nextDescription:
       "In the next chapter, let's add user interactions with gestures to drag the emoji and scale the size by tapping it.",
   },
@@ -67,23 +67,16 @@ export const GET_STARTED_TUTORIAL_CHAPTERS: Chapter[] = [
     slug: '/tutorial/screenshot',
     summary: (
       <>
-        We've successfully used <CODE>react-native-view-shot</CODE> and{' '}
-        <CODE>expo-media-library</CODE> to capture a screenshot and save it on the device's library.
+        我们使用 <CODE>react-native-view-shot</CODE> 和{' '}
+        <CODE>expo-media-library</CODE> 截取屏幕截图，并将其保存到设备媒体库，
+        也可在 Web 上下载。
       </>
     ),
     nextDescription:
-      "In the next chapter, let's learn how to handle the differences between mobile and web platforms to implement the same functionality on web.",
+      "应用已具备我们计划实现的所有功能。下一章将自定义应用的状态栏、启动画面和应用图标。",
   },
   {
-    title: 'Chapter 8: Handle platform differences',
-    slug: '/tutorial/platform-differences',
-    summary:
-      "The app does everything we set out for it to do, so it's time to shift our focus toward the purely aesthetic..",
-    nextDescription:
-      "In the next chapter, we will customize the app's status bar, splash screen, and app icon.",
-  },
-  {
-    title: 'Chapter 9: Configure status bar, splash screen and app icon',
+    title: '第 8 章：配置状态栏、启动画面和应用图标',
     slug: '/tutorial/configuration',
     summary:
       'Well done! We built an app that runs on Android, iOS, and the web from the same codebase.',
@@ -97,7 +90,7 @@ export const EAS_TUTORIAL_INITIAL_CHAPTERS: Chapter[] = [
     title: 'Chapter 1: Configure development build in cloud',
     slug: '/tutorial/eas/configure-development-build',
     summary:
-      'We successfully used the EAS CLI to initialize, and configure our project, link it to EAS servers, and prepare a development build.',
+      '我们使用 EAS CLI 初始化并配置了项目，将其关联到 Expo 服务器，并准备了开发构建。',
     nextDescription:
       "In the next chapter, let's create a development build for Android, install it on a device and an emulator, and get it running with the development server.",
   },
@@ -106,25 +99,25 @@ export const EAS_TUTORIAL_INITIAL_CHAPTERS: Chapter[] = [
     slug: '/tutorial/eas/android-development-build',
     summary: (
       <>
-        We successfully used EAS Build to create and run development builds on Android devices and
-        emulators, and learned about <strong>.apk</strong> and <strong>.aab</strong> file formats.
+        我们使用 Expo Build 创建了开发构建，并在 Android 设备和模拟器上运行，同时了解了
+        <strong>.apk</strong> 和 <strong>.aab</strong> 文件格式。
       </>
     ),
     nextDescription:
-      'In the next chapter, learn how to configure a development build for iOS Simulators using EAS Build and get it running.',
+      '下一章将介绍如何使用 Expo Build 为 iOS 模拟器配置并运行开发构建。',
   },
   {
     title: 'Chapter 3: Create and run a cloud build for iOS Simulator',
     slug: '/tutorial/eas/ios-development-build-for-simulators',
     summary:
-      'We successfully used EAS Build to create and run development builds on iOS Simulators.',
+      '我们使用 Expo Build 创建了开发构建，并在 iOS 模拟器上运行。',
     nextDescription:
       "In the next chapter, let's create a development build for iOS, install it on a device, and get it running.",
   },
   {
     title: 'Chapter 4: Create and run a cloud build for iOS device',
     slug: '/tutorial/eas/ios-development-build-for-devices',
-    summary: 'We successfully used EAS Build to create and run development builds on iOS devices.',
+    summary: '我们使用 Expo Build 创建了开发构建，并在 iOS 设备上运行。',
     nextDescription:
       'In the next chapter, learn how to configure our app config to install multiple app variants on a single device.',
   },
@@ -187,13 +180,13 @@ export const EAS_TUTORIAL_INITIAL_CHAPTERS: Chapter[] = [
       </>
     ),
     nextDescription:
-      'In the next chapter, learn how to use the EAS Update to send OTA updates and share previews with our team.',
+      '下一章将介绍如何使用 Expo Update 发送 OTA 更新，并与团队分享预览。',
   },
   {
     title: 'Chapter 10: Share previews with your team',
     slug: '/tutorial/eas/team-development',
     summary:
-      'We successfully configured  EAS Update to manage and publish over-the-air updates across platforms, and explored methods to fetch updates to review.',
+      '我们配置了 Expo Update 来管理和发布跨平台 OTA 更新，并了解了如何获取更新以供审阅。',
     nextDescription:
       'In the next chapter, learn about the process of triggering builds from a GitHub repository.',
   },
@@ -201,8 +194,8 @@ export const EAS_TUTORIAL_INITIAL_CHAPTERS: Chapter[] = [
     title: 'Chapter 11: Trigger builds from a GitHub repository',
     slug: '/tutorial/eas/using-github',
     summary:
-      'We successfully linked our GitHub account with Expo, connected our repository to our EAS project, and learned about automated development build creation using GitHub PR labels.',
-    nextDescription: 'Learn about the next steps to use EAS.',
+      '我们将 GitHub 账户关联到 Expo，把仓库连接到 Expo Services 项目，并了解了如何使用 GitHub PR 标签自动创建开发构建。',
+    nextDescription: '了解接下来如何使用 Expo Services。',
   },
 ];
 
@@ -258,10 +251,10 @@ export const BUILD_WITH_AI_TUTORIAL_CHAPTERS: Chapter[] = [
 
 export const CICD_TUTORIAL_CHAPTERS: Chapter[] = [
   {
-    title: 'Chapter 1: First EAS Workflows job',
+    title: '第 1 章：第一个 Expo Workflows 作业',
     slug: '/tutorial/cicd/first-workflow',
     summary:
-      'We created a custom job workflow, triggered it manually and automatically, chained jobs using needs and outputs, and used the EAS dashboard to verify job execution.',
+      '我们创建了自定义作业工作流，通过手动和自动方式触发它，使用 needs 和 outputs 串联作业，并在 Expo 仪表盘中验证作业执行结果。',
     nextDescription:
       'In the next chapter, learn how to automate development builds with fingerprinting to skip unnecessary rebuilds.',
   },
@@ -277,9 +270,9 @@ export const CICD_TUTORIAL_CHAPTERS: Chapter[] = [
     title: 'Chapter 3: Preview builds',
     slug: '/tutorial/cicd/preview-builds',
     summary:
-      'We created a preview build workflow with fingerprinting, added Slack notifications for build status, and set up PR previews using EAS Update so reviewers can test changes without checking out a branch.',
+      '我们创建了带指纹的预览构建工作流，添加了构建状态的 Slack 通知，并通过 Expo Update 设置 PR 预览，让审阅者无需检出分支即可测试改动。',
     nextDescription:
-      'In the next chapter, learn how to run end-to-end tests with Maestro in an EAS Workflows job.',
+      '下一章将介绍如何在 Expo Workflows 作业中使用 Maestro 运行端到端测试。',
   },
   {
     title: 'Chapter 4: E2E tests',
@@ -293,7 +286,7 @@ export const CICD_TUTORIAL_CHAPTERS: Chapter[] = [
     title: 'Chapter 5: Production deployments',
     slug: '/tutorial/cicd/production',
     summary:
-      'We created a production workflow for Android and iOS triggered by pushes to a release branch, used fingerprinting to choose between a native build and an OTA update, and saw how EAS Submit automates app store submissions.',
+      '我们创建了由发布分支推送触发的 Android 和 iOS 生产工作流，使用指纹选择原生构建或 OTA 更新，并了解了 Expo Submit 如何自动提交到应用商店。',
     nextDescription:
       'In the next chapter, learn how to switch production deployments from release branches to version tags.',
   },
@@ -303,14 +296,14 @@ export const CICD_TUTORIAL_CHAPTERS: Chapter[] = [
     summary:
       'We switched the production workflow trigger from a release branch to a Git tag, tested the change by pushing a versioned tag from main, and learned how to gate release candidates with a pre-release tag glob.',
     nextDescription:
-      'In the next chapter, learn how to deploy web builds to EAS Hosting from a workflow.',
+      '下一章将介绍如何从工作流将 Web 构建部署到 Expo Hosting。',
   },
   {
     title: 'Chapter 7: Web deployments',
     slug: '/tutorial/cicd/web-deployments',
     summary:
       'We configured the Expo project for static web export, added a deploy job to the preview workflow for non-production web URLs, and added a deploy job with `prod: true` to the production workflow so every release ships the web build with the native release.',
-    nextDescription: 'Learn about the next steps to use EAS Workflows.',
+    nextDescription: '了解接下来如何使用 Expo Workflows。',
   },
 ];
 
@@ -324,12 +317,12 @@ export const TUTORIAL_CHAPTERS: Record<TutorialName, Chapter[]> = {
 export const TUTORIAL_TRAILERS: Record<TutorialName, TutorialTrailer> = {
   GET_STARTED: { title: 'Learning resources', slug: '/tutorial/follow-up' },
   EAS_TUTORIAL: {
-    title: 'Next steps in your journey with EAS',
+    title: '继续学习 Expo Services',
     slug: '/tutorial/eas/next-steps',
   },
   BUILD_WITH_AI: { title: 'Expo tutorial', slug: '/tutorial/introduction' },
   CICD_TUTORIAL: {
-    title: 'Next steps in your journey with EAS Workflows',
+    title: '继续学习 Expo Workflows',
     slug: '/tutorial/cicd/next-steps',
   },
 };

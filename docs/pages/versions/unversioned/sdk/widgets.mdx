@@ -1,10 +1,10 @@
 ---
 title: 小组件
-description: 一个使用 Expo UI 组件构建 iOS 主屏幕小组件和实时活动的库。
+description: 使用 Expo UI 组件构建 Android 和 iOS 主屏幕小组件，以及 iOS 实时活动的库。
 sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-widgets'
 packageName: 'expo-widgets'
 exampleName: 'with-widgets'
-platforms: ['ios']
+platforms: ['ios', 'android']
 hasVideoLink: true
 ---
 
@@ -15,7 +15,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 > **重要** 此库在 Expo Go 应用中不可用 — 请使用 [开发构建](/develop/development-builds/introduction) 来试用它。
 
-`expo-widgets` 使你能够使用 Expo UI 组件创建 iOS 主屏幕小组件和实时活动，而无需编写原生代码。它提供了一个简单的 API，用于创建和更新小组件的时间线，以及启动和管理实时活动。你可以使用 [`expo/ui`](/versions/latest/sdk/ui/swift-ui/) 组件和修饰器来构建布局。
+使用 `expo-widgets`，可以通过 Expo UI 组件创建 Android 和 iOS 主屏幕小组件及 iOS 实时活动，无需编写原生代码。它提供简单的 API，用于创建与更新小组件的时间线，以及启动与管理实时活动（仅限 iOS）。可以使用 Expo UI 组件和修饰符构建布局，在 Android 上使用 [Jetpack Compose](/versions/latest/sdk/ui/jetpack-compose/)，在 iOS 上使用 [SwiftUI](/versions/latest/sdk/ui/swift-ui/)。
 
 <VideoBoxLink
   videoId="3r_OHePTCcI"
@@ -25,12 +25,14 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## 已知限制
 
-- **频繁的实时活动更新。** 要提高频繁推送更新的预算，请在你的 **Info.plist** 中将 `NSSupportsLiveActivitiesFrequentUpdates` 设置为 `true`。系统仍可能会限制更新频率，用户也可以在设置中禁用频繁更新。
-- **Widget 运行时。** 标记为 `'widget'` 的组件内部代码运行在隔离的运行时中，只能使用 `@expo/ui/swift-ui` 组件，不能使用 React hooks、应用状态或异步工作。参见 [“widget”指令](#the-widget-directive)。
+- **小组件运行时。** 带有 `'widget'` 标记的组件内的代码在隔离的运行时中执行，无法使用 React Hooks、应用状态或异步任务，只能使用 Expo UI 组件。Android 使用 `@expo/ui/jetpack-compose`，iOS 使用 `@expo/ui/swift-ui`。参阅 [`'widget'` 指令](#the-widget-directive)。
+- **Android 小组件。** 通过配置插件的 `enableAndroid` 选项启用。它们支持部分 Jetpack Compose 组件和修饰符。部分功能仅在 iOS 上可用。参阅 [Android 小组件](#android-widgets)。
 
 ## 安装
 
 <APIInstallSection />
+
+<a id="configuration-in-app-config" />
 
 ## 在 app config 中配置
 
@@ -69,73 +71,123 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
     {
       name: 'bundleIdentifier',
       description:
-        '小组件扩展目标的 bundle 标识符。如果未指定，默认为 `<main app bundle identifier>.ExpoWidgetsTarget`。',
+        'The bundle identifier for the widget extension target. If not specified, defaults to `<main app bundle identifier>.ExpoWidgetsTarget`.',
       default: '"<app bundle identifier>.ExpoWidgetsTarget"',
     },
     {
       name: 'groupIdentifier',
       description:
-        '主应用与小组件之间用于通信和数据共享的 app group 标识符，小组件运行需要它。如果未指定，默认为 `group.<main app bundle identifier>`。如果 `ios.bundleIdentifier` 也未设置，则 prebuild 会失败，因为需要 bundle 标识符来推导此值。',
+        'The app group identifier used for communication and data sharing between the main app and widgets, which widgets require to work. If not specified, it defaults to `group.<main app bundle identifier>`. If `ios.bundleIdentifier` is also unset, prebuild fails because the bundle identifier is required to derive this value.',
       default: '"group.<app bundle identifier>"',
     },
     {
       name: 'enablePushNotifications',
       description:
-        '是否为 Live Activities 启用推送通知。启用后，会添加 `aps-environment` entitlement，并在 **Info.plist** 中设置 `ExpoLiveActivity_EnablePushNotifications`。',
+        'Whether to enable custom notifications on Android and push notifications for Live Activities on iOS. On Android, when `enableAndroid` is `true`, this adds the `POST_NOTIFICATIONS` permission to **AndroidManifest.xml**. On iOS, this adds the `aps-environment` entitlement and sets `ExpoWidgets_EnablePushNotifications` in the **Info.plist**.',
+      default: 'false',
+    },
+    {
+      name: 'frequentUpdates',
+      description:
+        'Whether an app can update its Live Activities frequently. When enabled, your Live Activities can receive frequent updates with remote push notifications. This sets `NSSupportsLiveActivitiesFrequentUpdates` in the **Info.plist**.',
+      default: 'false',
+    },
+    {
+      name: 'enableAndroid',
+      description:
+        'Whether to add an Android home screen widget for each entry in `widgets`. Android widgets also require `android.package` in your [app config](/workflow/configuration/). See [Android widgets](#android-widgets).',
       default: 'false',
     },
     {
       name: 'widgets',
       description:
-        '小组件配置数组。数组中的每个小组件都会在您的小组件扩展中生成一个单独的小组件类型。',
+        'An array of widget configurations. Each widget in the array will be generated as a separate widget kind in your widget extension.',
     },
     {
       name: 'widgets[].name',
       description:
-        '小组件的内部名称（标识符）。它将用作 Swift struct 名称，并且应是有效的 Swift 标识符（不能包含空格或特殊字符）。它必须与传给 `createWidget` 的 `name` 相匹配。',
+        'The internal name (identifier) of the widget. This is used in the Kotlin class name on Android and as the Swift struct name on iOS. It should be a valid Kotlin and Swift identifier (no spaces or special characters). It must match the `name` passed to `createWidget`.',
     },
     {
       name: 'widgets[].displayName',
       description:
-        '小组件在用户将其添加到主屏幕时，会在小组件库中显示的面向用户的名称。',
+        'The user-facing name of the widget that appears in the widget gallery when users add widgets to their home screen.',
     },
     {
       name: 'widgets[].description',
       description:
-        '对小组件功能的简短描述。它会显示在小组件库中，帮助用户了解该小组件的用途。',
+        "A brief description of what the widget does. This appears in the widget gallery to help users understand the widget's purpose.",
     },
     {
       name: 'widgets[].ios.supportedFamilies',
       description: [
-        '此小组件支持的小组件尺寸数组。可用选项：',
-        '* `systemSmall` - 小型方形小组件（2x2 网格）',
-        '* `systemMedium` - 中型矩形小组件（4x2 网格）',
-        '* `systemLarge` - 大型方形小组件（4x4 网格）',
-        '* `systemExtraLarge` - 超大型小组件（仅 iPad，6x4 网格）',
-        '* `accessoryCircular` - 锁屏圆形小组件',
-        '* `accessoryRectangular` - 锁屏矩形小组件',
-        '* `accessoryInline` - 锁屏内联文本小组件',
+        'An array of widget sizes that this widget supports. Available options:',
+        '* `systemSmall` - Small square widget (2x2 grid)',
+        '* `systemMedium` - Medium rectangular widget (4x2 grid)',
+        '* `systemLarge` - Large square widget (4x4 grid)',
+        '* `systemExtraLarge` - Extra large widget (iPad only, 6x4 grid)',
+        '* `accessoryCircular` - Circular widget for Lock Screen',
+        '* `accessoryRectangular` - Rectangular widget for Lock Screen',
+        '* `accessoryInline` - Inline text widget for Lock Screen',
       ].join('\n'),
     },
     {
       name: 'widgets[].ios.contentMarginsDisabled',
       description:
-        "当您为小组件禁用内容边距时，系统不会自动在小组件内容周围添加边距，您需要负责为不同上下文指定小组件内容周围的边距和内边距。",
+        "When you disable content margins for a widget, the system doesn't automatically add margins around the widget's content, and you are responsible for specifying margins and padding around your widget content for each context.",
       default: 'false',
     },
     {
       name: 'widgets[].ios.initialLayout',
       description:
-        '注册该小组件与 `createWidget` 的文件路径。该路径相对于项目根目录。请设置此项，以便在应用首次打开之前，小组件就能出现在小组件图库中。',
+        'A path to the file that registers this widget with `createWidget`. The path is relative to the project root. Set this so the widget appears in the widget gallery before the app is open for the first time.',
     },
     {
       name: 'widgets[].ios.configuration',
       description: [
-        '使小组件[可配置](#configurable-widgets)。用户选择的值会在运行时通过 `environment.configuration` 传递给您的小组件。其对象包含：',
-        '* `title` - 用户编辑小组件时显示的标题。',
-        '* `description` - 用户编辑小组件时显示的可选描述。',
-        '* `parameters` - 参数键到参数定义的映射。每个参数都有一个 `title`、一个 `type`（`string`、`number`、`boolean` 或 `enum`）以及一个 `default`。`enum` 参数还会接受一个 `{ name, value }` 选项数组，并且可以设置 `dynamic: true`，以允许应用在运行时替换这些选项。',
+        'Makes the widget [configurable](#configurable-widgets). The values the user picks are passed to your widget at runtime through `environment.configuration`. An object with:',
+        '* `title` - The title shown when the user edits the widget.',
+        '* `description` - An optional description shown when the user edits the widget.',
+        '* `parameters` - A map of parameter keys to parameter definitions. Each parameter has a `title`, a `type` (`string`, `number`, `boolean`, or `enum`), and a `default`. An `enum` parameter additionally takes a `values` array of `{ name, value }` options and can set `dynamic: true` to let the app replace those options at runtime.',
       ].join('\n'),
+    },
+    {
+      name: 'widgets[].android',
+      description:
+        'Android options for this widget. They apply only when `enableAndroid` is `true`. Set `android` to `null` to skip this widget on Android.',
+    },
+    {
+      name: 'widgets[].android.minWidth',
+      description: 'The default width of the widget in dp on Android 11 and lower.',
+      default: '180',
+    },
+    {
+      name: 'widgets[].android.minHeight',
+      description: 'The default height of the widget in dp on Android 11 and lower.',
+      default: '110',
+    },
+    {
+      name: 'widgets[].android.targetCellWidth',
+      description:
+        'The default width of the widget in home screen grid cells on Android 12 and later.',
+      default: '4',
+    },
+    {
+      name: 'widgets[].android.targetCellHeight',
+      description:
+        'The default height of the widget in home screen grid cells on Android 12 and later.',
+      default: '2',
+    },
+    {
+      name: 'widgets[].android.resizeMode',
+      description:
+        'The directions in which users can resize the widget: `none`, `horizontal`, `vertical`, or `both`.',
+      default: '"both"',
+    },
+    {
+      name: 'widgets[].android.initialLayout',
+      description:
+        'A path to the file that registers this widget with `createWidget`. The path is relative to the project root. Set this so the widget can render its layout before the app is open for the first time.',
     },
   ]}
 />
@@ -154,6 +206,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
           "bundleIdentifier": "com.example.myapp.widgets",
           "groupIdentifier": "group.com.example.myapp",
           "enablePushNotifications": true,
+          "enableAndroid": true,
           "widgets": [
             {
               "name": "StatusWidget",
@@ -162,6 +215,10 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
               "ios": {
                 "contentMarginsDisabled": true,
                 "supportedFamilies": ["systemSmall", "systemMedium"]
+              },
+              "android": {
+                "targetCellWidth": 2,
+                "targetCellHeight": 2
               }
             },
             {
@@ -198,7 +255,8 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
                   "accessoryRectangular",
                   "accessoryInline"
                 ]
-              }
+              },
+              "android": null
             }
           ]
         }
@@ -216,7 +274,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 由于这种隔离，带有 `'widget'` 标记的组件内部代码受到限制：
 
-- 它只能渲染 [`@expo/ui/swift-ui`](/versions/latest/sdk/ui/swift-ui/) 组件和修饰器。标准的 React Native 组件（例如来自 `react-native` 的 `View` 和 `Text`）不可用。
+- 只能渲染 Expo UI 组件和修饰符，在 Android 上使用 [`@expo/ui/jetpack-compose`](/versions/latest/sdk/ui/jetpack-compose/)，在 iOS 上使用 [`@expo/ui/swift-ui`](/versions/latest/sdk/ui/swift-ui/)。Android 小组件支持 [部分组件和修饰符](#supported-components-and-modifiers)。无法使用标准 React Native 组件，例如 `react-native` 中的 `View` 和 `Text`。
 - 它不能使用 React hooks（`useState`、`useEffect` 等）、组件状态或上下文。函数必须是纯函数，并且同步返回其布局。
 - 它不能执行异步工作、导入其他模块，或访问你应用的运行时或内存中的状态。
 - 它不能引用在组件函数外部声明的任何内容，包括**同一文件**中的普通顶层 `const`。打包器只会序列化函数体，因此模块作用域的值在运行时不会存在。请将每个常量和辅助函数都声明在 widget 函数**内部**，或者通过 props 传入。
@@ -249,8 +307,9 @@ export default createWidget('CityWidget', CityWidget);
 
 ```tsx
 import { Text, VStack } from '@expo/ui/swift-ui';
-import { font, foregroundStyle } from '@expo/ui/swift-ui/modifiers';
+import { containerBackground, font } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
+import { PlatformColor } from 'react-native';
 
 type MyWidgetProps = {
   count: number;
@@ -259,11 +318,9 @@ type MyWidgetProps = {
 const MyWidget = (props: MyWidgetProps, environment: WidgetEnvironment) => {
   'widget';
   return (
-    <VStack>
-      <Text modifiers={[font({ weight: 'bold', size: 16 }), foregroundStyle('#000000')]}>
-        计数：{props.count}
-      </Text>
-      <Text>所属尺寸：{environment.widgetFamily}</Text>
+    <VStack modifiers={[containerBackground(PlatformColor('systemBackground'), 'widget')]}>
+      <Text modifiers={[font({ weight: 'bold', size: 16 })]}>Count: {props.count}</Text>
+      <Text>Family: {environment.widgetFamily}</Text>
     </VStack>
   );
 };
@@ -274,9 +331,11 @@ export default createWidget('MyWidget', MyWidget, { count: 0 });
 小组件名称（`'MyWidget'`）必须与 [应用配置](/workflow/configuration/) 中小组件配置里的 `name` 字段一致。  
 可选的第三个参数提供在小组件时间线更新之前使用的初始 props。
 
+> **info** 从 iOS 17 起，每个小组件都需要在根视图上设置 [`containerBackground`](/versions/latest/sdk/ui/swift-ui/modifiers/#containerbackgroundstyle-container) 修饰符，并指定 `'widget'` 放置位置。如果未设置，小组件会显示系统消息“Please adopt containerBackground API”。
+
 #### 基础小组件
 
-更新小组件的一个有效方式是使用 `updateSnapshot` 方法。这会创建一个仅包含单个条目的小组件时间线，并立即显示。
+可使用 `updateSnapshot` 方法立即更新小组件显示的属性。在 iOS 上，该方法会创建只有一个条目的小组件时间线。
 
 下面的示例接续自 [创建小组件](#prerequisite-creating-a-widget)。
 
@@ -331,7 +390,9 @@ MyWidget.reload();
 
 ```tsx
 import { HStack, Text, VStack } from '@expo/ui/swift-ui';
+import { containerBackground } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
+import { PlatformColor } from 'react-native';
 
 type WeatherWidgetProps = {
   temperature: number;
@@ -340,10 +401,10 @@ type WeatherWidgetProps = {
 
 const WeatherWidget = (props: WeatherWidgetProps, environment: WidgetEnvironment) => {
   'widget';
-  // 根据尺寸渲染不同布局
+  // Render different layouts based on size
   if (environment.widgetFamily === 'systemSmall') {
     return (
-      <VStack>
+      <VStack modifiers={[containerBackground(PlatformColor('systemBackground'), 'widget')]}>
         <Text>{props.temperature}°</Text>
       </VStack>
     );
@@ -351,19 +412,19 @@ const WeatherWidget = (props: WeatherWidgetProps, environment: WidgetEnvironment
 
   if (environment.widgetFamily === 'systemMedium') {
     return (
-      <HStack>
+      <HStack modifiers={[containerBackground(PlatformColor('systemBackground'), 'widget')]}>
         <Text>{props.temperature}°</Text>
         <Text>{props.condition}</Text>
       </HStack>
     );
   }
 
-  // systemLarge 和其他情况
+  // systemLarge and others
   return (
-    <VStack>
-      <Text>温度：{props.temperature}°</Text>
-      <Text>天气：{props.condition}</Text>
-      <Text>更新时间：{environment.date.toLocaleTimeString()}</Text>
+    <VStack modifiers={[containerBackground(PlatformColor('systemBackground'), 'widget')]}>
+      <Text>Temperature: {props.temperature}°</Text>
+      <Text>Condition: {props.condition}</Text>
+      <Text>Updated: {environment.date.toLocaleTimeString()}</Text>
     </VStack>
   );
 };
@@ -373,7 +434,7 @@ export default Widget;
 
 Widget.updateSnapshot({
   temperature: 72,
-  condition: '晴朗',
+  condition: 'Sunny',
 });
 ```
 
@@ -393,7 +454,9 @@ Widget.updateSnapshot({
 
 ```tsx CounterWidget.tsx
 import { Button, Text, VStack } from '@expo/ui/swift-ui';
+import { containerBackground } from '@expo/ui/swift-ui/modifiers';
 import { createWidget } from 'expo-widgets';
+import { PlatformColor } from 'react-native';
 
 type CounterProps = {
   count: number;
@@ -402,9 +465,9 @@ type CounterProps = {
 const CounterWidget = (props: CounterProps) => {
   'widget';
   return (
-    <VStack>
-      <Text>计数：{props.count}</Text>
-      <Button label="递增" target="increment" onPress={() => ({ count: props.count + 1 })} />
+    <VStack modifiers={[containerBackground(PlatformColor('systemBackground'), 'widget')]}>
+      <Text>Count: {props.count}</Text>
+      <Button label="Increment" target="increment" onPress={() => ({ count: props.count + 1 })} />
     </VStack>
   );
 };
@@ -447,7 +510,9 @@ console.log(widgetsDirectory);
 
 ```tsx
 import { Text, VStack } from '@expo/ui/swift-ui';
+import { containerBackground } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
+import { PlatformColor } from 'react-native';
 
 type WeatherProps = {
   temperature: number;
@@ -463,7 +528,7 @@ const WeatherWidget = (
 ) => {
   'widget';
   return (
-    <VStack>
+    <VStack modifiers={[containerBackground(PlatformColor('systemBackground'), 'widget')]}>
       <Text>{environment.configuration.city}</Text>
       <Text>{props.temperature}°</Text>
     </VStack>
@@ -484,6 +549,95 @@ WeatherWidget.setConfigurationParameterEnum('city', [
   { name: '纽约', value: 'nyc' },
 ]);
 ```
+
+<a id="android-widgets" />
+
+### Android 小组件
+
+Android 主屏幕小组件使用与 iOS 小组件相同的 `createWidget` API。请使用 [`@expo/ui/jetpack-compose`](/versions/latest/sdk/ui/jetpack-compose/) 组件构建其布局。
+
+<a id="enable-android-widgets" />
+
+#### 启用 Android 小组件
+
+Android 小组件需要手动启用。在配置插件中将 `enableAndroid` 设为 `true`，并在应用配置中设置 `android.package`。随后，配置插件会为 `widgets` 中的每个条目添加一个 Android 小组件：
+
+```json app.json
+{
+  "expo": {
+    "android": {
+      "package": "com.example.myapp"
+    },
+    "plugins": [
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "MyWidget",
+              "displayName": "My Widget",
+              "description": "A sample home screen widget"
+            }
+          ]
+        }
+      ]
+    ]
+  }
+}
+```
+
+更改选项后，运行 `npx expo prebuild` 并重新构建应用。要更改小组件尺寸，或在 Android 上跳过某个小组件，请使用 [`widgets[].android` 选项](#configuration-in-app-config)。
+
+<a id="create-an-android-widget" />
+
+#### 创建 Android 小组件
+
+使用 Jetpack Compose 组件构建布局。小组件名称必须与应用配置中的 `name` 一致：
+
+```tsx MyWidget.tsx
+import { Column, Text } from '@expo/ui/jetpack-compose';
+import { createWidget } from 'expo-widgets';
+
+type MyWidgetProps = {
+  count: number;
+};
+
+const MyWidget = (props: MyWidgetProps) => {
+  'widget';
+  return (
+    <Column>
+      <Text>Count: {props.count}</Text>
+    </Column>
+  );
+};
+
+export default createWidget('MyWidget', MyWidget, { count: 0 });
+```
+
+要从应用更新小组件，请调用 `updateSnapshot`：
+
+```tsx
+import MyWidget from './MyWidget';
+
+MyWidget.updateSnapshot({ count: 5 });
+```
+
+要在设备或模拟器上测试小组件，请长按主屏幕，选择 **小组件**，然后添加你应用的小组件。
+
+<a id="supported-components-and-modifiers" />
+
+#### 支持的组件和修饰符
+
+Android 小组件支持 `@expo/ui/jetpack-compose` 中的以下组件：`Box`、`Button`、`Checkbox`、`CircularProgressIndicator`、`Column`、`ElevatedButton`、`FilledTonalButton`、`Image`、`LazyColumn`、`LinearProgressIndicator`、`LoadingIndicator`、`OutlinedButton`、`RadioButton`、`Row`、`Spacer`、`Switch`、`Text` 和 `TextButton`。其他组件会在小组件中显示文字“View not found”。
+
+支持 `@expo/ui/jetpack-compose/modifiers` 中的以下修饰符：`background`、`cornerRadius`、`fillMaxHeight`、`fillMaxSize`、`fillMaxWidth`、`height`、`padding`、`paddingAll`、`size`、`width`、`wrapContentHeight` 和 `wrapContentWidth`。其他修饰符不生效。
+
+<a id="features-available-only-on-ios" />
+
+#### 仅在 iOS 上提供的功能
+
+时间线（`updateTimeline` 和 `getTimeline`）、可配置小组件和实时活动仅在 iOS 上可用。在 Android 上，请使用 `updateSnapshot` 更改小组件显示的内容。在 Android 上，`environment` 参数仅提供 `colorScheme`。
 
 ### 实时活动
 
@@ -552,7 +706,7 @@ export default createLiveActivity('DeliveryActivity', DeliveryActivity);
 - `compactLeading`、`compactTrailing`、`minimal`：灵动岛的紧凑和最小状态。
 - `expandedLeading`、`expandedTrailing`、`expandedCenter`、`expandedBottom`：展开后灵动岛的各个区域。
 
-`environment` 对象还暴露了 `isLuminanceReduced`、`isActivityFullscreen`、`isActivityUpdateReduced` 和 `activityFamily`，以便你根据当前展示形态调整布局。
+`environment` 对象也提供 `isLuminanceReduced`、`isActivityFullscreen`、`isActivityUpdateReduced` 和 `activityFamily`，以便根据当前显示状态调整布局。其中的 `activityId` 是正在绘制的实时活动的标识符，与 `LiveActivity.getId()` 的返回值一致。
 
 #### 启动 Live Activity
 
@@ -564,15 +718,15 @@ import DeliveryActivity from './DeliveryActivity';
 
 function App() {
   const startDeliveryTracking = () => {
-    // 启动 Live Activity
+    // Start the Live Activity
     const instance = DeliveryActivity.start(
       {
         etaMinutes: 15,
-        status: '您的配送正在路上',
+        status: 'Your delivery is on the way',
       },
-      'myapp://deliveries/12345'
+      { url: 'myapp://deliveries/12345' }
     );
-    // 存储实例
+    // Store instance
   };
 
   return (
@@ -584,26 +738,49 @@ function App() {
 export default App;
 ```
 
-可选的第二个参数是与 Live Activity 关联的 URL。当用户点按该活动时，系统会使用该 URL 打开你的应用，因此你可以通过 [linking](/linking/into-your-app/) 路由到相关页面（例如使用 Expo Router 的深度链接）。
+使用 `url` 选项为实时活动关联 URL。用户点击活动时，系统会使用此 URL 打开应用，以便通过 [链接](/linking/into-your-app/) 导航到相应页面，例如使用 Expo Router 的深度链接。
+
+<a id="scheduling-a-live-activity" />
+
+#### 安排实时活动
+
+在 iOS 26 或更高版本上，使用 `schedule` 选项安排在未来启动实时活动。请提供 `startDate` 及 iOS 在活动启动时显示的提醒。向较早版本的 iOS 传入 `schedule` 会抛出异常。
+
+```tsx
+import DeliveryActivity from './DeliveryActivity';
+
+DeliveryActivity.start(
+  { etaMinutes: 15, status: 'Your delivery is on the way' },
+  {
+    schedule: {
+      startDate: new Date(Date.now() + 10 * 60 * 1000),
+      alertConfiguration: { title: 'Delivery update', body: 'Your driver is on the way.' },
+    },
+  }
+);
+```
 
 #### 更新 Live Activity
 
 下面的示例延续自 [启动 Live Activity](#starting-a-live-activity)。
 
+应用有多个实时活动时，可为希望 iOS 优先显示的活动设置较高的 `relevanceScore`。iOS 会根据分数在灵动岛和锁屏上排列活动。每次调用 `start` 或 `update` 时，分数默认都为 `0`。
+
 ```tsx
 import { LiveActivity } from 'expo-widgets';
 
 function updateDelivery(instance: LiveActivity<DeliveryActivityProps>) {
-  instance.update({
-    etaMinutes: 2,
-    status: '配送即将送达！',
-  });
+  instance.update({ etaMinutes: 2, status: 'Delivery arriving soon!' }, { relevanceScore: 10 });
 }
 ```
 
+`start` 和 `update` 均接受 `staleDate` 选项，告知 iOS 内容何时过期。要从已弃用的位置参数迁移，请改用 `start(props, { url, staleDate })` 和 `update(props, { staleDate })`。
+
+如果也通过推送通知更新实时活动，请将数据生成时间作为 `update` 的 `contentDate` 选项传入。在 iOS 17.2 及更高版本上，如果本地更新比系统已应用的推送载荷更旧，系统会忽略本地更新。
+
 #### 恢复活动中的 Live Activity
 
-Live Activity 可以在启动它的应用进程结束后继续存在。请在工厂上使用 `getInstances` 来检索当前处于活动状态的该类型活动，例如在应用重新启动后对其进行更新或结束。
+实时活动可在启动它的应用进程退出后继续存在。通过工厂的 `getInstances` 获取该类型的待开始、活动中和已过期的实时活动。应用重新启动后，可以更新或结束这些活动。要在预定活动开始前取消它，请对其待开始的实例调用 `end()`。
 
 ```tsx
 import DeliveryActivity from './DeliveryActivity';

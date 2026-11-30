@@ -1,0 +1,598 @@
+---
+title: 为智能体工作流设置项目
+sidebar_title: 项目设置
+description: 一次性为智能体工作流指南设置 Expo 项目，包括构建配置、令牌、智能体运行器和设备控制工具。
+---
+
+import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+import { Tab, Tabs } from '~/ui/components/Tabs';
+
+每篇智能体工作流指南都使用相同的项目设置。为项目执行一次本页的步骤，然后添加指南中的工作流。
+
+Agentic CI 和 QA Swarm 需要完成从 [为远程设备添加构建配置](#add-a-build-profile-for-the-remote-device) 到 [推送文件](#push-the-files) 的步骤。Issue to PR 和 Bug triage 还需要 [向 Expo Services 添加 GitHub 令牌](#add-a-github-token-to-expo-services)。
+
+<Prerequisites>
+  <Requirement title="存放在 GitHub 仓库中的 Expo 项目">
+    项目必须使用 [持续原生生成（CNG）](/workflow/continuous-native-generation/)，
+    这样仓库中就不会包含 **android** 和 **ios** 目录。应用配置必须为测试的平台设置应用 ID。
+    新项目默认未设置。请将它添加到 **app.json**：
+
+    <Tabs>
+
+    <Tab label="安卓">
+
+    ```json app.json
+    {
+      "expo": {
+        "android": {
+          "package": "com.yourcompany.yourapp"
+        }
+      }
+    }
+    ```
+
+    </Tab>
+
+    <Tab label="iOS">
+
+    ```json app.json
+    {
+      "expo": {
+        "ios": {
+          "bundleIdentifier": "com.yourcompany.yourapp"
+        }
+      }
+    }
+    ```
+
+    </Tab>
+
+    </Tabs>
+
+  </Requirement>
+  <Requirement title="EAS CLI">
+安装 EAS CLI：
+
+    <Terminal
+      cmd={{
+        npm: ['$ npm install --global eas-cli'],
+        yarn: ['$ yarn global add eas-cli'],
+        pnpm: ['$ pnpm add --global eas-cli'],
+        bun: ['$ bun add --global eas-cli'],
+      }}
+    />
+
+  </Requirement>
+  <Requirement title="GitHub CLI">
+    Issue to PR 和 Bug triage 使用 [GitHub CLI](https://cli.github.com/) 添加仓库 Secret、标签和议题。
+    请安装并登录：
+
+    <Terminal cmd={['$ gh auth login']} />
+
+  </Requirement>
+  <Requirement title="Expo Simulators 访问权限">
+    项目所属账户需要具备 Expo Simulators 访问权限。在项目目录中，将项目关联到 Expo Services 并检查权限：
+
+    <Terminal cmd={['$ eas login', '$ eas init', '$ eas simulator:availability --json']} />
+
+    有访问权限的账户返回 `"available": true`。如果返回 `false`，请将账户升级到付费套餐。
+    参阅 [Expo Simulators 访问权限](/eas/simulators/reference/usage-and-billing/#access)。
+
+  </Requirement>
+  <Requirement title="支持在 CI 中运行的编码智能体">
+    工作流从命令行运行智能体，无需人工操作。可以使用支持此模式且密钥无需在浏览器中登录的任何编码智能体。
+    [添加智能体运行器](#add-the-agent-runner) 提供 Claude Code、Codex、Cursor 和 Grok 的现成运行器。
+    创建所用智能体的密钥：
+
+    | 智能体 | 获取密钥的方式 |
+    | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+    | Claude Code | 运行 `claude setup-token`。该令牌需要 Pro、Max、Team 或 Enterprise 套餐。也可以使用 Anthropic API 密钥。 |
+    | Codex | 创建 OpenAI API 密钥。Codex 文档推荐在 CI 作业中使用 API 密钥。 |
+    | Cursor | 在 Cursor 仪表盘中打开 **API Keys**。 |
+    | Grok | 在 [console.x.ai](https://console.x.ai) 创建 xAI API 密钥。 |
+
+  </Requirement>
+</Prerequisites>
+
+<Step label="1">
+
+<a id="add-a-build-profile-for-the-remote-device" />
+
+## 为远程设备添加构建配置
+
+工作流在每个会话中安装来自 `preview` 配置的构建产物。请将以下键合并到 **eas.json** 中的 `preview` 配置。如果该配置不存在，请先添加：
+
+<Tabs>
+
+<Tab label="安卓">
+
+Android 模拟器会话运行 APK：
+
+```json eas.json
+{
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}
+```
+
+Expo Build 使用 Android 密钥库签署 APK。如果项目尚无 Android 密钥库，请在首次运行前创建一个。运行此命令，选择 `preview` 配置，然后让 Expo Services 生成新的密钥库：
+
+<Terminal cmd={['$ eas credentials --platform android']} />
+
+</Tab>
+
+<Tab label="iOS">
+
+iOS 模拟器会话运行模拟器构建。模拟器构建无需签名，因此也无需凭据：
+
+```json eas.json
+{
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "ios": {
+        "simulator": true
+      }
+    }
+  }
+}
+```
+
+</Tab>
+
+</Tabs>
+
+要测试两个平台，请在同一配置中添加 `android` 和 `ios` 键。每个工作流的指纹作业使用相同的 `preview` 环境，以确保指纹与构建产物匹配。
+
+如果 `preview` 配置已用于为实体设备生成构建，设置 `ios.simulator: true` 会停止生成这些构建。此时请为智能体添加独立的配置，例如 `agent`。然后将各工作流文件中的 `profile: preview` 改为该配置的名称。
+
+</Step>
+
+<Step label="2">
+
+<a id="connect-github-to-the-expo-services-project" />
+
+## 将 GitHub 连接到 Expo Services 项目
+
+工作流由 GitHub 事件触发，并在 PR 上发布评论。请将 GitHub 仓库连接到 Expo Services 项目。参阅 [使用 GitHub 事件自动运行工作流](/eas/workflows/get-started/#automate-workflows-with-github-events)。
+
+如果应用位于仓库的子目录中，例如 **apps/my-app**，请将 **基础目录** 设为该路径。参阅 [配置仓库设置](/build/building-from-github/#configure-your-repository-settings) 和 [使用单体仓库](#use-a-monorepo)。
+
+</Step>
+
+<Step label="3">
+
+<a id="create-a-robot-token" />
+
+## 创建机器人令牌
+
+作业通过 [机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens) 的访问令牌启动会话。机器人用户无法登录 Expo，只能执行其角色允许的操作。
+
+在项目所属账户中打开 [**访问令牌**](https://expo.dev/accounts/[account]/settings/access-tokens)。在 **机器人用户** 下，创建拥有 [Developer 角色](/accounts/account-types/#manage-access) 的机器人用户。Developer 是能够启动和停止会话的最低角色。然后为机器人用户创建令牌。详情请参阅 [智能体可以做什么](#what-the-agent-can-do)。
+
+请避免将此令牌和智能体密钥写入文件、日志或聊天。
+
+</Step>
+
+<Step label="4">
+
+<a id="add-the-tokens-to-expo-services" />
+
+## 将令牌添加到 Expo Services
+
+在项目仪表盘中打开 **项目设置** > [**环境变量**](https://expo.dev/accounts/[account]/projects/[project]/environment-variables)。选择 **添加变量**。将以下变量的可见性设为 **Secret**：
+
+| 名称 | 值 |
+| --------------------------------------------------------------------------------------------------- | --------------------- |
+| `EXPO_TOKEN_SIMULATOR` | 机器人令牌 |
+| `CLAUDE_CODE_OAUTH_TOKEN`、`ANTHROPIC_API_KEY`、`CODEX_API_KEY`、`CURSOR_API_KEY` 或 `XAI_API_KEY` | 智能体密钥 |
+
+将变量添加到 **preview** 环境。工作流将 **preview** 用于构建和智能体。智能体可以读取该环境的每个变量，因此请避免在 **preview** 中保留其他 Secret。`EXPO_PUBLIC_` 等非保密变量已包含在应用中，可以继续保留。如果 **preview** 必须包含其他 Secret，例如私有包需要的 `NPM_TOKEN`，智能体也可以读取该 Secret。
+
+如果 **preview** 包含 `SENTRY_AUTH_TOKEN`，请将其从 **preview** 移除，并添加 `SENTRY_DISABLE_AUTO_UPLOAD`，值设为 `true`。这样，构建过程会跳过向 Sentry 上传源映射和调试文件的步骤。
+
+使用 Enterprise 或 Production 套餐时，可以为智能体 [创建自定义环境](/eas/environment-variables/manage/#custom-environments)。然后将构建配置和每个工作流文件中的 `environment: preview` 改为该环境的名称。
+
+检查列表是否包含这些变量：
+
+<Terminal cmd={['$ eas env:list --environment preview']} />
+
+</Step>
+
+<Step label="5">
+
+<a id="add-the-agent-runner" />
+
+## 添加智能体运行器
+
+此文件用于自动运行智能体。请使用对应智能体的版本。作业通过 `bash .eas/agents/run-agent.sh <prompt-file> <mode>` 运行它。智能体测试应用时使用 `device` 模式，修改代码时使用 `change` 模式。对于其他智能体，请编写接收相同两个参数并且无需人工操作的运行器。
+
+<Tabs>
+
+<Tab label="Claude Code">
+
+```sh .eas/agents/run-agent.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "$2" in
+  device) tools='Read,Glob,Grep,Write,Bash(npx --yes eas-cli@latest simulator:exec npx --yes agent-device@latest *),Bash(npx --yes -p @swmansion/argent@latest argent *)' ;;
+  change) tools='Read,Glob,Grep,Edit,Write,Bash(npx tsc --noEmit)' ;;
+  *)
+    echo "Unknown mode \"$2\". Use device or change." >&2
+    exit 1
+    ;;
+esac
+
+mkdir -p agent-output/evidence
+npx --yes @anthropic-ai/claude-code@latest -p "Do the task that standard input describes." \
+  --allowedTools "$tools" --permission-mode dontAsk --max-turns 80 \
+  --output-format stream-json --verbose < "$1" > agent-output/evidence/agent-log.jsonl || {
+  tail -n 1 agent-output/evidence/agent-log.jsonl >&2
+  exit 1
+}
+```
+
+</Tab>
+
+<Tab label="Codex">
+
+```sh .eas/agents/run-agent.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec npx --yes @openai/codex@latest exec \
+  --sandbox danger-full-access \
+  --skip-git-repo-check \
+  - < "$1"
+```
+
+</Tab>
+
+<Tab label="Cursor">
+
+```sh .eas/agents/run-agent.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v agent > /dev/null 2>&1; then
+  curl https://cursor.com/install -fsS | bash
+  export PATH="$HOME/.local/bin:$PATH"
+fi
+
+exec agent -p --force --trust --output-format text "Read the file $1 and do the task that it describes."
+```
+
+Cursor 还会从 **.cursor/cli.json** 读取权限。将此文件添加到项目根目录：
+
+```json .cursor/cli.json
+{
+  "permissions": {
+    "allow": ["Read(**/*)", "Write(**/*)", "Shell(npx)"],
+    "deny": [
+      "Shell(curl)",
+      "Shell(wget)",
+      "Shell(git)",
+      "Shell(gh)",
+      "Shell(rm)",
+      "Write(.eas/**)",
+      "Write(.github/**)"
+    ]
+  }
+}
+```
+
+</Tab>
+
+<Tab label="Grok">
+
+```sh .eas/agents/run-agent.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "$2" in
+  device) allow=(--allow 'Write(agent-output/**)' --allow 'Bash(npx --yes eas-cli@latest simulator:exec npx --yes agent-device@latest *)' --allow 'Bash(npx --yes -p @swmansion/argent@latest argent *)') ;;
+  change) allow=(--allow 'Edit(./**)' --allow 'Bash(npx tsc --noEmit)') ;;
+  *)
+    echo "Unknown mode \"$2\". Use device or change." >&2
+    exit 1
+    ;;
+esac
+
+if ! command -v grok > /dev/null 2>&1; then
+  curl -fsSL https://x.ai/cli/install.sh | bash
+  export PATH="$HOME/.grok/bin:$PATH"
+fi
+
+exec grok --prompt-file "$1" "${allow[@]}" --disable-web-search --max-turns 80
+```
+
+</Tab>
+
+</Tabs>
+
+`change` 模式仅允许 `npx tsc --noEmit`。要让智能体运行项目的测试或 linter，请将对应命令添加到 `change` 模式。例如，向 Claude Code 运行器添加 `Bash(bun run test)`，或向 Grok 运行器添加 `--allow 'Bash(bun run test)'`。
+
+</Step>
+
+<Step label="6">
+
+<a id="add-the-device-controller" />
+
+## 添加设备控制工具
+
+智能体使用 [agent-device](/agents/agent-device/) 或 [Argent](/agents/argent/) 操作远程设备。此脚本为控制工具启动一个 Expo Simulators 会话，然后将设备详情和控制命令写入 **agent-output/device.md**，由作业将此文件添加到智能体的提示中。请使用对应控制工具的版本。
+
+作业通过 `source .eas/agents/start-session.sh <platform> <build ID> <session name> <tag>` 运行脚本。`source` 命令在作业的 shell 中运行脚本，使作业可以保留会话详情并在结束时停止会话。脚本使用 `npx expo config` 读取应用 ID，因此可从 **app.json**、**app.config.js** 或 **app.config.ts** 获取应用 ID。
+
+<Tabs>
+
+<Tab label="agent-device">
+
+```sh .eas/agents/start-session.sh
+#!/usr/bin/env bash
+
+case "$1" in
+  android) APP_ID_KEY=package ;;
+  ios) APP_ID_KEY=bundleIdentifier ;;
+  *)
+    echo "Unknown platform \"$1\". Use android or ios." >&2
+    exit 1
+    ;;
+esac
+APP_ID=$(npx expo config --json | node -e 'const config = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(config[process.argv[1]]?.[process.argv[2]] ?? "")' "$1" "$APP_ID_KEY")
+: "${APP_ID:?The app config has no app ID for $1. Add it to app.json or app.config.js.}"
+mkdir -p agent-output/evidence
+
+export EXPO_TOKEN="$EXPO_TOKEN_SIMULATOR"
+npx --yes eas-cli@latest simulator:start --platform "$1" --type agent-device \
+  --build-id "$2" --name "$3" --tag "$4" \
+  --max-duration-minutes 30 --json > /tmp/session.json
+trap 'npx --yes eas-cli@latest simulator:stop --non-interactive > /dev/null 2>&1 || true' EXIT
+
+npx --yes eas-cli@latest simulator:exec npx --yes agent-device@latest open "$APP_ID" --platform "$1" > /dev/null
+
+cat > agent-output/device.md << EOF
+## Device
+
+- Platform: $1
+- App ID: $APP_ID
+
+Control the device only with this shell command:
+
+    npx --yes eas-cli@latest simulator:exec npx --yes agent-device@latest <command>
+
+Run each command alone. Do not join commands with ;, &&, or |. The folder agent-output/evidence already exists. If a command is denied, run it again alone one time before you stop. Write files, such as the verdict, with your file tools, not with shell commands.
+
+Use these agent-device commands:
+
+- snapshot -i lists the elements on the screen, with references such as @e2. The references change on each screen, so run snapshot -i again after each action.
+- snapshot without -i also lists the plain text on the screen.
+- press @e2 taps an element.
+- fill @e4 "text" types text into a field.
+- keyboard enter presses the Enter key of the keyboard.
+- scroll down scrolls the screen.
+- screenshot agent-output/evidence/<number>-<name>.png saves a screenshot.
+- open $APP_ID --platform $1 opens the app again.
+EOF
+
+if [ -f .eas/agents/app-facts.md ]; then
+  printf '\n## App facts\n\n' >> agent-output/device.md
+  cat .eas/agents/app-facts.md >> agent-output/device.md
+fi
+```
+
+</Tab>
+
+<Tab label="Argent">
+
+```sh .eas/agents/start-session.sh
+#!/usr/bin/env bash
+
+case "$1" in
+  android) APP_ID_KEY=package; SCALE=0.9 ;;
+  ios) APP_ID_KEY=bundleIdentifier; SCALE=1 ;;
+  *)
+    echo "Unknown platform \"$1\". Use android or ios." >&2
+    exit 1
+    ;;
+esac
+APP_ID=$(npx expo config --json | node -e 'const config = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(config[process.argv[1]]?.[process.argv[2]] ?? "")' "$1" "$APP_ID_KEY")
+: "${APP_ID:?The app config has no app ID for $1. Add it to app.json or app.config.js.}"
+mkdir -p agent-output/evidence
+
+export EXPO_TOKEN="$EXPO_TOKEN_SIMULATOR"
+npx --yes eas-cli@latest simulator:start --platform "$1" --type argent \
+  --build-id "$2" --name "$3" --tag "$4" \
+  --max-duration-minutes 30 --json > /tmp/session.json
+trap 'npx --yes eas-cli@latest simulator:stop --non-interactive > /dev/null 2>&1 || true' EXIT
+
+set -a
+source ./.env.eas-simulator
+set +a
+
+UDID=""
+for attempt in 1 2 3 4; do
+  UDID=$(npx --yes -p @swmansion/argent@latest argent run list-devices 2> /dev/null \
+    | grep -oE '"(udid|serial)" *: *"[^"]+"' | head -n 1 | sed -E 's/.*"([^"]+)"$/\1/' || true)
+  [ -n "$UDID" ] && break
+  sleep 15
+done
+: "${UDID:?Argent did not list a device. See the logs of this job.}"
+
+cat > agent-output/device.md << EOF
+## Device
+
+- Platform: $1
+- App ID: $APP_ID
+- Device ID: $UDID
+
+Control the device only with this shell command:
+
+    npx --yes -p @swmansion/argent@latest argent run <tool> --udid $UDID <options>
+
+Run each command alone. Do not join commands with ;, &&, or |. The folder agent-output/evidence already exists. If a command is denied, run it again alone one time before you stop. Write files, such as the verdict, with your file tools, not with shell commands.
+
+Use these Argent tools:
+
+- describe lists the elements on the screen. Each element has a frame in coordinates from 0 to 1.
+- gesture-tap --x <x> --y <y> taps a point. Use the center of the frame of an element from describe. Never use pixels. Run describe again after each change on the screen.
+- keyboard --text "text" types text into the field that has focus.
+- gesture-swipe --fromX 0.5 --fromY 0.7 --toX 0.5 --toY 0.3 scrolls the screen down.
+- screenshot --scale $SCALE --out agent-output/evidence/<number>-<name>.png saves a screenshot.
+- restart-app --bundleId $APP_ID opens the app again.
+EOF
+
+if [ -f .eas/agents/app-facts.md ]; then
+  printf '\n## App facts\n\n' >> agent-output/device.md
+  cat .eas/agents/app-facts.md >> agent-output/device.md
+fi
+```
+
+Argent 版本从 **.env.eas-simulator** 读取会话详情，让智能体可以连接设备。随后，它会等待 Argent 列出设备。Android 模拟器可能需要几分钟才能启动。Android 截图使用 0.9 的缩放比例，因为 Android 模拟器上的比例设为 1 时可能失败。
+
+Claude Code 和 Grok 运行器只允许执行对应模式中的命令。其 `device` 模式必须像 [添加智能体运行器](#add-the-agent-runner) 中提供的版本一样允许 Argent CLI。仅允许 agent-device 的运行器会拒绝 Argent 的所有命令。如果 **run-agent.sh** 没有 `argent` 规则，请将其替换为 [添加智能体运行器](#add-the-agent-runner) 中的版本。
+
+</Tab>
+
+</Tabs>
+
+每个会话都会从新安装的应用开始。如果智能体需要了解应用信息，请将这些信息添加到 **.eas/agents/app-facts.md**。脚本会将此文件添加到 **agent-output/device.md**，让每个工作流都能把信息传给智能体。例如，说明如何通过引导页面、各平台主要页面上显示的文字，以及智能体须避开的内容：
+
+```md .eas/agents/app-facts.md
+- The app opens on two onboarding screens. Select Next on each screen to reach the main screen.
+- The title of the main screen is "Tasks" on iOS and "My App" on Android.
+- Do not sign out, and do not delete the account.
+```
+
+</Step>
+
+<Step label="7">
+
+<a id="push-the-files" />
+
+## 推送文件
+
+会话和作业都会将文件写入项目目录。**.env.eas-simulator** 文件中包含会话令牌。将以下内容添加到 **.gitignore**：
+
+```sh .gitignore
+.env.eas-simulator
+agent-output/
+```
+
+然后推送文件：
+
+<Terminal
+  cmd={[
+    '$ git add .gitignore eas.json .eas/agents/run-agent.sh .eas/agents/start-session.sh',
+    '$ git commit -m "Add the agent runner and the device controller"',
+    '$ git push',
+  ]}
+/>
+
+如果修改了 **app.json**，也请将其加入提交。如果使用 Cursor，也请添加 **.cursor/cli.json**。如果补充了应用信息，也请添加 **.eas/agents/app-facts.md**。
+
+</Step>
+
+<Step label="8">
+
+<a id="add-a-github-token-to-expo-services" />
+
+## 向 Expo Services 添加 GitHub 令牌
+
+Issue to PR 和 Bug triage 需要此步骤。Issue to PR 会推送分支、发起 PR 并在议题上添加评论。Bug triage 会为 TestFlight 反馈创建议题，并在议题上发布结论。QA Swarm 仅在向 PR 发布报告时需要此步骤。这些操作都需要 GitHub 令牌。
+
+在 GitHub 上创建 [细粒度个人访问令牌](https://github.com/settings/personal-access-tokens/new)。在 **Repository access** 下，仅选择你的仓库，并授予以下权限：
+
+- **Contents：** 读取和写入
+- **Issues：** 读取和写入
+- **Pull requests：** 读取和写入
+
+在项目仪表盘中，打开 **项目设置** > [**环境变量**](https://expo.dev/accounts/[account]/projects/[project]/environment-variables)。将以下变量添加到 **preview** 环境：
+
+| 名称 | 值 | 可见性 |
+| ------------------- | ------------------------------------------------------------ | ---------- |
+| `GITHUB_TOKEN` | GitHub 令牌 | Secret |
+| `GITHUB_REPOSITORY` | 仓库所有者和名称，例如 `acme/app` | 明文 |
+
+作业会从智能体环境中移除 GitHub 令牌。可以运行 shell 命令的智能体仍能读取作业变量，因此请将令牌的访问范围限制在此仓库。详情请参阅 [智能体可以做什么](#what-the-agent-can-do)。
+
+GitHub 将令牌所有者显示为 Issue to PR 发起的每个 PR 的作者。PR 需由作者之外的人员批准。如果仓库要求审阅，请由其他人员批准这些 PR。要保留自己的批准权限，请使用另一个 GitHub 账户为智能体创建令牌。
+
+</Step>
+
+<a id="test-the-setup-by-hand" />
+
+## 手动测试设置
+
+添加工作流前，可以在计算机上测试构建产物和控制工具。此测试在 iOS 上使用 agent-device。
+
+使用 [为远程设备添加构建配置](#add-a-build-profile-for-the-remote-device) 中的配置创建构建产物：
+
+<Terminal cmd={['$ eas build --platform ios --profile preview']} />
+
+然后在项目目录中运行以下命令。`simulator:start` 命令在项目目录外会失败。将 `<build ID>` 替换为构建 ID，并将 `<app ID>` 替换为应用的 `ios.bundleIdentifier`：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --build-id <build ID>',
+    '$ eas simulator:exec npx --yes agent-device@latest open <app ID> --platform ios',
+    '$ eas simulator:exec npx --yes agent-device@latest snapshot -i',
+    '$ eas simulator:stop',
+  ]}
+/>
+
+`simulator:start` 命令将会话详情写入 **.env.eas-simulator**。`simulator:exec` 命令读取该文件，因此无需登录 Expo。`snapshot -i` 命令列出屏幕上的按钮和文字等元素。如果列表显示你的应用，说明构建产物和控制工具可以正常使用。
+
+<a id="use-a-monorepo" />
+
+## 使用 monorepo
+
+指南中的文件以应用根目录为准。在单体仓库中，应用位于仓库的子目录，例如 **apps/my-app**。作业在该目录中运行，所以大多数文件可以直接使用。请进行以下调整：
+
+- 将 **.eas** 和指南中的其他文件放在应用目录内，例如 **apps/my-app/.eas/agents/run-agent.sh**。将 Issue to PR 的 GitHub Action 放到仓库根目录的 **.github/workflows** 中。
+- `eas/upload_artifact` 步骤从仓库根目录读取 `path`。在每个这样的步骤中，请在路径前加上应用目录，例如使用 `apps/my-app/agent-output/evidence/**/*`。在 Issue to PR 中，请使用 `/tmp/agent-change/apps/my-app/agent-output/**/*`。
+- Issue to PR 的 GitHub Action 默认在仓库根目录运行命令。请改为在应用目录中运行：
+
+  ```yaml .github/workflows/agent-label.yml
+  jobs:
+    start:
+      defaults:
+        run:
+          working-directory: apps/my-app
+  ```
+
+Issue to PR 的作业脚本使用 Git 查找仓库根目录和应用目录，可以直接沿用。
+
+<a id="what-the-agent-can-do" />
+
+## 智能体可以做什么
+
+智能体会读取 PR、议题和 TestFlight 反馈中的文字。其他人可以在这些文字中写入面向智能体的指令。这些工作流会限制智能体可执行的操作：
+
+- 智能体可以读取作业所用环境中的每个变量，以及会话文件 **.env.eas-simulator**。此文件中有当前会话的令牌。请勿在该环境中保留其他 Secret。参阅 [将令牌添加到 Expo Services](#add-the-tokens-to-expo-services)。
+- Expo Workflows 的 `pull_request` 工作流仅对来自同一仓库的 PR 触发。
+
+每个智能体还有各自的限制：
+
+| 智能体 | 在这些工作流中的限制 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude&nbsp;Code | `--allowedTools` 允许使用文件工具和一种模式下的命令。`device` 模式允许通过 `eas simulator:exec` 使用 agent-device，也允许使用 Argent CLI。`change` 模式允许 `npx tsc --noEmit`。 |
+| Codex | 运行器忽略模式，因此 `device` 和 `change` 作业授予智能体相同的权限。智能体可在 Expo Workflows 工作器上运行任意命令。每个作业都在独立的工作器上运行。 |
+| Cursor | 运行器忽略模式，因此 `device` 和 `change` 作业授予智能体相同的权限。智能体可以运行 **.cursor/cli.json** 未拒绝的每条命令。该文件允许 `Shell(npx)`，而 `npx` 可运行任意 npm 包，因此拒绝列表的限制较弱。 |
+| Grok | `--allow` 允许修改文件，并允许运行一种模式下的命令。`device` 模式允许通过 `eas simulator:exec` 使用 agent-device，也允许使用 Argent CLI。`change` 模式允许 `npx tsc --noEmit`。Grok 也会执行自身的只读命令，例如 `ls` 和 `cat`。可执行的命令仅限上述范围。 |
+| 其他智能体 | 限制取决于其命令行工具的权限设置。 |
+
+某些工作流也会运行分支中的代码。Agentic CI 的 `check` 作业会检出 PR。QA Swarm 的每条并行分支会检出 `--ref` 指定的分支。因此，该分支的代码可以更改 **.eas/agents/run-agent.sh** 和工作流文件，并读取 `EXPO_TOKEN_SIMULATOR` 与智能体密钥。如果完成了 [向 Expo Services 添加 GitHub 令牌](#add-a-github-token-to-expo-services) 的步骤，它也可以读取 `GITHUB_TOKEN`。任何有权限向仓库推送分支的人都可以加入这样的代码。
+
+因此，请使用拥有 Developer 角色的机器人令牌，并将个人访问令牌留作个人使用。读取到机器人令牌的 PR 只能执行 Developer 角色允许的操作。

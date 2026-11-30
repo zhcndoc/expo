@@ -35,6 +35,38 @@ export default function Layout() {
   description="了解如何在 Expo Router 中使用 Stack 布局。"
 />
 
+<a id="required-screens-below-a-screen" />
+
+### 指定页面下方必须存在的页面
+
+> **info** `unstable_` 前缀表示此属性的行为可能在不同版本之间略有变化。可以放心使用此属性，未来版本会继续提供它。
+
+深度链接或从其他页面推入的导航可能会打开一个在堆栈中没有下层页面的页面。此时返回操作会退出堆栈。请在布局中使用 `Stack.Screen` 的 `unstable_requiredScreensBelow` 属性，列出必须位于该页面下方的页面。
+
+```tsx app/_layout.tsx
+import { Stack } from 'expo-router';
+
+export default function Layout() {
+  return (
+    <Stack>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="[id]" />
+      <Stack.Screen name="[id]/comments" unstable_requiredScreensBelow={['index', '[id]']} />
+    </Stack>
+  );
+}
+```
+
+用户打开 `/42/comments` 时，堆栈依次包含 `index`、`id` 为 `42` 的 `[id]`，以及 `[id]/comments`。
+
+- 每项使用同一 `Stack` 中的页面名称。请提供页面名称字段。
+- 使用 `'[id]'` 等名称条目时，它会采用打开页面的匹配路径参数。使用 `{ name: '[id]', params: { id: '1' } }` 等对象条目时，只会采用其自己的 `params`。
+- 只有通过深度链接或导航打开页面时，堆栈才会按列表顺序将必需页面直接添加到该页面下方。已经在下方的页面会被跳过。
+- 堆栈只为打开的目标页面添加必需页面，添加的页面自身的依赖不会递归展开。
+- 此属性仅适用于布局中的 `Stack.Screen`。
+
+首次渲染页面时，`router.canGoBack()` 还不会将必需页面计入判断。
+
 ## API
 
 ```js

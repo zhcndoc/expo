@@ -41,7 +41,7 @@ pnpm export-server
 
 所有与文档相关的内容都位于 **pages** 目录中。我们使用 Markdown 编写文档，并借助自定义 React 组件提供额外功能，例如嵌入 Snack 示例、在终端组件中展示命令等。
 
-文档分为四个主要部分：
+文档分为以下主要章节。
 
 - **Home**：提供从零开始创建项目到将其发布到应用商店的引导流程。
 - **Guides**：通用且基础的指南，帮助你了解 Expo 的工作原理以及如何使用它。
@@ -50,7 +50,7 @@ pnpm export-server
 - **Learn**：帮助你学习如何使用 Expo 和 React Native 的教程和指南。
 
 > [!NOTE]
-> 我们目前正在使用 `expotools` 的 `GenerateDocsAPIData` 命令，将部分 Expo 库的 API 文档迁移为自动生成。
+> 大多数 Expo 库的 API 文档使用 `et generate-docs-api-data` 命令从 TypeScript 源代码生成。参阅[更新 API 参考文档](#update-api-reference-docs)。
 
 ### 页面元数据
 
@@ -143,10 +143,10 @@ This is some text that will be ignored by Vale.
 - **服务器端重定向**：在 `public/_redirects` 中定义，采用 Cloudflare Pages 重定向格式（`source_path destination_path status_code`，每行一条规则）。这些是针对简单一对一路径映射的 301 永久重定向，并且有利于 SEO。
 - **客户端重定向**：位于 `common/client-redirects.ts`，会在 404 页面上运行，用于处理更复杂的规则（例如，移除 `.html`、版本回退），并捕获服务器端重定向不适用的情况（本地/开发/预览环境或遗漏的映射）。
 
-目前，我们使用 meta 标签和 `http-equiv="refresh"` 实现了两个客户端重定向：
+某些索引页也会通过 `http-equiv="refresh"` 元标签在客户端重定向。这些页面会调用 `common/redirect.tsx` 中的 `redirect()`。示例如下。
 
-- `/` -> `/versions/latest/`
-- `/versions` -> `/versions/latest`
+- `/versions` -> `/versions/latest/`
+- `/tutorial` -> `/tutorial/overview/`
 
 这种方式会先加载页面，然后立即跳转，可能会使辅助技术产生困惑（已播报的内容消失，焦点重置），也会让开发者更难控制。请将其视为备用方案，并尽可能优先使用服务器端重定向或基于 404 的客户端规则。
 
@@ -162,7 +162,7 @@ This is some text that will be ignored by Vale.
 
 ### 2. 内容协商
 
-`public/_worker.js` 会检查每个请求的 `Accept` 标头。如果其中包含 `text/markdown`，worker 会将路径重写为 `<pathname>/index.md`，并以 `Content-Type: text/markdown; charset=utf-8` 返回该资源。其他所有请求都会交由常规资源处理流程处理。
+`public/_worker.js` 检查每个请求。如果 `Accept` 请求头包含 `text/markdown`，Worker 会将路径重写为 `<pathname>/index.md`，并以 `Content-Type: text/markdown; charset=utf-8` 返回此资源。以 `.md` 结尾的请求也会作为 Markdown 请求处理。其余请求进入常规资源处理流程。
 
 ```sh
 curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-environment/
@@ -170,7 +170,7 @@ curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-en
 
 ### 3. 通过 `_redirects` 提供同级 `.md` URL
 
-有些智能体更喜欢在 URL 后添加 `.md`，而不是通过标头进行内容协商。`public/_redirects` 底部的三条规则可处理这种情况：
+有些智能体习惯在 URL 后附加 `.md` 以获取 Markdown。`public/_redirects` 中的三条规则支持这种写法。
 
 ```
 /index.md /index.md 200
@@ -201,6 +201,28 @@ curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-en
 | `/get-started/set-up-your-environment/index.md`  | 静态资源（规范路径）           |
 | 从 HTML 中跟随 `<link rel="alternate">`         | 发现提示                       |
 
+<a id="webmcp-tools"></a>
+
+## WebMCP 工具
+
+[WebMCP](https://github.com/webmachinelearning/webmcp) 允许网页为在浏览器中运行的 AI 智能体提供工具。`ui/components/WebMcpTools/` 中的 `WebMcpTools` 会在每个页面上调用 `document.modelContext.registerTool()` 注册文档工具。不支持 WebMCP 的浏览器会跳过注册。工具定义位于 `ui/components/WebMcpTools/tools.ts`。
+
+| 工具 | 输入 | 功能 | 只读 |
+| ------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `search_docs` | `query`，可选 `limit` | 搜索当前 SDK 版本的 Algolia 索引，为每条结果返回标题和路径。 | 是 |
+| `get_page_markdown` | 可选 `path`，可选 `section` | 返回页面的 Markdown。省略 `path` 时返回当前页面。提供 `section` 时，仅返回匹配标题下的内容和各自的上级标题。 | 是 |
+| `get_page_info` | 可选 `path` | 以 JSON 返回页面的 frontmatter 字段和标题，省略正文。 | 是 |
+| `get_site_overview` | 无 | 返回 `/llms.txt`。 | 是 |
+| `list_sections` | 可选 `area`，可选 `section` | 省略输入时返回各个侧边栏区域及其分区名称。提供 `area` 时，返回该区域或其中某个分区的页面。 | 是 |
+| `read_skill` | `skill_name` | 返回 `/.well-known/agent-skills/index.json` 中所列技能的 `SKILL.md`。 | 是 |
+| `ask_docs` | `query` | 向为 Ask AI 提供支持的 Kapa AI 助手提问，返回回答及来源链接。 | 是 |
+| `navigate_page` | `path` | 在当前标签页打开文档页面。 | 否 |
+| `send_feedback` | `feedback`，可选 `path` | 向页脚反馈表单所用的端点发送页面反馈。智能体只会发送具体且可处理的反馈，例如错误、误导性信息或过时信息。 | 否 |
+
+接受 `path` 的工具支持以 `/` 开头的路径，或以 `https://docs.expo.dev` 开头的完整 URL。它们会在当前站点读取或打开该路径，因此相同的输入可在预览和本地开发环境中使用。发出请求或导航前会拒绝其他源。
+
+每次调用都会通过 `providers/Analytics.tsx` 中的 `reportWebMcpToolCall` 向 Google Analytics 发送 `webmcp_tool_call` 事件。该事件有三个参数，分别是 `webmcp_tool_name`、`webmcp_outcome`（`success`、`invalid_input`、`not_found`、`error` 或 `cancelled`）和 `webmcp_tool_page`（发起调用的页面路径）。`invalid_input` 表示输入未通过检查，例如 schema 或源检查。`not_found` 表示页面、标题、分区或技能不存在。`error` 表示请求失败等其他故障。事件不会包含搜索查询、反馈文字等工具输入，并遵循与其他分析事件相同的 Cookie 同意规则。
+
 ## 搜索
 
 我们使用 Algolia 作为文档的主要搜索结果提供方。此功能由 `@expo/styleguide` 库配置，该库提供通用搜索组件，供文档、expo.dev 和 EAS 仪表板使用。
@@ -210,7 +232,7 @@ curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-en
 在 `@expo/styleguide` 库中，可以在 `packages/search-ui/src/components/CommandMenu.tsx` 中看到 `facetFilters` 被设为 `[['version:none', 'version:{version}']]`。换言之，这表示搜索所有 `version` 为 `none` 的页面，或当前选定版本的页面。
 
 - 所有无版本页面都使用版本标签 `none`
-- 所有有版本的页面都使用 SDK 版本（例如 `v51.0.0` 或 `v50.0.0`）
+- 所有有版本的页面都使用 SDK 版本（例如 `v58.0.0` 或 `v57.0.0`）
 - 所有 frontmatter 中包含 `hideFromSearch: true` 的页面都没有版本标签
 
 目前，Expo 文档的基础搜索结果会与来自多个来源的其他结果合并，例如：
@@ -234,20 +256,25 @@ curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-en
 
 如果需要从一个 MDX 文件链接到另一个文件，请使用该文件的静态/完整路径（避免使用相对链接）：
 
-- 来源：**tutorial/button.mdx**，目标：**introduction/expo.mdx** -> `/introduction/expo`
-- 来源：**index.mdx**，目标：**guides/errors.mdx#tracking-js-errors** -> `/guides/errors/#tracking-javascript-errors`
+- 从 **tutorial/add-navigation.mdx** 链接到 **get-started/create-a-project.mdx**，使用 `/get-started/create-a-project/`
+- 从 **guides/environment-variables.mdx** 链接到 **get-started/create-a-project.mdx** 中的“System requirements”标题，使用 `/get-started/create-a-project/#system-requirements`
 
 构建后运行 `pnpm check-internal-links` 脚本，验证所有当前链接（该脚本会扫描 **out** 中导出的站点）。
 
 ### 更新最新版 API 参考文档
 
-发布新的 SDK 时，我们会复制 `unversioned` 目录，并将其重命名为新版本。文档的最新版本从 **package.json** 中读取，因此请确保也更新其中的 `version` 键。
+有两个脚本用于更新新 SDK 版本的文档。每个脚本都有对应的 GitHub 工作流负责执行并创建拉取请求。
+
+- `pnpm sdk-beta --sdk <major>`（**scripts/sdk-release/beta.ts**）准备 Beta 文档，重新生成 `unversioned` API 数据，生成 **pages/versions/vNN.0.0** 参考文档，并在 **package.json** 中设置 `betaVersion`。
+- `pnpm sdk-promote --sdk <major>`（**scripts/sdk-release/promote.ts**）将该版本设为最新版。它会设置 **package.json** 中的 `version` 键，移除 `betaVersion`，并更新 **pages/workflow/upgrading-expo-sdk-walkthrough.mdx** 中的 SDK 版本。
+
+文档的最新版本从 **package.json** 的 `version` 键读取。
 
 还要从版本发布说明的博客文章中获取升级说明，并将其放入 **upgrading-expo-sdk-walkthrough.mdx**。
 
-服务器启动时会列出 `versions` 目录，以查找所有可用版本。路由和导航栏内容会根据 `versions` 中的目录结构自动推断。
+系统通过读取 `versions` 目录确定所有可用版本，并根据 `versions` 的目录结构自动推断路由和导航栏内容。
 
-由于导航栏是根据目录结构自动生成的，每个部分下链接的默认顺序为字母顺序。不过，对于许多部分而言，这并非理想的用户体验。因此，如果希望覆盖字母顺序，请在 **constants/navigation.js** 中调整页面标题。
+导航栏由目录结构自动生成，因此各分区中的链接默认按字母顺序排列。若要调整顺序，请在页面的 frontmatter 中设置 `sidebar_order`。
 
 ### 更新 API 参考文档
 
@@ -256,6 +283,24 @@ API 参考文档由 TypeScript 源代码生成。
 本节介绍如何更新 Expo 包的文档。以下内容将以更新 `expo-constants` 中属性的 TypeDoc 定义为例。
 
 > 如需详细了解 TypeDoc/JSDoc 如何解析注释，请参阅 [**Doc comments in TypeDoc documentation**](https://typedoc.org/documents/Doc_Comments.html)。
+
+<a id="which-data-to-update-and-when"></a>
+
+#### 何时更新哪些数据
+
+`et generate-docs-api-data` 命令（别名 `et gdad`）读取当前检出分支中的软件包 **src** 目录，并为每个软件包在 **public/static/data** 下写入一个 JSON 文件。
+
+| 参考文档 | 数据目录 | 更新方式 |
+| ---------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 下一个 SDK（`unversioned`） | **public/static/data/unversioned** | 部署工作流从 `main` 部署时会重新生成数据，生成的文件不会提交。拉取请求预览使用已提交的文件。 |
+| 已发布的 SDK（例如 SDK 58） | **public/static/data/v58.0.0** | 工作流不会重新生成这些数据。只有拉取请求提交新的 JSON 文件时才会变更。 |
+
+请遵循以下规则。
+
+- 如果拉取请求修改了软件包的 TSDoc 注释或公开类型，请运行 `et gdad`，并在同一个拉取请求中提交 JSON 文件。文档团队只在 SDK 发布时重新生成所有软件包的数据。
+- 文档网站只从 `main` 部署。仅提交到 `sdk-NN` 分支的 JSON 文件不会出现在网站上。
+- `--sdk` 选项选择输出目录，源代码始终来自当前检出的分支。
+- MDX 页面也按此方式组织。下一个 SDK 的页面在 **pages/versions/unversioned** 下编辑，已发布 SDK 的页面在 **pages/versions/vNN.0.0** 下编辑。
 
 #### 先决条件
 
@@ -279,52 +324,35 @@ cd expo/packages/expo-constants
 ```
 
 - 然后，在代码编辑器/IDE 中打开要进行更改/更新的 **.ts** 文件。
-- 在终端窗口中使用 `pnpm build`，以监听模式启动 TypeScript 构建编译。
-- 进行更新。例如，我们要更新 [`expoConfig` 属性](https://docs.expo.dev/versions/latest/sdk/constants/#nativeconstants)的 TypeDoc 描述
+- 修改文档。例如，要更新 [`expoConfig` 属性](https://docs.expo.dev/versions/latest/sdk/constants/#nativeconstants)的 TypeDoc 描述，可以执行以下步骤。
   - 在 **src/** 目录中打开 **Constants.types.ts** 文件。
-  - 搜索 `expoConfig` 属性。其当前描述如下：
+  - 搜索 `expoConfig` 属性。
+  - 编辑属性上方的 TSDoc 注释。API 参考会显示该注释的文本。
 
   ```ts
   /**
-   * The standard Expo config object defined in `app.json` and `app.config.js` files. For both
-   * classic and modern manifests, whether they are embedded or remote.
+   * The description of the property.
    */
-  expoConfig: ExpoConfig | null;
+  expoConfig: ...
   ```
 
-- 在上面的示例中，我们将 `confg` 更正为 `config`，以修复拼写错误：
-
-```ts
-/**
- * The standard app config object defined in `app.json` and `app.config.js` files. For both
- * classic and modern manifests, whether they are embedded or remote.
- */
-expoConfig: ExpoConfig | null;
-```
-
-- 进入下一步之前，请按下 `Ctrl + C` 退出“监听模式”。
+- `et generate-docs-api-data` 命令直接读取 **src** 目录，无需构建软件包。
 
 #### 步骤 2：将 TypeDoc 更新应用到 expo/docs 仓库
 
-> [!IMPORTANT]
->
-> 如果你要修复包的参考文档问题，或 SDK 版本已发布，请确保只更新该包的 `unversioned` 参考文档。这样，更改会反映在 `main` 分支的下一个 SDK 版本中。更新特定 SDK 版本的参考文档，需要更新该 SDK 的分支（见下方可折叠部分）；SDK 团队会决定是否将更改拣选到特定 SDK 分支（在 SDK 版本发布之后）。
-
-在终端窗口中运行以下命令，为该包生成 JSON 数据文件（存储在 `expo/docs/public/static/data/[SDK-VERSION]` 位置）
-
-- 请阅读以下代码片段中的 **NOTE**，了解如何更新 `unversioned` 的文档：
+在终端中运行以下命令，为软件包生成 JSON 数据文件。
 
 ```shell
+# Next SDK: writes docs/public/static/data/unversioned/expo-constants.json
 et generate-docs-api-data --packageName expo-constants
 
-#### NOTE ####
-# To update a specific SDK reference, run the command by mentioning the SDK version
-et gdad -p expo-constants --sdk 54
+# Released SDK: writes docs/public/static/data/v58.0.0/expo-constants.json
+et gdad -p expo-constants --sdk 58
 
 # For more information about et command, run: et gdad --help
 ```
 
-**为什么要更新 `unversioned` 文档？** 如果这些是新增更改/更新，请将其应用到 `unversioned`，以确保这些更改包含在下一个 SDK 版本中。
+如果是新变更，只更新 `unversioned` 即可。变更会在下一个 SDK 版本中发布。要更新已发布 SDK 的参考文档，请参阅[更新已发布 SDK 的参考文档](#update-the-reference-of-a-released-sdk)。
 
 #### 步骤 3：查看 docs 仓库中的更改
 
@@ -332,42 +360,30 @@ et gdad -p expo-constants --sdk 54
 
 - 在浏览器中打开 [http://localhost:3002/](http://localhost:3002/)，然后前往 API 文档查看你所做的更改。请确保在左侧边栏中选择正确的 SDK 版本，以查看相应更改。
 
-<details>
-<summary>在 SDK 生命周期已进入最新阶段或 SDK 已发布后更新有版本文档数据</summary>
+<a id="update-the-reference-of-a-released-sdk"></a>
 
-如果需要在 SDK 生命周期后期更新有版本文档数据，请按照以下步骤操作：
+#### 更新已发布 SDK 的参考文档
 
-1. 确保相关代码更改已存在于 `main` 分支和 `sdk *` 分支上。
+如果变更在发布后被拣选到 `sdk-NN` 分支，且 `vNN.0.0` 参考文档需要反映这一变更，请按以下步骤操作。SDK 团队决定要拣选哪些变更。
 
-2. 修改分支：
-
-- 切换到 `sdk *` 分支并进行更改
-- 运行命令：`et gdad -p expo-library --sdk 52`，其中 `expo-library` 是你要更新的库，`52` 是 SDK 版本。
-- 在本地保存/暂存更改（可以使用 `git stash`）
-
-3. 更新 `main` 分支：
-
-- 切换回 `main` 分支
-- 运行命令：`et gdad -p expo-library`
-
-4. 完成更改：
-
-- 将之前保存的有版本 `expo-library.json` 添加到 main changeset
-- 创建 Pull Request
-
-</details>
+1. 确认代码变更已同时存在于 `main` 和 `sdk-NN` 分支中。
+2. 检出 `sdk-NN` 分支并运行 `et gdad -p expo-library --sdk NN`。例如，在 `sdk-58` 分支中运行 `et gdad -p expo-font --sdk 58`。
+3. 使用 `git stash` 暂存生成的 **docs/public/static/data/vNN.0.0/expo-library.json** 文件。
+4. 从 `main` 创建分支，并通过 `git stash pop` 应用保存的文件。
+5. 如果 `unversioned` 参考文档也已过时，请在此分支上运行 `et gdad -p expo-library`。
+6. 创建拉取请求时，将目标分支设为 `main`。`sdk-NN` 分支保留 SDK 对应的代码。
 
 #### 提示
 
-##### 禁用更新日志检查
+<a id="changesets"></a>
 
-进行更改后，在创建 PR 时，如果所做更改与文档相关（例如更新字段描述、修复拼写错误等），可以考虑在 PR 描述中添加 `<!-- disable:changelog-checks -->`。
+##### 变更集
 
-这样可以确保 GitHub 上的 ExpoBot 不会提示你更新包的更新日志（如上所述，部分更改不值得在更新日志中提及）。
+仅更新 TSDoc 注释和生成的 JSON 数据的拉取请求无需变更集。其他仅涉及文档的修改也无需变更集。参阅[记录软件包变更](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-recording-package-changes)。
 
 ##### 使用正确的包名称
 
-有些包的文档分散在多个页面中。例如，`expo-sensors` 包在 Expo Sensors 参考文档中有单独的概览页面，其余信息则分散在 `Accelerometer`、`Gyroscope`、`Magnetometer` 等组件的页面中。对于此类包，请务必检查 `et` 命令所使用的[包名称](https://github.com/expo/expo/blob/main/tools/src/commands/GenerateDocsAPIData.ts#L24)。
+有些软件包的文档分布在多个页面上。例如，`expo-sensors` 软件包在 Expo Sensors 参考中有单独的概览页，其余信息位于 `Accelerometer`、`Gyroscope` 和 `Magnetometer` 等组件页面。对于此类软件包，运行 `et` 命令前，请在 [`PACKAGES_MAPPING`](https://github.com/expo/expo/blob/main/tools/src/commands/GenerateDocsAPIData.ts) 中确认包名。
 
 ### 将应用配置与 schema 同步
 
@@ -418,6 +434,29 @@ import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 | `darkSrc` | 可选。深色主题图片的路径。通过 `<picture>` 渲染，并在用户启用深色主题时显示。                                                                              |
 | `alt`     | **必填**。为屏幕阅读器描述组件预览的替代文本。                                                                                                            |
 
+要同时显示示例代码和各平台的预览，请使用 `ComponentExample` 组件，并将示例的围栏代码块放在组件内。
+
+```mdx
+import { ComponentExample } from '~/ui/components/ComponentExample';
+
+<ComponentExample
+  title="SwitchExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/universal-switch-basic-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-switch-basic-android-dark.webp',
+    alt: 'A switch in the off position',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/universal-switch-basic-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-switch-basic-ios-dark.webp',
+    alt: 'A switch in the off position',
+  }}>
+
+{/* Add the fenced code block of the example here */}
+
+</ComponentExample>
+```
+
 ### 添加来自 Expo YouTube 频道的视频链接
 
 要引用来自 Expo YouTube 频道的视频，请使用 `VideoBoxLink` 组件。该组件从 `~/ui/components/VideoBoxLink` 导入。
@@ -425,14 +464,16 @@ import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 ```tsx
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-<VideoBoxLink videoId="Gk7RHDWsLsQ" title="Required title" description="Optional" />;
+<VideoBoxLink videoId="Gk7RHDWsLsQ" title="Required title" description="Required description" />;
 ```
 
 | 参数        | 描述                                                                                                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `videoId`   | **必填**。YouTube 视频的 ID。可在视频 URL 中找到。例如，在 `https://www.youtube.com/watch?v=Gk7RHDWsLsQ` 中，ID 是 `Gk7RHDWsLsQ`。 |
-| title       | **必填**。视频标题。                                                                                                                                                                  |
-| description | **可选**。视频描述。                                                                                                                                                                  |
+| `title` | **必填**。视频标题。 |
+| `description` | **必填**。视频描述。 |
+| `time` | **可选**。起始时间，单位为秒。通过链接打开视频后会从此时间播放。 |
+| `uploadDate` | **可选**。上传日期，格式为 `YYYY-MM-DD`。省略时，组件会根据 `videoId` 查找日期。 |
 
 ### 添加代码块
 
@@ -462,32 +503,33 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
     ```
 ```
 
-#### 支持的附加参数
+#### Supported additional params
 
-| 参数             | 类型   | 描述                                                                                                                                                                          |
-| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `collapseHeight` | number | 代码块自动折叠时使用的自定义高度。默认值为 `408`，除非指定了 `collapseHeight` 参数，否则将应用此默认值。                                                                       |
+| Param            | Type   | Description                                                                                                                                                           |
+| ---------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `collapseHeight` | number | The custom height that the code block uses to collapse automatically. The default value is `408` and is applied unless the `collapseHeight` param has been specified. |
 
-### 代码块变量
+### Code block variables
 
-围栏代码块支持使用 `{{variableName}}` 语法进行动态变量替换。在语法高亮运行之前，变量会在渲染时替换为共享 SDK 兼容性注册表中的值。这样可以确保代码示例中的版本号准确无误，无需在每次 SDK 发布时手动更新。
+Fenced code blocks support dynamic variable substitution using `{{variableName}}` syntax. Variables are replaced with values from the shared SDK compatibility registry at render time, before syntax highlighting runs. This keeps version numbers in code examples accurate without manual updates each SDK release.
 
-**可用变量：**
+**Available variables:**
 
-| 变量                      | 示例值    | 描述                 |
-| ------------------------- | --------- | -------------------- |
-| `{{iosDeploymentTarget}}` | `15.1`    | 最低 iOS 部署目标     |
-| `{{androidVersion}}`      | `7`       | 最低 Android 版本     |
-| `{{compileSdkVersion}}`   | `36`      | Android compileSdkVersion |
-| `{{targetSdkVersion}}`    | `36`      | Android targetSdkVersion  |
-| `{{reactNativeVersion}}`  | `0.83`    | React Native 版本     |
-| `{{reactVersion}}`        | `19.2.0`  | React 版本            |
-| `{{xcodeVersion}}`        | `26.2`    | 最低 Xcode 版本       |
-| `{{nodeVersion}}`         | `20.19.x` | 最低 Node.js 版本     |
-| `{{expoSdkVersion}}`      | `55.0.0`  | Expo SDK 版本         |
-| `{{expoSdkMajorVersion}}` | `55`      | Expo SDK 主版本号     |
+| Variable                  | Example value | Description                   |
+| ------------------------- | ------------- | ----------------------------- |
+| `{{iosDeploymentTarget}}` | `16.4`        | Minimum iOS deployment target |
+| `{{androidVersion}}`      | `7`           | Minimum Android version       |
+| `{{compileSdkVersion}}`   | `37`          | Android compileSdkVersion     |
+| `{{targetSdkVersion}}`    | `36`          | Android targetSdkVersion      |
+| `{{buildToolsVersion}}`   | `37.0.0`      | Android buildToolsVersion     |
+| `{{reactNativeVersion}}`  | `0.88`        | React Native version          |
+| `{{reactVersion}}`        | `19.3.0`      | React version                 |
+| `{{xcodeVersion}}`        | `26.4`        | Minimum Xcode version         |
+| `{{nodeVersion}}`         | `22.13.x`     | Minimum Node.js version       |
+| `{{expoSdkVersion}}`      | `58.0.0`      | Expo SDK version              |
+| `{{expoSdkMajorVersion}}` | `58`          | Expo SDK major version number |
 
-**在围栏代码块中使用：**
+**Usage in a fenced code block:**
 
 <!-- prettier-ignore -->
 ```mdx
@@ -501,20 +543,20 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
     ```
 ```
 
-渲染后的输出将显示解析后的值（例如，`"expo": "~55.0.0"`）。复制按钮也会复制解析后的值。
+The rendered output will show the resolved values (for example, `"expo": "~58.0.0"`). The copy button also copies the resolved values.
 
-所有变量都定义在 `common/code-utilities.ts` 中，来源于 `ui/components/SDKTables/utils.ts` 中的 `sdkVersionValues`，后者读取 `@expo/sdk-compatibility/data`。若要添加新变量，请在 `common/code-utilities.ts` 中 `buildVariablesForSdk` 返回的对象中添加一个新键。
+All variables are defined in `common/code-utilities.ts` and sourced from `sdkVersionValues` in `ui/components/SDKTables/utils.ts`, which reads `@expo/sdk-compatibility/data`. To add a new variable, add a new key to the object returned by `buildVariablesForSdk` in `common/code-utilities.ts`.
 
 > [!NOTE]
-> 这些变量仅适用于围栏代码块。若要在正文文本中使用动态值，请从 `~/ui/components/SDKTables` 导入 `latestSdkVersionValues`，并直接使用 JSX 表达式。
+> These variables only work inside fenced code blocks. For dynamic values in prose text, import `latestSdkVersionValues` from `~/ui/components/SDKTables` and use JSX expressions directly.
 
-### 添加内嵌 Snack 示例
+### Add inline Snack examples
 
-Snack 是向文档中添加可立即运行示例的好方法。可以将 [`SnackInline`](/docs/ui/components/Snippet/blocks/SnackInline.tsx) 组件导入任意 Markdown 文件，并像这样使用：
+Snacks are a great way to add instantly-runnable examples to our docs. The [`SnackInline`](/docs/ui/components/Snippet/blocks/SnackInline.tsx) component can be imported to any markdown file, and used like this:
 
 <!-- prettier-ignore -->
 ```mdx
-import SnackInline from '~/components/plugins/SnackInline';
+import { SnackInline } from '~/ui/components/Snippet';
 
 <SnackInline label='My Example Label' dependencies={['array of', 'packages', 'this Snack relies on']}>
     ```js
@@ -568,34 +610,36 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
 ```
 
 > [!NOTE]
-> 组件不能缩进，否则无法正确解析。
+> The components should not be indented or they will not be parsed correctly.
 
-### 从 DocSearch 中排除页面
+### Exclude pages from DocSearch
 
-若要从搜索结果中忽略某个页面，请在该页面上使用 `hideFromSearch: true`。这会从该页面移除 `<meta name="docsearch:version">` 标签，并将其从基于 facet 的搜索中筛除。
+To ignore a page from the search result, use `hideFromSearch: true` on that page. This removes the `<meta name="docsearch:version">` tag from that page and filters it from our facet-based search.
 
-请注意，`hideFromSearch` 只能阻止页面出现在内部文档搜索（Algolia）中。页面仍会出现在 Google 等搜索引擎的结果中。若要从搜索引擎结果中隐藏页面，需要编辑通过 Next.js 配置（**next.config.js**）生成的站点地图。
+Please note that `hideFromSearch` only prevents the page from showing up in the internal docs search (Algolia). The page will still show up in search engine results like Google. To hide a page from search engine results, you need to edit the sitemap that is generated via our Next.js config (**next.config.ts**), which calls **scripts/create-sitemap.js**.
 
-### 从侧边栏中排除目录
+### Exclude pages from the sidebar
 
-某些目录会从侧边栏中排除，以避免侧边栏过长、难以浏览。你可以在 **constants/navigation.js** 的 `hiddenSections` 中查看这些目录，并添加新目录。
+The sidebar sections are defined in **constants/navigation.js**. A new page does not appear in the sidebar until you register it in that file.
 
-如果只想从侧边栏中隐藏单个页面，请在页面元数据中设置 `hideInSidebar: true`。
+If you just want to hide a single page from the sidebar, set `hidden: true` in the page metadata.
 
-### 使用 `Terminal` 组件展示 shell 命令片段
+### Use `Terminal` component for shell commands snippets
 
-每当使用或提及 shell 命令时，请使用 `Terminal` 组件，以便代码片段可以复制和粘贴。该组件可导入到任意 Markdown 文件中。
+Whenever shell commands are used or referred, use `Terminal` component to make the code snippets copy/pasteable. This component can be imported into any markdown file.
 
-#### 支持的属性
+#### Supported props
 
-| 选项            | 类型                              | 描述                                                                                                                                                                         |
-| --------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cmd`           | `string[]`                        | **必填**。要渲染的行。使用 `$` 标记命令，使用 `#` 标记注释，使用空字符串分隔内容。                                                                                          |
-| `cmdCopy`       | `string`                          | **可选**。覆盖自动生成的复制文本。适用于需要链接多个命令（例如使用 `&&`）或需要控制复制内容的情况。                                                                          |
-| `title`         | `string`                          | **可选**。覆盖默认标题“Terminal”。                                                                                                                                           |
-| `browserAction` | `{ href: string; label: string }` | **可选**。在标题栏中添加启动按钮，在新标签页中打开链接，适用于需要在 Web UI 中继续操作的流程。                                                                                |
-| `hideOverflow`  | `boolean`                         | **可选**。在希望裁剪内容而非滚动时，阻止出现水平滚动条。                                                                                                                      |
-| `className`     | `string`                          | **可选**。用于调整代码片段周围布局或间距的附加 utility 类。                                                                                                                 |
+| Option          | Type                              | Description                                                                                                                                                                    |
+| --------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cmd`           | `string[]` or an object           | **Required**. Lines to render. Use `$` to mark commands, `#` for comments, and empty strings for spacing.                                                                      |
+| `cmdCopy`       | `string`                          | **Optional**. Overrides the auto-generated copy text. Helpful when multiple commands should be chained (for example with `&&`) or when you want to control the copied content. |
+| `title`         | `string`                          | **Optional**. Overrides the default header label of "Terminal".                                                                                                                |
+| `browserAction` | `{ href: string; label: string }` | **Optional**. Adds a launch button in the header that opens the link in a new tab—ideal for flows that continue in a web UI.                                                   |
+| `hideOverflow`  | `boolean`                         | **Optional**. Prevents horizontal scrollbars when you prefer the content to clip instead of scroll.                                                                            |
+| `className`     | `string`                          | **Optional**. Additional utility classes for adjusting layout or spacing around the snippet.                                                                                   |
+
+To show a command for each package manager, pass an object to `cmd` with `npm`, `yarn`, `pnpm`, and `bun` keys. Each key takes an array of lines.
 
 ```mdx
 import { Terminal } from '~/ui/components/Snippet';
@@ -654,7 +698,7 @@ import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 
 ### 使用提示框
 
-可以使用 Markdown 的 `> ...` 引用语法创建四种不同类型的提示框，每种提示框都有不同用途。
+Markdown 的 `> ...` 引用语法支持五种提示框，各有不同用途。
 
 ```md
 > 普通提示框，不需要太多关注，但适合添加说明。

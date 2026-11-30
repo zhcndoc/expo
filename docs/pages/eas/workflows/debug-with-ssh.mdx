@@ -1,0 +1,108 @@
+---
+title: 通过 SSH 调试工作流运行
+sidebar_title: 使用 SSH 调试
+description: 了解如何在运行 Expo Workflows 作业的工作器上打开 SSH 会话。
+---
+
+import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { Terminal } from '~/ui/components/Snippet';
+
+> **info** SSH 访问处于 [实验阶段](/more/release-statuses/#experimental)。其命令、标志和行为可能变化。
+
+SSH 会话会在运行作业的工作器上提供交互式 shell。可以在作业运行期间或失败后检查它。例如：
+
+- 检查失败步骤创建的文件。
+- 使用相同的工具和环境变量，在同一个工作器上重新运行失败的命令。
+- 检查作业所用工具的版本。
+
+<Prerequisites>
+  <Requirement title="EAS CLI 24.12.0 或更高版本">
+    安装或更新 EAS CLI：
+
+    <Terminal cmd={['$ npm install -g eas-cli']} />
+
+  </Requirement>
+  <Requirement title="SSH 客户端">
+    终端中必须可以运行 `ssh` 命令。
+  </Requirement>
+  <Requirement title="Developer 或更高角色">
+    要建立连接，你在项目所属账户中的 [角色](/accounts/account-types/#manage-access) 须为 Developer、Release Manager、Admin 或 Owner。Runner 角色可以通过 `--ssh` 启动运行，连接则需要更高角色。
+  </Requirement>
+</Prerequisites>
+
+<a id="start-a-run-with-ssh" />
+
+## 启用 SSH 启动运行
+
+运行工作流时添加 `--ssh` 标志：
+
+<Terminal cmd={['$ eas workflow:run .eas/workflows/my-workflow.yml --ssh']} />
+
+工作器上的每个作业都会在其步骤开始前打开 SSH 会话。`slack` 和 `require-approval` 等无需工作器的作业会跳过此操作。如果运行调用了 [可复用工作流](/eas/workflows/reusable-workflows/)，其作业也会打开会话。如果在 Expo 仪表盘 [重新运行工作流](/eas/workflows/manage-workflow-runs/#re-run-a-workflow)，重新执行的作业也会打开会话。
+
+只能在通过 `eas workflow:run` 启动运行时启用 SSH。要调试由 GitHub 启动的工作流，请在同一 Git ref 上运行相同的工作流文件：
+
+<Terminal cmd={['$ eas workflow:run .eas/workflows/my-workflow.yml --ref my-branch --ssh']} />
+
+<a id="connect-to-a-job" />
+
+## 连接到作业
+
+1. 从项目的 [工作流页面](https://expo.dev/accounts/[account]/projects/[projectName]/workflows) 打开作业日志，或使用 `eas workflow:logs`。
+2. 找到 **启动 SSH 会话** 步骤。该步骤会输出连接命令：
+
+   ```text
+   SSH session ready. Connect with: eas workflow:ssh ID
+   ```
+
+3. 在终端中运行该命令：
+
+   <Terminal cmd={['$ eas workflow:ssh ID']} />
+
+如果会话尚未就绪，命令会等待会话。
+
+作业无需等待连接即可开始运行。连接期间，其步骤会继续执行。
+
+连接后，shell 会从构建目录 **~/workingdir/build** 启动。构建作业执行 **准备项目** 步骤或自定义作业执行 [`eas/checkout`](/eas/workflows/syntax/#eascheckout) 步骤后，项目文件会出现在此目录中。这些步骤会替换该目录。如果在步骤运行前已连接，请运行 `cd ~/workingdir/build` 查看项目文件。
+
+<a id="keep-the-session-open-after-the-job-ends" />
+
+## 在作业结束后保持会话处于打开状态
+
+整个作业运行期间，会话都处于打开状态。如果作业结束时仍有连接，会话会保持打开。所有连接断开后，会话关闭。
+
+要在作业结束后预留连接时间，例如在某个步骤失败之后，请设置以秒为单位的 `--ssh-idle-timeout`。值必须介于 0 和 3600 之间。默认值为 0。
+
+<Terminal
+  cmd={['$ eas workflow:run .eas/workflows/my-workflow.yml --ssh --ssh-idle-timeout 600']}
+/>
+
+使用此值时，在连续 10 分钟没有客户端连接后关闭会话。每次最后一个客户端断开后，都会重新开始 10 分钟的计时。
+
+作业结束后，只要会话仍处于打开状态，作业和工作流运行就会保持运行中。会话关闭后，作业才会进入 **失败** 等最终状态。此期间会消耗账户的构建分钟数并占用一个并发名额。
+
+如果 [取消工作流运行](/eas/workflows/manage-workflow-runs/#cancel-a-workflow-run)，已打开的会话会立即关闭。仍有打开会话的作业会以 **已取消** 状态结束。
+
+<a id="connect-with-another-ssh-client" />
+
+## 使用其他 SSH 客户端连接
+
+要通过其他 SSH 客户端或脚本连接，请输出连接命令：
+
+<Terminal cmd={['$ eas workflow:ssh --show-connect ID']} />
+
+输出中包含令牌。在会话关闭之前，任何持有令牌的人都可以连接。请避免分享输出或将其保存到日志中。
+
+输出中还会显示第二条命令。如果你的网络阻止 SSH 连接，可以使用该命令。
+
+<a id="troubleshooting" />
+
+## 故障排查
+
+| 消息 | 原因 | 下一步 |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SSH was not enabled for "ID"` | 启动运行时未传入 `--ssh`，或你在账户中的角色为 Runner。 | 通过 `--ssh` 启动新的运行。连接需要 Developer 或更高角色。 |
+| `This ssh session has ended.` | 作业结束时没有客户端连接，或运行被取消。 | 使用 `--ssh` 启动新的运行。要在作业结束后预留连接时间，请添加 [`--ssh-idle-timeout`](#keep-the-session-open-after-the-job-ends)。 |
+| `Timed out waiting for the ssh session to open.` | 工作器仍在启动。 | 再次运行命令。 |
+| 无法运行 `ssh` | 终端中没有可用的 SSH 客户端。 | 安装 OpenSSH 客户端，然后再次运行命令。 |
+| `Failed to open the SSH session. The job will continue without it.` | 工作器无法打开会话。此消息会显示在作业日志中。 | 使用 `--ssh` 启动新的运行。如果再次出错，请联系 [workflows@expo.dev](mailto:workflows@expo.dev)。 |

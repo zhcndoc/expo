@@ -1,13 +1,13 @@
 ---
-title: EAS Update 的工作原理
+title: Expo Update 的工作原理
 sidebar_title: 它是如何工作的
-description: EAS Update 工作原理的概念性概览。
+description: Expo Update 工作原理的概念性概览。
 ---
 
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { Terminal } from '~/ui/components/Snippet';
 
-EAS Update 是一项服务，允许你在准备下一次应用商店发布时，立即向用户推送小型 bug 修复和更新。要让更新可供某些构建使用，需要在构建和更新之间建立链接。
+Expo Update 是一项服务，允许你在准备下一次应用商店发布时，立即向用户推送小型 bug 修复和更新。要让更新可供某些构建使用，需要在构建和更新之间建立链接。
 
 为了创建构建和更新之间的链接，我们必须确保该更新可以在该构建上运行。我们还希望确保能够创建一个部署流程，以便在准备就绪时将某些更新暴露给某些构建。
 
@@ -43,7 +43,7 @@ EAS Update 是一项服务，允许你在准备下一次应用商店发布时，
 
 一旦我们创建了构建，就可以通过发布更新来更改项目的更新层。比如，我们可以修改 **App.js** 中的一些文本，然后把这个更改作为更新发布出去。
 
-要发布更新，我们可以运行 `eas update --auto`。这个命令会在项目的 **dist** 目录中创建一个本地更新包。一旦更新包创建完成，它就会把这个包上传到 EAS 服务器，并存入一个名为 _branch_ 的数据库对象中。一个 branch 有一个名称，并包含一个更新列表，其中最新的更新是该 branch 上的活动更新。我们可以把 EAS branch 想象成 Git branch。就像 Git branch 包含一组提交一样，EAS branch 包含一组更新。
+要发布更新，可以运行 `eas update --auto`。此命令会在项目的 **dist** 目录中创建本地更新包，再将其上传到 Expo 服务器上称为_分支_的数据库对象中。每个分支有自己的名称，包含一份更新列表，其中最新的更新是该分支上当前使用的更新。Expo Update 分支可以类比 Git 分支。Git 分支包含一系列提交，Expo Update 分支则包含一系列更新。
 
 <ContentSpotlight
   alt="标出了其最新更新作为活动更新的分支"
@@ -52,7 +52,7 @@ EAS Update 是一项服务，允许你在准备下一次应用商店发布时，
 
 ### 匹配更新和构建
 
-和构建一样，branch 上的每个更新都包含目标运行时版本和目标平台。借助这些字段，我们可以通过一种称为 _update policy_ 的机制，确保某个更新能够在构建上运行。EAS 的更新策略如下：
+与构建产物一样，分支上的每个更新都包含目标运行时版本和目标平台。应用可以依据这两个字段按照_更新策略_匹配构建产物和更新。Expo Update 的更新策略如下。
 
 - 构建的平台和更新的目标平台必须完全匹配。
 - 构建的运行时版本和更新的目标运行时版本必须完全匹配。
@@ -66,21 +66,19 @@ EAS Update 是一项服务，允许你在准备下一次应用商店发布时，
   src="/static/images/eas-update/default-link.png"
 />
 
-如果你有一个部署流程，其中存在多个一致的 Git 和 EAS branch，那么这种默认链接方式就非常适用。
-例如，我们可以同时在 Git 和 EAS 上都有一个 "production" branch 和一个 "staging" branch。结合 [GitHub Action](/eas-update/github-actions)，我们可以做到每当有 commit 推送到 "staging" Git branch 时，就将其发布到 "staging" EAS Update branch，这样该更新就会应用到所有使用 "staging" 渠道的构建上。
-当我们在 staging 构建上测试完更改后，就可以把 "staging" Git branch 合并到 "production" Git branch，这会在 "production" EAS Update branch 上发布一个更新。最终，"production" EAS Update branch 上的最新更新就会应用到使用 "production" 渠道的构建上。
+如果部署流程中的 Git 分支与 Expo Update 分支一一对应，默认关联方式就很方便。例如，Git 和 Expo Update 都可以拥有“production”和“staging”分支。借助 [GitHub Action](/eas-update/github-actions)，每次向“staging”Git 分支推送提交时，可以向“staging”Expo Update 分支发布更新，让更新应用到使用“staging”渠道的所有构建产物。我们在预发布构建产物上完成测试后，可以将“staging”Git 分支合并到“production”Git 分支，从而向“production”Expo Update 分支发布更新。最后，“production”Expo Update 分支上的最新更新将应用到使用“production”渠道的构建产物。
 
 这个流程使我们可以先推送到 GitHub，然后在没有其他干预的情况下看到我们的构建自动更新。
 
-虽然这个流程对许多开发者都有效，但由于我们可以更改渠道和 branch 之间的链接，因此还能实现另一种流程。假设我们将 branch 命名为 "version-1.0"、"version-2.0" 和 "version-3.0"。我们可以将 "version-1.0" EAS Update branch 链接到 "production" 渠道，使其对我们的 "production" 构建可用。
-我们还可以将 "version-2.0" EAS Update branch 链接到 "staging" 渠道，使其对测试人员可用。最后，我们可以创建一个 "version-3.0" EAS Update branch，它目前还没有链接到任何构建，只有开发者正在使用一个开发构建进行测试。
+虽然这个流程对许多开发者都有效，但由于我们可以更改渠道和 branch 之间的链接，因此还能实现另一种流程。假设我们将 branch 命名为 "version-1.0"、"version-2.0" 和 "version-3.0"。我们可以将 "version-1.0" Expo Update branch 链接到 "production" 渠道，使其对我们的 "production" 构建可用。
+我们还可以将 "version-2.0" Expo Update branch 链接到 "staging" 渠道，使其对测试人员可用。最后，我们可以创建一个 "version-3.0" Expo Update branch，它目前还没有链接到任何构建，只有开发者正在使用一个开发构建进行测试。
 
 <ContentSpotlight
   alt={`渠道 "production" 链接到 branch "version-1.0"，渠道 "staging" 链接到 branch "version-2.0"`}
   src="/static/images/eas-update/custom-link-1.png"
 />
 
-一旦测试人员确认 "version-2.0" EAS Update branch 上的更新已准备好投入生产，我们就可以更新 "production" 渠道，使其链接到 "version-2.0" branch。为此，我们可以运行：
+一旦测试人员确认 "version-2.0" Expo Update branch 上的更新已准备好投入生产，我们就可以更新 "production" 渠道，使其链接到 "version-2.0" branch。为此，我们可以运行：
 
 <Terminal cmd={['$ eas channel:edit production --branch version-2.0']} />
 
@@ -89,7 +87,7 @@ EAS Update 是一项服务，允许你在准备下一次应用商店发布时，
   src="/static/images/eas-update/custom-link-2.png"
 />
 
-在这种状态下，我们就可以开始测试 "version-3.0" EAS Update branch 了。与上一步类似，我们可以使用以下命令将 "staging" 渠道链接到 "version-3.0" EAS Update branch：
+在这种状态下，我们就可以开始测试 "version-3.0" Expo Update branch 了。与上一步类似，我们可以使用以下命令将 "staging" 渠道链接到 "version-3.0" Expo Update branch：
 
 <Terminal cmd={['$ eas channel:edit staging --branch version-3.0']} />
 
@@ -100,7 +98,7 @@ EAS Update 是一项服务，允许你在准备下一次应用商店发布时，
 
 ## 实践概览
 
-现在我们已经熟悉了 EAS Update 的核心概念，下面来讲讲这个过程是如何发生的。
+现在我们已经熟悉了 Expo Update 的核心概念，下面来讲讲这个过程是如何发生的。
 
 当一个包含 `expo-updates` 的 Expo 项目被构建时，所包含的原生 Android 和 iOS 代码负责管理、获取、解析和验证更新。
 
@@ -115,5 +113,5 @@ EAS Update 是一项服务，允许你在准备下一次应用商店发布时，
 
 ## 总结
 
-借助 EAS Update，我们可以快速向用户推送小型、关键的 bug 修复，并为用户提供尽可能好的体验。这通过构建的运行时版本、平台和渠道来实现。借助这三个约束，我们可以让更新对特定的一组构建可用。这使我们能够在进入生产环境之前，在部署流程中先测试更改。
+借助 Expo Update，我们可以快速向用户推送小型、关键的 bug 修复，并为用户提供尽可能好的体验。这通过构建的运行时版本、平台和渠道来实现。借助这三个约束，我们可以让更新对特定的一组构建可用。这使我们能够在进入生产环境之前，在部署流程中先测试更改。
 根据我们如何设置部署流程，我们可以优化速度，也可以将部署优化得尽可能安全、尽可能没有 bug。部署方式非常多样，几乎可以匹配你偏好的任何发布流程。

@@ -141,6 +141,20 @@ export default function AppIcon() {
 }
 ```
 
+<a id="caching-images" />
+
+### 缓存图像
+
+使用默认的 [`cachePolicy`](#cachepolicy) 值 `'disk'` 时，`Image` 会将从 URL 加载的每张图像存入磁盘缓存。在 Android 和 iOS 上，磁盘缓存不使用图像响应中的 `Cache-Control` 或 `Expires` 请求头。缓存保留时间取决于平台：
+
+- **Android**：Glide 在应用缓存目录中最多保留 250 MB 的图像。缓存超过 250 MB 时，Glide 会移除最近最少使用的图像，直到缓存低于上限。缓存中的图像没有到期时间。
+- **iOS**：SDWebImage 会删除应用一周内未从磁盘缓存读取的图像。应用进入后台或终止时执行清理。磁盘缓存默认没有大小限制。要设置限制，请向 [`Image.configureCache()`](#configurecacheconfig) 传入 `maxDiskSize`。如果缓存仍超过限制，SDWebImage 会移除最近最少使用的图像，直到缓存低于限制的一半。
+- **Web**：浏览器的 HTTP 缓存会存储图像，遵循响应中的缓存头。
+
+`'memory'` 和 `'memory-disk'` 缓存策略使用的内存缓存仅在应用运行期间存在。在设备需要存储空间时，Android 和 iOS 也可能删除应用缓存目录中的文件。
+
+要在 Android 和 iOS 上移除缓存图像，请调用 [`Image.clearDiskCache()`](#cleardiskcache) 或 [`Image.clearMemoryCache()`](#clearmemorycache)。要从相同 URL 加载更新后的图像，请向 URL 添加版本查询参数，或为图像源设置新的 `cacheKey`。在 Android 和 iOS 上，还可以将 `cachePolicy` 设为 `'none'`。
+
 ## 接口
 
 ```js

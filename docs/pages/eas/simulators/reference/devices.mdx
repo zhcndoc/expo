@@ -1,0 +1,154 @@
+---
+title: Expo Simulators 设备
+sidebar_title: 设备
+description: 了解 Expo Simulators 能启动哪些 Android 模拟器、iPhone 和 iPad，默认的 Android 配置是什么，以及如何选择设备。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+
+Expo Simulators 为每个会话启动一台虚拟设备。在 Android 上，它是带硬件配置的 Android 模拟器。在 iOS 上，它是 iOS 模拟器设备。启动会话时，通过 `--device` 选择设备。省略此标志时，运行器在 Android 上使用 `medium_phone`，在 iOS 上使用 `iPhone 17`。
+
+<a id="android-emulator-profiles" />
+
+## Android 模拟器配置
+
+将配置 ID 传给 `--device`：
+
+| 配置 ID | 设备 |
+| ---------------- | ---------------------- |
+| `medium_phone` | Medium Phone（默认） |
+| `pixel_9`        | Pixel 9                |
+| `pixel_9_pro`    | Pixel 9 Pro            |
+| `pixel_9_pro_xl` | Pixel 9 Pro XL         |
+| `pixel_9a`       | Pixel 9a               |
+
+所有 Android 配置都使用密度为 300，分辨率为 720 × 1600 的屏幕。此配置决定设备的硬件定义，屏幕尺寸固定。
+
+Android 会话默认使用 `system-images;android-35;google_apis;x86_64` 系统镜像，即带有 Google APIs 的 Android API 级别 35。请安装包含所选镜像架构的 APK。
+
+要选择其他 Android SDK 系统镜像，请通过 `--system-image` 传入其完整包名。包名包含分号，因此需要加引号。此标志决定 Android 版本和镜像变体，`--device` 决定硬件配置。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform android --device pixel_9 --system-image "system-images;android-35-ext15;google_apis_playstore;x86_64" --non-interactive',
+  ]}
+/>
+
+`--system-image` 只能与 `--platform android` 一起使用。镜像不可用或与运行器不兼容时，会话会启动失败。省略此标志以使用运行器的默认镜像。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform android --type agent-device --device pixel_9 --name "Pixel 9 check" --non-interactive',
+  ]}
+/>
+
+<a id="ios-simulator-devices" />
+
+## iOS 模拟器设备
+
+将设备名称或其唯一设备标识符（UDID）传给 `--device`：
+
+| 设备 | 备注 |
+| ------------------- | ------------------------------------------ |
+| `iPhone 17`         |                                            |
+| `iPhone 17 Pro`     |                                            |
+| `iPhone 17 Pro Max` |                                            |
+| `iPhone Air`        |                                            |
+| `iPhone 17e`        |                                            |
+| `iPhone Duo` | 默认镜像未包含此设备。使用 Xcode 27.1。 |
+
+iOS 会话使用带 Xcode 26.6 的 macOS Tahoe 26.5 镜像。iPhone Duo 会话使用带 Xcode 27.1 的单独镜像。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --device "iPhone 17 Pro" --name "Checkout on iPhone 17 Pro" --non-interactive',
+  ]}
+/>
+
+<a id="ipad-devices" />
+
+### iPad 设备
+
+iOS 镜像还包含以下 iPad 模拟器：
+
+- `iPad (A16)`
+- `iPad Air 11-inch (M4)`
+- `iPad Air 13-inch (M4)`
+- `iPad mini (A17 Pro)`
+- `iPad Pro 11-inch (M5)`
+- `iPad Pro 13-inch (M5)`
+
+镜像还包含 Apple Vision Pro 和 Apple TV 模拟器。列表可能变化，因此请 [列出会话中的设备](#list-the-devices-in-a-session) 以获取确切名称。要启动 iPad，请传入其确切名称：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --device "iPad mini (A17 Pro)" --name "iPad layout check" --non-interactive',
+  ]}
+/>
+
+<a id="list-the-devices-in-a-session" />
+
+## 列出会话中的设备
+
+要查看远程运行器提供的设备，请从运行中的 agent-device 会话列出设备：
+
+<Terminal cmd={['$ eas simulator:exec npx agent-device@latest devices --platform ios']} />
+
+列表可能会变化，请在每个会话中检查。会话启动时，只会启动该会话指定的设备。
+
+<a id="use-a-second-device-in-the-same-session" />
+
+## 在同一个会话中使用第二台设备
+
+会话开始时会启动一台设备。在 iOS 会话中，agent-device 可以启动和控制另一台模拟器。默认 agent-device 会话绑定到第一台设备，因此请使用单独命名的会话。传入 `--session <name>` 和 `--device "<name>"` 启动并打开第二台设备。随后向用于该设备的每条命令传入 `--session <name>`：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest boot --platform ios --session ipad --device "iPad mini (A17 Pro)"',
+    '$ eas simulator:exec npx agent-device@latest open com.apple.Preferences --platform ios --session ipad --device "iPad mini (A17 Pro)"',
+    '$ eas simulator:exec npx agent-device@latest screenshot ./artifacts/ipad.png --session ipad',
+  ]}
+/>
+
+启动可能需要约一分钟。如果传入 `--device` 但没有指定 `--session`，agent-device 会返回 `INVALID_ARGS`，因为默认会话已绑定到第一台设备。
+
+两种 `--device` 标志支持不同的参数：
+
+| 标志 | 支持的参数 |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| `eas simulator:start --device` | 名称或 UDID |
+| 会话中的 agent-device `--device` | 仅支持名称。要通过 UDID 选择设备，请使用 agent-device 的 `--udid <UDID>`。 |
+
+向 agent-device 的 `--device` 标志传入 UDID 会返回 `DEVICE_NOT_FOUND`。
+
+<a id="resource-classes" />
+
+## 资源类别
+
+EAS CLI 有一个隐藏的实验性 `--resource-class` 标志。该标志尚未正式开放，请避免在脚本中使用。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="可以在实体设备上测试吗？">
+
+Expo Simulators 仅运行 Android 和 iOS 模拟器。请使用本地设备工具操作实体设备。
+
+</Collapsible>
+
+<Collapsible summary="可以选择 iOS 版本吗？">
+
+iOS 版本由会话镜像决定。只有 iPhone Duo 使用不同的镜像。
+
+</Collapsible>
+
+<Collapsible summary="可以选择自定义 Android 系统镜像吗？">
+
+可以。通过 `--system-image` 传入完整的 Android SDK 包名。参阅 [Android 模拟器配置](#android-emulator-profiles)。
+
+</Collapsible>
+
+</FAQ>

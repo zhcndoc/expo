@@ -86,7 +86,7 @@ export default function StyledTextExample() {
 
 嵌套 `Text` 组件以对单个片段应用不同样式。这对于行内格式化非常有用，例如句子中的加粗或彩色词语。
 
-> **注意：** 嵌套文本使用 SwiftUI 的 [Text 拼接](https://developer.apple.com/documentation/swiftui/text)，因此只有返回 `Text` 的修饰符（例如 `bold`、`italic`、`font`、`foregroundColor` 以及带颜色的 `foregroundStyle`）才会应用于嵌套片段。
+> **注意：** 嵌套文本使用 SwiftUI 的 [Text 拼接](https://developer.apple.com/documentation/swiftui/text)。因此，仅返回 `Text` 的修饰符（例如 `bold`、`italic`、`font`、`foregroundColor`、带颜色的 `foregroundStyle`、`underline` 和 `strikethrough`）才会应用于嵌套的文本片段。
 
 <ComponentExample
   title="NestedTextExample.tsx"
@@ -392,6 +392,38 @@ export default function TimerIntervalExample() {
 </ComponentExample>
 
 > **注意：** `timerInterval`、`countsDown` 和 `pauseTime` 需要 iOS 16.0+ / tvOS 16.0+。在较旧版本中，计时器区间将不会渲染。
+
+<a id="timer-width" />
+
+### 计时器宽度
+
+在实时活动中，计时器填满可用宽度。要使宽度与文字一致，请在 `Overlay` 中放入隐藏的占位元素，并在 `Overlay.Content` 中显示计时器。请将 `fixedSize` 应用于 `Overlay`。在计时器上设置 `fixedSize` 可能会使其不可见。
+
+```tsx
+import { HStack, Overlay, Text } from '@expo/ui/swift-ui';
+import {
+  fixedSize,
+  hidden,
+  monospacedDigit,
+} from '@expo/ui/swift-ui/modifiers';
+
+<HStack spacing={0}>
+  <Overlay
+    alignment="leading"
+    modifiers={[
+      monospacedDigit(),
+      fixedSize({ horizontal: true, vertical: false }),
+    ]}>
+    <Text modifiers={[hidden()]}>0:00</Text>
+    <Overlay.Content>
+      <Text timerInterval={{ lower, upper }} countsDown={false} />
+    </Overlay.Content>
+  </Overlay>
+  <Text>{' of 2:00'}</Text>
+</HStack>;
+```
+
+将占位内容设为计时器能显示的最长值，所有数字都用 `0`。少于 10 分钟用 `0:00`，少于一小时用 `00:00`，一小时及以上用 `0:00:00`。`monospacedDigit` 让所有数字具有相同宽度。
 
 ## API
 

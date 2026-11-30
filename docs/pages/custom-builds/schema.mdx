@@ -1,7 +1,7 @@
 ---
 title: 自定义构建配置 schema
 sidebar_title: 配置 schema
-description: EAS Build 自定义构建的配置选项参考。
+description: Expo Build 自定义构建的配置选项参考。
 maxHeadingDepth: 5
 ---
 
@@ -12,7 +12,7 @@ import { Collapsible } from '~/ui/components/Collapsible';
 import { YesIcon, NoIcon } from '~/ui/components/DocIcons';
 import { EASFunctionDescription } from '~/ui/components/EASFunctionDescription';
 
-为 EAS Build 创建自定义构建有助于为你的项目定制构建流程。
+为 Expo Build 创建自定义构建有助于为你的项目定制构建流程。
 
 ## 用于自定义构建的 YAML 语法
 
@@ -24,7 +24,7 @@ import { EASFunctionDescription } from '~/ui/components/EASFunctionDescription';
 
 ### `name`
 
-你的自定义构建的名称，用于在构建日志中标识它。EAS Build 使用此属性在仪表板中显示你的构建名称。
+你的自定义构建的名称，用于在构建日志中标识它。Expo Build 使用此属性在仪表板中显示你的构建名称。
 
 例如，构建名称为 `Run tests`：
 
@@ -42,7 +42,7 @@ build:
 
 ### `steps`
 
-步骤用于描述一系列操作，可以是命令或函数调用的形式。这些操作会在自定义构建运行于 EAS Build 时执行。你可以在构建配置中定义单个或多个步骤。不过，每个构建**必须**至少定义一个步骤。
+步骤用于描述一系列操作，可以是命令或函数调用的形式。这些操作会在自定义构建运行于 Expo Build 时执行。你可以在构建配置中定义单个或多个步骤。不过，每个构建**必须**至少定义一个步骤。
 
 每个步骤都使用以下属性进行配置：
 
@@ -386,7 +386,17 @@ functions:
 输入值的名称。它用作标识符，以访问输入值，例如在 bash 命令插值中。
 
 {/* prettier-ignore */}
-> **警告** 你的项目必须配置为使用旧版构建基础设施才能启动 Android Emulator。前往[项目设置](https://expo.dev/accounts/[account]/projects/[project]/settings)进行配置。有关更多信息，请参阅[此变更日志文章](https://expo.dev/changelog/2024-08-29-c3d-default)。
+```yaml
+functions:
+  greetings:
+    name: Say Hi!
+    inputs:
+      # @info #
+      - name: name
+      # @end #
+        default_value: Hello world
+    command: echo "${ inputs.name }!"
+```
 
 #### `inputs[].required`
 
@@ -617,15 +627,17 @@ functions:
 
 ## 函数
 
-### EAS 内置函数
+<a id="built-in-eas-functions" />
 
-EAS 提供了一组可复用的内置函数，你可以在构建配置中直接使用，无需定义函数。
+### 内置 `eas/` 函数
 
-> **信息** **提示：** EAS 提供的任何内置函数都必须以 `eas/` 前缀开头。
+Expo Build 提供内置可复用函数，可以在构建配置中直接使用，无需自行定义。
+
+> **info** **提示**。Expo Build 提供的内置函数均以 `eas/` 开头。
 
 #### `eas/build`
 
-封装整个 EAS Build 流程的一体化函数。它根据构建配置文件中 [**eas.json**](/eas/json/) 的设置解析最佳构建配置。
+封装整个 Expo Build 流程的一体化函数。它根据构建配置文件中 [**eas.json**](/eas/json/) 的设置解析最佳构建配置。
 
 如果你希望完成构建而无需手动修改和配置构建流程，那么此函数非常适合你。如果你想在构建流程前后使用其他自定义步骤，但不想更改构建流程本身，它也可以作为自定义构建配置的良好起点。
 
@@ -740,8 +752,6 @@ build:
 | ----------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `flow_path` | `string` | <YesIcon /> | 要运行的 [Maestro 流程](https://docs.maestro.dev/getting-started/writing-your-first-flow)的路径（或多个路径，每个路径占一行）                                                                                     |
 | `app_path`  | `string` | <NoIcon />  | 要测试的模拟器应用路径（或正则表达式模式）。如果未提供，Android 默认为 **android/app/build/outputs/\*\*/\*.apk**，iOS 默认为 **ios/build/Build/Products/\*simulator/\*.app** |
-
-> **警告** 我们观察到，如果在安装了 Xcode 15.0 或 15.2 的镜像上运行，Maestro 测试经常会超时。请使用 `latest` 镜像以避免任何问题。
 
 ```yaml build-and-test.yml
 build:
@@ -1146,13 +1156,13 @@ build:
 
 #### `eas/configure_eas_update`
 
-> **Warning** 使用此函数需要为你的项目配置 EAS Update。
+> **Warning** 使用此函数需要为你的项目配置 Expo Update。
 
 为构建配置运行时版本和发布通道。
 
 ```yaml example.yml
 build:
-  name: 配置 EAS Update
+  name: Configure Expo Update
   steps:
     - eas/checkout
     - eas/install_node_modules
@@ -1164,7 +1174,7 @@ build:
 
 ```yaml example.yml
 build:
-  name: 配置 EAS Update
+  name: Configure Expo Update
   steps:
     - eas/checkout
     - eas/install_node_modules
@@ -1474,7 +1484,7 @@ disable_xcpretty(true)
 buildlog_path("<%- LOGS_DIRECTORY %>")
 ```
 
-`CLEAN`、`SCHEME`、`BUILD_CONFIGURATION`、`EXPORT_METHOD`、`PROFILES`、`ICLOUD_CONTAINER_ENVIRONMENT`、`KEYCHAIN_PATH`、`LOGS_DIRECTORY`、`OUTPUT_DIRECTORY`、`DERIVED_DATA_PATH` 和 `SCHEME_SIMULATOR_DESTINATION` 的值会根据输入以及 EAS Build 的默认内部配置提供给模板。
+`CLEAN`、`SCHEME`、`BUILD_CONFIGURATION`、`EXPORT_METHOD`、`PROFILES`、`ICLOUD_CONTAINER_ENVIRONMENT`、`KEYCHAIN_PATH`、`LOGS_DIRECTORY`、`OUTPUT_DIRECTORY`、`DERIVED_DATA_PATH` 和 `SCHEME_SIMULATOR_DESTINATION` 的值会根据输入以及 Expo Build 的默认内部配置提供给模板。
 
 ```yaml example.yml
 build:
@@ -1630,7 +1640,7 @@ build:
 
 > **警告** **你目前每个构建任务中每种工件类型只能上传一次。**<br />如果你在构建配置中设置了 [`buildArtifactPaths`](/eas/json/#buildartifactpaths)，并且使用了 [`eas/find_and_upload_build_artifacts`](#easfind_and_upload_build_artifacts)，而该步骤找到了并上传了一些构建工件，那么后续的任何 `eas/upload_artifact` 步骤都会失败。<br />为了解决这个问题，目前我们建议从自定义构建的配置中移除 `buildArtifactPaths`，并在需要时在 YAML 中使用 `eas/upload_artifact` 手动上传工件。
 
-自动从默认位置以及使用 [`buildArtifactPaths`](/eas/json#buildartifactpaths) 配置中查找并上传应用归档、其他构建工件和 Xcode 日志。将找到的工件上传到 EAS 服务器。
+自动从默认位置以及使用 [`buildArtifactPaths`](/eas/json#buildartifactpaths) 配置中查找并上传应用归档、其他构建工件和 Xcode 日志。将找到的工件上传到 Expo 服务器。
 
 ```yaml example.yml|collapseHeight=440
 build:
@@ -1692,7 +1702,7 @@ build:
 
 #### `eas/upload_embedded_bundle`
 
-上传构建生成的应用中的内嵌 bundle。之后，EAS Update 可以将你稍后发布到同一频道的更新作为相对于它的[补丁](/eas-update/bundle-diffing/#patches-from-the-embedded-bundle)提供。
+上传构建生成的应用中的内嵌 bundle。之后，Expo Update 可以将你稍后发布到同一频道的更新作为相对于它的[补丁](/eas-update/bundle-diffing/#patches-from-the-embedded-bundle)提供。
 
 启用上传后，`eas/build` 会自动为你运行此步骤。如果配置使用独立步骤构建应用，而不是使用 `eas/build`，请自行添加此步骤。请在构建应用的步骤（例如 `eas/run_gradle` 或 `eas/run_fastlane`）之后运行它。
 
@@ -1714,7 +1724,7 @@ build:
 
 与 `eas/build` 不同，此步骤不会检查 SDK 版本，也不会检查 `EAS_UPDATE_UPLOAD_EMBEDDED_BUNDLE` 和 `EAS_UPDATE_EXPERIMENTAL_UPLOAD_EMBEDDED_BUNDLE` 环境变量。在以下情况下，它会跳过上传：
 
-- 项目未配置 EAS Update。
+- 项目未配置 Expo Update。
 - 构建是开发构建。
 - 构建是 iOS 模拟器构建。
 
@@ -1803,8 +1813,8 @@ build:
 ```
 
 | Input             | Type     | Required   | Description                                                                                                           |
-| ----------------- | -------- | ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| `maestro_version` | `string` | <NoIcon /> | 要安装的 Maestro 版本（例如 1.35.0）。如果未提供，`install_maestro` 将安装最新版本。 |
+| ----------------- | -------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maestro_version` | `string` | <NoIcon /> | 要安装的 Maestro 版本，例如 1.35.0。省略时，`install_maestro` 优先使用镜像中的 Maestro，找不到时安装最新版本。设为 `latest` 可始终安装最新版本。 |
 
 <BoxLink
   title="eas/install_maestro 源代码"
@@ -1979,7 +1989,7 @@ build:
 
 <EASFunctionDescription name="send_slack_message" />
 
-以下函数可将构建连接到 [PostHog](/guides/using-posthog/)。运行 `eas integrations:posthog:connect` 以关联 PostHog 项目并设置这些函数读取的环境变量。`eas/posthog_capture_event` 使用公开的项目 API 密钥，而其他函数使用 PostHog 个人 API 密钥，所需权限范围在各函数中注明。有关设置，请参阅[使用 PostHog](/guides/using-posthog/)；有关完整工作流，请参阅[EAS Workflows 的 PostHog 配方](/guides/using-posthog/recipes)。
+以下函数可将构建连接到 [PostHog](/guides/using-posthog/)。运行 `eas integrations:posthog:connect` 以关联 PostHog 项目并设置这些函数读取的环境变量。`eas/posthog_capture_event` 使用公开的项目 API 密钥，而其他函数使用 PostHog 个人 API 密钥，所需权限范围在各函数中注明。有关设置，请参阅[使用 PostHog](/guides/using-posthog/)；有关完整工作流，请参阅[Expo Workflows 的 PostHog 配方](/guides/using-posthog/recipes)。
 
 #### `eas/posthog_capture_event`
 
@@ -2097,9 +2107,11 @@ build:
 
 <EASFunctionDescription name="posthog_upload_sourcemaps" />
 
-### 使用内置 EAS 函数构建应用
+<a id="using-built-in-eas-functions-to-build-an-app" />
 
-使用内置 EAS 函数，你可以为不同的构建类型重建默认的 EAS Build 流程。
+### 使用内置 `eas/` 函数构建应用
+
+使用内置 `eas/` 函数可以复现 Expo Build 针对不同构建类型的默认流程。
 
 例如，要触发一个为 Android 创建内部分发构建、为 iOS 创建模拟器构建的任务，你可以使用以下配置：
 
@@ -2236,7 +2248,7 @@ build:
 
 <BoxLink
   title="自定义构建示例仓库"
-  description="一个自定义 EAS Build 示例，其中包含设置函数、使用环境变量、上传工件等自定义构建示例。"
+  description="一个自定义 Expo Build 示例，其中包含设置函数、使用环境变量、上传工件等自定义构建示例。"
   Icon={GithubIcon}
   href="https://github.com/expo/eas-custom-builds-example/tree/main"
 />

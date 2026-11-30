@@ -1,0 +1,82 @@
+---
+title: 在 Expo Simulators 上安装哪种构建产物
+sidebar_title: 构建产物和 bundle
+description: 了解发布构建、开发构建和 Expo Go 如何在 Expo Simulators 中加载 JavaScript，支持安装哪些构建格式，以及 Expo Simulators 从哪里下载构建产物。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+
+在 Expo Simulators 中，应用显示的内容取决于构建加载的 JavaScript。**发布构建** 包含构建时的 JavaScript bundle。**开发构建** 从 Metro 加载 bundle，因此会显示当前源代码的效果。**Expo Go** 也从 Metro 加载 bundle，但只包含 Expo Go 自带的原生代码。请在安装前选好构建类型，否则截图可能呈现旧代码的效果。
+
+<a id="where-the-javascript-comes-from" />
+
+## JavaScript 的来源
+
+| 构建类型 | JavaScript 来源 | 显示当前源代码的效果 | Fast Refresh |
+| ----------------- | ------------------------------ | --------------------------------- | ------------ |
+| 发布构建 | 构建时嵌入的 bundle | 仅在从当前源代码构建时 | 否 |
+| 开发构建 | 通过公开隧道连接 Metro | 是 | 是 |
+| Expo Go | 通过公开隧道连接 Metro | 是 | 是 |
+
+即使将发布构建连接到 Metro，它也会继续使用嵌入的 bundle。要实时查看改动，请安装开发构建。
+
+<a id="builds-that-install-on-a-simulator" />
+
+## 模拟器支持的构建产物
+
+远程设备是模拟器，因此需要为模拟器构建：
+
+| 平台 | 可以安装 | 无法安装 |
+| -------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Android | **.apk**。如果包含原生库，原生库须包含模拟器的应用二进制接口（ABI），例如 `x86_64` | **.aab** |
+| iOS | 使用 `iphonesimulator` SDK 构建的 **.app**，通常在归档内 | 实体设备 **.ipa** 或 **.zip** 归档 |
+
+iOS 归档必须是 gzip 压缩的 tar 文件（**.tar.gz** 或 **.tgz**）。归档可以包含 **.app** 目录，也可以在根目录存放应用 bundle 的内容。
+
+<a id="fingerprints-and-build-freshness" />
+
+## 指纹与构建的时效性
+
+[指纹](/versions/latest/sdk/fingerprint/) 是项目原生部分的哈希。具有相同指纹的两个构建包含相同的原生代码。传入 `--build-fingerprint` 时，Expo Simulators 会安装具有该指纹且产物未过期的最新已完成构建。在 iOS 上，Expo Simulators 只选择模拟器构建。在 Android 上，Expo Simulators 可以选择任意分发类型的构建。安装 **.aab** 会失败，因此请使用生成 **.apk** 的构建配置。
+
+指纹仅反映原生代码。指纹匹配的发布构建也可能包含较旧的 bundle。要查看当前的 JavaScript，请使用连接到 Metro 的开发构建，或创建新的发布构建。
+
+<a id="where-expo-simulators-gets-the-build" />
+
+## Expo Simulators 从何处获取构建产物
+
+| 应用来源 | 下载或上传构建产物的一方 |
+| ------------------------------------------------ | ---------------------------------------------------------------- |
+| `--build-id` 或 `--build-fingerprint` | 远程计算机下载 Expo Build 构建产物。 |
+| `--application-archive-url` | 远程计算机从 URL 下载文件。 |
+| `--expo-go` | Expo Simulators 选择与 SDK 版本匹配的 Expo Go 版本。 |
+| agent-device 的 `install-from-source <url>` | 远程计算机从 URL 下载文件。 |
+| agent-device 的 `install` 或 Argent 的 `reinstall-app` | 你的计算机通过控制工具上传本地构建产物。 |
+| expo.dev 上的 **上传构建文件** | 浏览器上传构建产物，上限为 1 GB。 |
+
+上传较大的本地构建产物需要更长的时间。当构建产物已有 URL 时，可以由远程计算机下载。
+
+<a id="launch-arguments-and-urls" />
+
+## 启动参数和 URL
+
+通过应用来源安装应用时，Expo Simulators 可以使用参数启动应用，然后打开 URL。Expo Simulators 最多接受 100 个启动参数，总大小不得超过 64,000 字节。在 iOS 的 agent-device 或 Argent 会话中，Expo Simulators 会尝试预先批准自定义 URL scheme。批准成功后便可跳过系统的 **打开方式** 对话框。在其他会话类型中，或批准失败时，可能会显示该对话框。请在浏览器预览中或通过控制工具接受。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="Expo Simulators 上的 iOS 构建需要签名吗？">
+
+iOS 模拟器构建无需签名，因此 Expo Build 无需凭据即可构建。
+
+</Collapsible>
+
+<Collapsible summary="应用在 Expo Go 中能使用自定义原生代码吗？">
+
+Expo Go 仅包含固定的一组原生模块。包含自定义原生代码的项目需要使用开发构建。
+
+</Collapsible>
+
+</FAQ>

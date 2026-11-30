@@ -9,13 +9,41 @@ import { Terminal } from '~/ui/components/Snippet';
 
 与其提供凭据，不如生成令牌，让你可以分别管理每个集成点。任何拥有这些令牌访问权限的人都可以对你的账户执行操作。请像对待用户密码一样谨慎对待它们。万一有内容泄露，你可以撤销这些令牌以阻止访问。
 
+<a id="personal-access-tokens" />
+
 ## 个人访问令牌
 
-你可以从仪表板上的 [访问令牌](https://expo.dev/settings/access-tokens) 创建个人访问令牌。任何拥有此令牌的人都可以代表你执行操作。这适用于你个人账户中的所有内容，以及你被授予访问权限的任何个人账户或组织。
+你可以在仪表盘的 [访问令牌](https://expo.dev/settings/access-tokens) 页面创建个人访问令牌。持有该令牌的人可以代表你执行操作。默认情况下，其权限涵盖个人账户的所有内容，以及你有权访问的所有组织。
+
+<a id="limit-access-for-a-personal-access-token" />
+
+### 限制个人访问令牌的权限
+
+创建个人访问令牌时，你可以开启 **限制访问权限**，授予令牌比你的账户更少的权限。选择以下选项之一：
+
+- **所有账户**：在你加入的每个账户中，令牌的权限上限为所选 [角色](/accounts/account-types/#manage-access) 的权限。
+- **仅限所选账户**：令牌最多可访问你选择的 10 个账户，每个账户均可指定受限的 [角色](/accounts/account-types/#manage-access)。
+
+受限令牌的权限上限是你本人的权限。如果你在某个账户中的角色低于所选角色，令牌在该账户中会继承你本人的角色。机器人用户的令牌采用机器人的角色权限。要限制机器人的操作，请为其分配相应的角色。
+
+<a id="robot-users-and-access-tokens" />
 
 ## 机器人用户和访问令牌
 
 账户可以创建机器人用户来对该账户拥有的资源执行操作。可以为机器人用户分配[角色](/accounts/account-types/#manage-access)以限制其被授权执行的操作。机器人用户无法登录任何 Expo 产品，不能拥有任何项目，并且只能通过访问令牌进行身份验证。
+
+<a id="github-app-robot" />
+
+### GitHub App 机器人
+
+为账户安装 [Expo GitHub App](/build/building-from-github/) 后，Expo Services 会为该账户添加一个机器人用户。其名称以 **GitHub App** 开头，例如 **GitHub App · @my-github-org**。未由用户直接启动的工作流运行和构建都以此机器人身份执行，包括：
+
+- 由推送和拉取请求等 GitHub 事件触发的 [Expo Workflows](/eas/workflows/introduction/) 运行
+- 定时触发的 Expo Workflows 运行
+- 由 App Store Connect 事件触发的 Expo Workflows 运行
+- 从 GitHub 触发的构建
+
+机器人默认拥有 Developer [角色](/accounts/account-types/#manage-access)。要更改其角色，请前往账户设置中的 [访问令牌](https://expo.dev/accounts/[account]/settings/access-tokens)，找到机器人并选择 **编辑机器人**。例如，你可以为机器人授予 Release Manager 角色，使这些工作流和构建能够使用 [受保护的资源](/eas/protected-resources/#expo-workflows-and-protected-resources)。如果你删除机器人或将其移出账户，Expo Services 会重新将其添加为 Developer。
 
 ## 访问令牌的使用
 
@@ -27,7 +55,7 @@ import { Terminal } from '~/ui/components/Snippet';
 
 <Terminal cmd={['$ EXPO_TOKEN=my_token eas build']} />
 
-> **信息** 使用访问令牌运行的命令要求项目已经关联到 EAS 项目。如果你的 [应用配置](/workflow/configuration)中未设置 `extra.eas.projectId`，则 `eas build` 等命令会失败，并显示 `EAS project not configured` 错误。要进行配置，请先运行 `EXPO_TOKEN=my_token eas init --force --non-interactive`。
+> **信息** 使用访问令牌运行的命令要求项目已经关联到 Expo Services 项目。如果你的 [应用配置](/workflow/configuration)中未设置 `extra.eas.projectId`，则 `eas build` 等命令会失败，并显示 `EAS project not configured` 错误。要进行配置，请先运行 `EXPO_TOKEN=my_token eas init --force --non-interactive`。
 
 如果你使用 GitHub Actions，[可以配置 `token` 属性](https://github.com/expo/expo-github-action#configuration-options)，将此环境变量包含在所有作业步骤中。
 

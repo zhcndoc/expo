@@ -1,6 +1,5 @@
 ---
-title: Expo AI
-sidebar_title: AI
+title: AI
 description: 一个用于通过系统提供的设备端语言模型生成文本、结构化值和工具调用的库。
 sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-ai'
 packageName: 'expo-ai'
@@ -21,7 +20,7 @@ import { ConfigPluginExample, ConfigReactNative } from '~/ui/components/ConfigSe
 
 在 iOS 26 及更高版本和 macOS 26 及更高版本上，设备必须支持 Apple Intelligence、启用 Apple Intelligence，并且系统模型必须处于就绪状态。
 
-在 Android 上，此预览版使用 ML Kit Prompt `1.0.0-beta4` 进行文本生成和流式传输。设备必须支持 Prompt API，并通过 Android AICore 提供就绪的 Gemini Nano 模型。可用性取决于设备及其 AICore 配置，因此仅凭 Android 版本无法确定是否支持。请参阅 Google 的 [Prompt API 设备支持](https://developers.google.com/ml-kit/genai)，并在实际设备上检查可用性。
+在 Android 上，此预览使用 ML Kit Prompt `1.0.0-beta4` 进行文本生成、流式生成和图像输入。设备必须支持 Prompt API，并通过 Android AICore 提供可用的 Gemini Nano 模型。可用性取决于设备及其 AICore 配置。请参阅 Google 的 [Prompt API 设备支持](https://developers.google.com/ml-kit/genai)，并在实际设备上检查可用性。
 
 Android 推理要求应用保持在前台。应用切换到后台时，活动任务会以 `ERR_APP_BACKGROUND` 被拒绝，包括 JavaScript 正在等待工具审批或运行工具时。请观察提供的信号，以关闭待处理的审批界面并停止协作式工具任务。此前成功的会话轮次仍然可用。应用返回前台后是否提交新请求由你决定；此软件包不会自动重试。
 
@@ -36,9 +35,9 @@ Android 推理要求应用保持在前台。应用切换到后台时，活动任
 | 应用工具 | 在受支持设备上使用原生编排 | 由库进行编排和验证 | 由库进行编排和验证 |
 | 模型准备 | 在受支持设备上由系统设置管理 | 显式下载，可选择显示进度 | 显式准备，可选择显示进度 |
 | 光学字符识别（OCR）和条码工具 | 在受支持设备上的 iOS 26 和 macOS 26 或更高版本 | 不包含 | 不包含 |
-| 模型图像理解 | 在具备视觉能力的模型和受支持设备上的 iOS 27 和 macOS 27 | 不包含 | 不包含 |
+| 模型的图像理解能力 | iOS 27 和 macOS 27，需具备视觉能力的模型及受支持的设备 | 取决于设备上的模型 | 不包含 |
 
-在不受支持的平台上导入此软件包并检查可用性是安全的。可用性检查成功并不保证后续生成一定成功。此预览版不包含可下载的第三方模型后端。较新的操作系统不会自动启用模型图像理解：它还需要兼容的 SDK 和所选模型的视觉能力。
+在不受支持的平台上，可以安全地导入包并检查可用性。可用性检查成功后，仍可能在生成时失败。此预览只包含内置模型后端。启用模型图像理解需要兼容的 SDK 和具有视觉能力的模型，也需要相应的操作系统版本。在 Android 上，ML Kit 不会报告设备上的模型是否接受图像，因此 `images` 能力为 `unknown`。
 
 浏览器会选择并管理其模型。Web 结果会将提供方标识为 `browser-prompt-api`；模型标识符仍为 `null`。Web 不支持 `maximumOutputTokens`，如果提供此选项则会拒绝。此软件包不会使用实验性的浏览器原生工具声明。
 
@@ -382,7 +381,9 @@ export async function describeImage(uri: string) {
 
 `requires: ['images']` 会检查模型的视觉能力。`requires: ['imageTools']` 会检查 Apple 图像工具支持。提供图像工具时，纯文本 Apple 模型也可以使用附加图像。如果既没有模型视觉能力，也没有图像工具，图像请求会以 `ERR_UNSUPPORTED_FEATURE` 拒绝。
 
-最多可提供八个 `file://` URL。网络 URL、数据 URL 以及指向其他主机的文件 URL 都会被拒绝。每个标签在请求中必须唯一，长度为 1–128 个字符，且不得包含控制字符。未提供的标签会依次设为 `image-1`、`image-2` 等。请确保文件在请求完成前一直可用。原生图像附件会在成功的会话历史中保留已解码的图像；更改原始文件不会更改已保留的附件。其他请求可以重复使用相同的公开标签。
+在 Android 上，此包将图像放在提示文本之后发送给 Gemini Nano，并附上各自的标签。ML Kit 不会报告设备上的模型是否接受图像，因此 Android 将 `images` 能力报告为 `unknown`。因此，`requires: ['images']` 会返回 `unavailable`。要在 Android 上使用图像，请省略此要求并发送请求。设备上的模型不接受图像时，可能会拒绝请求（例如返回 `ERR_UNSUPPORTED_FEATURE`），也可能会忽略图像。如果请求被拒绝，请省略图像后重试。Apple 的图像工具不可在 Android 上使用。
+
+最多可提供八个 `file://` URL。网络 URL、数据 URL 和指向其他主机的文件 URL 会被拒绝。同一请求中的标签必须唯一，长度为 1–128 个字符，且不得包含控制字符。省略的标签将依次变为 `image-1`、`image-2` 等。请在请求完成前保留文件。原生图像附件会在成功的会话历史中保留解码后的图像，之后修改原文件也不会影响已保留的附件。不同请求可以复用同一个公开标签。在 Android 上，图像只会随包含它的请求发送。后续会话轮次会以文本形式收到之前的交流内容。
 
 ## 读取 token 用量
 

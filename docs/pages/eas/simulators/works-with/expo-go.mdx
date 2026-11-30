@@ -1,0 +1,114 @@
+---
+title: 在远程模拟器的 Expo Go 中测试项目
+sidebar_title: Expo Go
+description: 在 Expo Simulators 会话中安装 Expo Go，通过隧道连接到 Metro，无需创建构建即可测试不含自定义原生代码的项目。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+
+在 Expo Simulators 中使用 Expo Go 可以无需构建就测试项目。向 `eas simulator:start` 传入 `--expo-go`。EAS CLI 选择与项目 Expo SDK 匹配的 Expo Go 版本，由 Expo Simulators 安装。然后 Expo Go 通过隧道从 Metro 打开项目。
+
+Expo Go 只适用于没有自定义原生代码的项目。其他项目请使用 [开发构建](/develop/development-builds/introduction/)。参阅 [通过 Metro 在远程模拟器上使用 Fast Refresh](/eas/simulators/how-to/iterate-on-your-code/)。
+
+<a id="connect-expo-go-to-metro" />
+
+## 将 Expo Go 连接到 Metro
+
+<Step label="1">
+
+<a id="start-metro-with-a-tunnel" />
+
+### 使用隧道启动 Metro
+
+远程设备必须能通过互联网访问 Metro。请先启动 Metro，因为 Expo Simulators 会在会话启动期间打开 Metro URL：
+
+<Terminal cmd={['$ EXPO_UNSTABLE_TUNNEL_V2=1 npx expo start --tunnel']} />
+
+`EXPO_UNSTABLE_TUNNEL_V2=1` 选择为你的 Expo 账户签名的隧道。从 SDK 58 起，`npx expo start --tunnel` 默认使用该隧道，会忽略此变量。
+
+</Step>
+
+<Step label="2">
+
+<a id="start-the-session-with-expo-go" />
+
+### 使用 Expo Go 启动会话
+
+<Terminal
+  cmdCopy={`eas simulator:start --platform ios --type agent-device --expo-go --open-url "exp://<metro-host>" --name "Expo Go live preview" --non-interactive`}
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --expo-go \\',
+    '    --open-url "exp://<metro-host>" \\',
+    '    --name "Expo Go live preview" --non-interactive',
+  ]}
+/>
+
+将 `<metro-host>` 替换为隧道 URL 的主机名，省略端口。使用 `exp://` URL。
+
+在 iOS 上，Expo Simulators 会为 Expo Go 自动传入启动参数，跳过开发者菜单引导页面并隐藏浮动的开发者菜单按钮。
+
+</Step>
+
+<Step label="3">
+
+<a id="check-the-result" />
+
+### 检查结果
+
+在桌面浏览器中打开浏览器预览 URL（`webPreviewUrl`），或通过控制工具截图。编辑源文件即可通过 Fast Refresh 查看更改。
+
+</Step>
+
+<a id="select-an-expo-go-version" />
+
+## 选择 Expo Go 版本
+
+EAS CLI 从项目读取 Expo SDK 版本。要使用其他版本，请同时传入 `--sdk-version` 和 `--expo-go`：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --expo-go --sdk-version <version> --name "Expo Go SDK check" --non-interactive',
+  ]}
+/>
+
+`--sdk-version` 仅与 `--expo-go` 一起使用时生效。
+
+<a id="start-expo-go-from-a-link" />
+
+## 从链接启动 Expo Go
+
+会话创建链接也可以启动 Expo Go。请设置以下参数：
+
+- `expoGo=true`
+- `platform=android` 或 `platform=ios`。
+- `sdkVersion`：项目的 Expo SDK 版本，例如 `58`
+- `openUrl`：Metro URL
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/create?expoGo=true&platform=ios&sdkVersion=<version>&openUrl=exp%3A%2F%2F<metro-host>
+```
+
+使用链接时，需要显式提供项目的 SDK 版本。省略 `sdkVersion` 时，会话会安装 Expo Go 的当前版本。
+
+参阅 [从链接启动会话](/eas/simulators/how-to/hand-off-a-session/#start-a-session-from-a-link)。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="Expo Go 找不到 SDK 版本时该怎么办？">
+
+从具有有效应用配置的 Expo 项目中运行命令，或同时传入 `--sdk-version <version>` 和 `--expo-go`。
+
+</Collapsible>
+
+<Collapsible summary="为什么我的项目无法加载？">
+
+常见原因是会话启动时 Metro 尚未运行，或 `--open-url` 的值未使用 `exp://` scheme。请先启动 Metro，再传入 `exp://` URL。`webPreviewUrl` 只用于浏览器预览，不能用作 `--open-url`。参阅 [排查 Expo Simulators 问题](/eas/simulators/troubleshooting/)。
+
+</Collapsible>
+
+</FAQ>

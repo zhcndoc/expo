@@ -8,6 +8,7 @@ isAlpha: true
 ---
 
 import APISection from '~/components/plugins/APISection';
+import { AgentSkillSection } from '~/components/plugins/AgentSkillSection';
 import { APIInstallSection } from '~/components/plugins/InstallSection';
 import { ConfigPluginExample } from '~/ui/components/ConfigSection';
 import { Collapsible } from '~/ui/components/Collapsible';
@@ -26,6 +27,12 @@ import { Terminal } from '~/ui/components/Snippet';
 ## 安装
 
 <APIInstallSection />
+
+<a id="agent-skill" />
+
+### 智能体技能
+
+<AgentSkillSection />
 
 ## 在应用配置中配置
 
@@ -148,6 +155,61 @@ struct SaveNoteIntent: AppIntent {
 
 该值类型也支持 Swift 字面量，因此你可以直接使用 `"note"`、`1`、`true`、数组和字典等值。
 
+<a id="run-a-background-task-and-wait-for-its-result" />
+
+### 运行后台任务并等待结果
+
+如果意图需要由 JavaScript 返回结果，请在 `perform()` 中运行 JavaScript 任务并等待它完成。这样，意图无需打开应用即可回复 Siri 或快捷指令。此功能仅适用于 iOS 和 tvOS，因为 `expo-task-manager` 不支持 macOS。安装用于运行任务的 [`expo-task-manager`](./task-manager.mdx)：
+
+<Terminal cmd={['$ npx expo install expo-task-manager']} />
+
+在应用启动时导入的模块的全局作用域中，通过 [`TaskManager.defineTask()`](./task-manager.mdx#taskmanagerdefinetasktaskname-taskexecutor) 定义任务。意图在后台启动应用时，组件尚未挂载，因此在组件内定义的任务还不可用。任务将调用信息作为 `data` 接收，其返回值会传回 Swift：
+
+```ts
+import type { AppIntentInvocation } from 'expo-app-intents';
+import * as TaskManager from 'expo-task-manager';
+
+TaskManager.defineTask<AppIntentInvocation>('log-water', async ({ data: invocation }) => {
+  const amount = Number(invocation.params.amount);
+  await saveWaterIntake(amount);
+  return `Logged ${amount} ml of water.`;
+});
+```
+
+将任务名称传给 `runBackgroundTask(name:)`。任务返回值将作为 `AppIntentValue` 返回：
+
+```swift
+import AppIntents
+internal import ExpoAppIntents
+
+struct LogWaterIntent: AppIntent {
+  static let title: LocalizedStringResource = "Log Water"
+  static let openAppWhenRun = false
+
+  @Parameter(title: "Amount (ml)")
+  var amount: Int
+
+  func perform() async throws -> some IntentResult & ProvidesDialog {
+    let result = try await AppIntentDispatcher.shared.runBackgroundTask(
+      name: "log-water",
+      params: ["amount": .int(amount)]
+    )
+    guard case .string(let message) = result else {
+      return .result(dialog: "Water logged.")
+    }
+    return .result(dialog: "\(message)")
+  }
+}
+```
+
+未安装 `expo-task-manager`，或任务未定义、抛出异常时，`runBackgroundTask(name:)` 会抛出异常。如果名称对应其他类型的任务，或任务未在超时前完成，也会抛出异常。默认超时为 30 秒。可传入 `timeout:` 调整。Swift 端超时的任务仍可能在 JavaScript 中完成。
+
+任务本身就是调用的处理器，因此 `runBackgroundTask(name:)` 不会将调用加入待处理队列。每次调用都会生成具有新 `id` 的调用记录，并最多传递一次。如果意图重试时须避免重复执行操作，请在 `params` 中传入自己的幂等键。
+
+第一次运行时会以 `onDemandTask` 类型注册任务，因此 [`TaskManager.getRegisteredTasksAsync()`](./task-manager.mdx#taskmanagergetregisteredtasksasync) 会列出它。系统只会按需运行该任务。请使用其他任务未占用的名称，因为已为其他目的注册的任务（例如通过 `BackgroundTask.registerTaskAsync()` 注册的任务）无法同时按需运行。
+
+> **info** 在开发构建中，测试不打开应用的意图前，请先在应用中打开项目一次。意图在后台启动应用时，应用会加载上次打开的项目。
+
 ### 在 Swift 中读取动态实体
 
 使用 `setEntityCatalogAsync()` 从 JavaScript 发布当前实体值。你的 Swift `EntityQuery` 会通过 `AppIntentEntityStore.shared` 读取同一目录：
@@ -169,6 +231,8 @@ struct NoteQuery: EntityStringQuery {
 ```
 
 kind 字符串必须与传递给 `setEntityCatalogAsync()` 的值一致。每个 `AppIntentEntityRecord` 都包含 `id` 和显示用的 `title`。它还可以包含 `subtitle` 和 `synonyms`。请在 `init(record:)` 等初始化器中将记录转换为具体的 `AppEntity`。设备会存储目录，因此请保持目录精简，只发布 Siri 和快捷指令所需的值。
+
+<a id="donate-an-intent" />
 
 ### 捐赠 intent
 
@@ -235,7 +299,7 @@ await AppIntents.deleteDonationsAsync({ intent: 'saveNote' });
 
 <Terminal cmd={['$ npx expo-app-intents init --examples mail --visual-intelligence']} />
 
-传入 `--donations` 可生成原生代码，让 JavaScript [捐赠](#捐赠-intent)所选示例中的 intent。这会为每个示例 intent 添加一个 `DonatableAppIntent` 扩展，并在 **AppIntentsSetup.swift** 中使用它们 dispatch 时的名称（例如 `orderFood`）注册 intent。选择示例后，交互式提示会询问是否启用此选项。与 `--visual-intelligence` 一样，生成的代码会扩展基础类型，因此无论是否使用此标志，每个示例都以相同方式运行。
+传入 `--donations` 可生成原生代码，让 JavaScript [捐赠](#donate-an-intent)所选示例中的 intent。这会为每个示例 intent 添加一个 `DonatableAppIntent` 扩展，并在 **AppIntentsSetup.swift** 中使用它们 dispatch 时的名称（例如 `orderFood`）注册 intent。选择示例后，交互式提示会询问是否启用此选项。与 `--visual-intelligence` 一样，生成的代码会扩展基础类型，因此无论是否使用此标志，每个示例都以相同方式运行。
 
 <Terminal cmd={['$ npx expo-app-intents init --examples restaurant --donations']} />
 

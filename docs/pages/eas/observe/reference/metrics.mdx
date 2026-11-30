@@ -1,14 +1,14 @@
 ---
 title: 指标参考
 sidebar_title: 指标
-description: EAS Observe 跟踪的每个性能指标的参考，包括概念和数据处理。
+description: Expo Observe 跟踪的每个性能指标的参考，包括概念和数据处理。
 ---
 
 import { Tabs, Tab, TabsGroup } from '~/ui/components/Tabs';
 
 <TabsGroup>
 
-参考 EAS Observe 收集的性能指标、用于组织事件的核心概念（会话和用户），以及所收集数据的保留方式。
+参考 Expo Observe 收集的性能指标、用于组织事件的核心概念（会话和用户），以及所收集数据的保留方式。
 
 ## 概念
 
@@ -164,7 +164,7 @@ import { Tabs, Tab, TabsGroup } from '~/ui/components/Tabs';
 
 #### 网络请求参数
 
-TTI 事件还会汇总应用在启动期间发出的 HTTP 请求，让你能够区分由网络导致的启动缓慢与由应用自身工作导致的启动缓慢。统计窗口从原生启动结束开始，到调用 `markInteractive()` 时结束。系统会自动监测请求：iOS 上的 `URLSession` 流量和 Android 上的 `OkHttpClient` 流量，其中包括 React Native 中的 `fetch`。EAS Observe 不会统计其自身的遥测上传。窗口内没有请求时会省略这些参数。
+TTI 事件还会汇总应用在启动期间发出的 HTTP 请求，让你能够区分由网络导致的启动缓慢与由应用自身工作导致的启动缓慢。统计窗口从原生启动结束开始，到调用 `markInteractive()` 时结束。系统会自动监测请求：iOS 上的 `URLSession` 流量和 Android 上的 `OkHttpClient` 流量，其中包括 React Native 中的 `fetch`。Expo Observe 不会统计其自身的遥测上传。窗口内没有请求时会省略这些参数。
 
 - **`expo.network.requests.count`**（计数）：窗口内开始的请求数。
 - **`expo.network.requests.failed`**（计数）：出错或返回非 2xx 状态码的请求数。这一指标可用于判断启动是否因某个迟迟未返回的请求而停滞。
@@ -280,27 +280,46 @@ function Feed({ items }) {
 
 ### 更新下载时间
 
-**它衡量什么：** 在用户设备上下载 EAS Update OTA bundle 所需的时间。当应用使用 [EAS Update](/eas-update/introduction/) 和 `expo-observe` 时，会自动收集此指标。无需额外埋点。
+**它衡量什么：** 在用户设备上下载 Expo Update OTA bundle 所需的时间。当应用使用 [Expo Update](/eas-update/introduction/) 和 `expo-observe` 时，会自动收集此指标。无需额外埋点。
 
-有关仪表板视图、各更新的详细数据和 CLI 查询，请参见 [EAS Update 下载性能](/eas/observe/eas-update/)。
+有关仪表板视图、各更新的详细数据和 CLI 查询，请参见 [Expo Update 下载性能](/eas/observe/eas-update/)。
 
 ### 导航指标
 
 > **信息** 导航指标要求使用 SDK 56 或更高版本，并启用导航集成。
 
-启用 [Expo Router](/eas/observe/integrations/expo-router/) 或 [React Navigation](/eas/observe/integrations/react-navigation/) 集成后，EAS Observe 会收集三个逐路由指标：
+启用 [Expo Router](/eas/observe/integrations/expo-router/) 或 [React Navigation](/eas/observe/integrations/react-navigation/) 集成后，Expo Observe 会为每条路由收集三项指标，另有一项可选择启用的实验性指标。
 
 - **逐路由首次渲染（`cold_ttr`）**：从导航操作到目标屏幕首次获得焦点所用的时间。
 - **逐路由热渲染（`warm_ttr`）**：对获得焦点前已渲染的屏幕进行相同测量，例如预加载后或返回导航时。
 - **逐路由可交互时间（`tti`）**：从导航操作到目标屏幕调用 `markInteractive()` 所用的时间。
+- **每条路由的总阻塞时间（`tbt`）**（[实验功能](/more/release-statuses/#experimental)）指导航操作后的 2 秒内，长任务阻塞 JavaScript 线程的总时间。可在集成配置中用 `experimental_totalBlockingTime` 启用。
+
+`cold_ttr`、`warm_ttr` 和 `tti` 都是从导航操作开始计算的时长。总阻塞时间（TBT）统计阻塞所占的时间，反映过渡过程的卡顿程度。
 
 有关设置说明以及每个指标的完整事件参数，请参见 [Expo Router](/eas/observe/integrations/expo-router/#metrics) 或 [React Navigation](/eas/observe/integrations/react-navigation/#metrics) 集成页面。
+
+<a id="reading-navigation-metrics-together" />
+
+#### 结合解读导航指标
+
+性能正常的界面上，`cold_ttr` 和 `tti` 都落在 2 秒窗口内，且两者间隔较短。如果 `tti` 超出窗口，`tbt` 无法捕捉导致延迟的全部阻塞。
+
+| TTR | TBT | TTI | 通常意味着什么 |
+| ---- | ---- | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 低 | 低 | 接近 TTR | 性能正常，界面很快出现并立即流畅可用。 |
+| 高 | 低 | 接近 TTR | 界面出现较慢，显示后操作流畅。通常是因为首次渲染耗时较长。 |
+| 低 | 高 | 远晚于 TTR | 界面看似已就绪，但操作卡住。挂载后立即执行了耗时的 JavaScript，如副作用、重新渲染、解析或状态恢复。 |
+| 低 | 低 | 远晚于 TTR | 界面尚未准备好。处理函数可能在等待请求，也可能在 2 秒窗口后发生了阻塞。 |
+| 高 | 高 | 较晚 | JavaScript 线程在整个过渡期间不堪重负。可以先做性能分析，通常能找到一个主要原因。 |
+
+> **info** 低 TTR 和高 TBT 对用户体验影响最大。用户看到内容就会点击。界面看起来已就绪却不响应操作，比界面加载得慢更让用户感觉出错。
 
 ## 内存警告
 
 > **信息** 内存警告要求使用 SDK 57 或更高版本，且仅在 iOS 上记录。
 
-当 iOS 向应用发送低内存警告时，EAS Observe 会记录一个严重级别为 `warn` 的 `expo.memory.warning` 事件。该事件标记系统开始承受内存压力的时刻。事件会携带收到警告时的内存使用情况快照，此时应用的其他部分尚未对警告作出反应并释放内存。
+当 iOS 向应用发送低内存警告时，Expo Observe 会记录一个严重级别为 `warn` 的 `expo.memory.warning` 事件。该事件标记系统开始承受内存压力的时刻。事件会携带收到警告时的内存使用情况快照，此时应用的其他部分尚未对警告作出反应并释放内存。
 
 内存警告表示操作系统内存不足，可能会终止应用以回收内存。如果会话在此事件发生后不久结束，很可能是由于内存耗尽而终止；此类终止不会报告为崩溃。
 
@@ -326,9 +345,11 @@ function Feed({ items }) {
 
 设备离线时收集的指标会存储在设备上。只要网络连接可用，应用转入后台时就会自动将其发送到服务器。你也可以随时调用 [`Observe.dispatchEvents()`](/versions/latest/sdk/observe/#dispatchevents) 手动刷新事件。
 
+<a id="data-retention" />
+
 ### 数据保留
 
-指标数据至少保留 60 天。
+Expo Observe 会在 3 个日历月（约 90 天）后删除所有收集的数据，包括所有指标、日志、追踪和相关元数据。删除在后台执行，因此记录可能保留最多 93 天。删除后，Expo 只保留各应用的事件数量以供计费。
 
 ### 采样
 

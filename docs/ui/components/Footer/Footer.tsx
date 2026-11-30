@@ -119,7 +119,7 @@ export const Footer = ({
         </div>
         <NewsletterSignUp />
       </div>
-      <PrivacyChoicesButton />
+      <PrivacyChoicesButton fallbackHref="https://expo.dev/privacy/cookies" />
       <div className="text-quaternary flex flex-col gap-1 text-xs">
         <a target="_blank" href="https://www.zhcndoc.com">
           简中文档

@@ -1,7 +1,7 @@
 ---
-title: EAS 中的环境变量
+title: Expo Services 环境变量
 sidebar_title: 概述
-description: 关于如何在构建、更新和工作流中使用 Expo Application Services (EAS) 环境变量的概述。
+description: 关于如何在构建、更新和工作流中使用 Expo Services 环境变量的概述。
 searchRank: 8
 ---
 
@@ -11,22 +11,26 @@ import { BoxLink } from '~/ui/components/BoxLink';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 
-本指南说明了如何在 Expo Application Services（EAS）中使用环境变量：Build、Updates、Workflows 和 Hosting。有关环境变量在 Expo 框架中如何工作的通用信息，请参阅 [Expo 中的环境变量](/guides/environment-variables)。
+本指南说明了如何在 Expo Services中使用环境变量：Build、Updates、Workflows 和 Hosting。有关环境变量在 Expo 框架中如何工作的通用信息，请参阅 [Expo 中的环境变量](/guides/environment-variables)。
 
-在本地开发期间，环境变量会从本地 **.env** 或 **.env.local** 文件中加载。此类文件通常会被排除在项目的版本控制之外（也就是说，如果它们被列在 **.gitignore** 文件中，或者没有提交），因此对于在远程服务器上运行的任务不可用，例如 EAS Build 和 EAS Workflows。此外，大多数项目都有多个应用变体，并且需要多组环境变量（例如开发环境和生产环境）。
+在本地开发期间，环境变量会从本地 **.env** 或 **.env.local** 文件中加载。此类文件通常会被排除在项目的版本控制之外（也就是说，如果它们被列在 **.gitignore** 文件中，或者没有提交），因此对于在远程服务器上运行的任务不可用，例如 Expo Build 和 Expo Workflows。此外，大多数项目都有多个应用变体，并且需要多组环境变量（例如开发环境和生产环境）。
 
-## 为什么使用 EAS 环境变量
+<a id="why-use-expo-services-environment-variables" />
 
-如果你需要以下功能，可能会想使用 EAS 环境变量：
+## 为何使用 Expo Services 环境变量
+
+在以下场景中，可以使用 Expo Services 环境变量。
 
 - 将云构建、更新和工作流的配置集中在一个地方，而无需提交 **.env** 文件。
 - 按环境（`development`、`preview`、`production`）分离值，同时复用名称。
 - 控制可见性（明文、敏感、密钥），以便只有正确的范围可以读取每个值。
 - 通过 [`eas env:pull`](/eas/environment-variables/manage/#pull-variables-for-local-development) 或在 CI/CD 中本地应用相同的一组变量。
 
-这些正是 EAS 环境变量要解决的问题。使用 EAS 环境变量时，变量可通过 EAS CLI 或直接在 [expo.dev](https://expo.dev) 控制台中配置，并且 EAS Build 和 EAS Workflows 以及你的本地机器都可以通过 EAS CLI 访问这些变量。
+Expo Services 环境变量可以解决这些问题。你可以通过 EAS CLI 或直接在 [expo.dev](https://expo.dev) 控制台中为 Expo Services 配置变量。Expo Build、Expo Workflows 和本地机器上的 EAS CLI 都可访问这些变量。
 
 ## 快速开始
+
+> **info** 环境变量命令以 `eas` 开头，需要安装 EAS CLI。详情见[如何安装 EAS CLI](/eas/cli/#installation)。
 
 <Step label="1">
 
@@ -48,7 +52,7 @@ import { Step } from '~/ui/components/Step';
 
 <Step label="3">
 
-要在 EAS Build 中使用该环境变量，请在 `production` 构建配置中添加 `environment` 字段：
+要在 Expo Build 中使用该环境变量，请在 `production` 构建配置中添加 `environment` 字段：
 
 ```json eas.json
 {
@@ -66,7 +70,7 @@ import { Step } from '~/ui/components/Step';
 
 <Step label="4">
 
-要在 EAS Update 中使用该环境变量，请运行带有指定 `--environment` 标志的 `eas update` 命令：
+要在 Expo Update 中使用该环境变量，请运行带有指定 `--environment` 标志的 `eas update` 命令：
 
 <Terminal cmd={['$ eas update --environment production']} />
 
@@ -76,7 +80,7 @@ import { Step } from '~/ui/components/Step';
 
 <Step label="5">
 
-要在 EAS Hosting 中使用该环境变量，请运行带有指定 `--environment` 标志的 `eas deploy` 命令。如果你同时需要客户端和服务端环境变量，请按以下顺序运行下面的命令（客户端变量必须是明文或敏感，不能是密钥），并查看 [客户端环境变量](/eas/environment-variables/usage/#client-side-environment-variables) 了解更多信息。
+要在 Expo Hosting 中使用该环境变量，请运行带有指定 `--environment` 标志的 `eas deploy` 命令。如果你同时需要客户端和服务端环境变量，请按以下顺序运行下面的命令（客户端变量必须是明文或敏感，不能是密钥），并查看 [客户端环境变量](/eas/environment-variables/usage/#client-side-environment-variables) 了解更多信息。
 
 <Terminal
   cmd={[
@@ -94,64 +98,66 @@ import { Step } from '~/ui/components/Step';
 
 ### 可用环境
 
-默认情况下，EAS 为环境变量支持三个环境：`development`、`preview` 和 `production`。自定义环境名称适用于 Enterprise 和 Production 套餐。
+Expo Services 默认支持三个环境，分别是 `development`、`preview` 和 `production`。Enterprise 和 Production 方案支持自定义环境名称。
 
 每个环境都是一组独立的变量，可用于在不同场景下自定义你的应用。例如，你可以为开发和生产使用不同的 API 密钥，或者为应用商店发布使用不同的 bundle 标识符。
 
-每个 EAS Build 和 Workflows 任务都会使用某个可用环境中的环境变量运行。你也可以将环境用于更新，从而允许你为构建任务使用同一组环境变量。在发布更新时，请使用所需的 `--environment` 标志指定环境。
+每个 Expo Build 和 Workflows 任务都会使用某个可用环境中的环境变量运行。你也可以将环境用于更新，从而允许你为构建任务使用同一组环境变量。在发布更新时，请使用所需的 `--environment` 标志指定环境。
 
 环境变量可以分配到多个环境中，并在所有环境中保持相同的值，也可以只为单个环境创建。
 
 ### 作用域
 
-- **项目范围**：仅属于单个 EAS 项目。你可以在项目控制台中导航到 [Environment variables](https://expo.dev/accounts/[account]/projects/[project]/environment-variables) 页面来创建、查看和管理它们。这些环境变量可用于在 EAS 服务器上运行的任何任务，以及此项目的更新。如果其可见性设置允许，也可以将它们拉取到本地用于开发。
-- **账户范围**：在你的 EAS 账户中的所有项目中都可用。你可以在账户控制台中导航到 [Environment variables](https://expo.dev/accounts/[account]/settings/environment-variables) 页面来创建、查看和管理它们。这些环境变量可与某个项目的项目范围变量一起，供在 EAS 服务器上运行的任务和更新使用。如果其 [可见性设置](#visibility-settings-for-environment-variables) 允许，也可以将它们拉取到本地或在 EAS 服务器之外读取。
+- **项目范围**：仅属于单个 Expo Services 项目。你可以在项目控制台中导航到 [Environment variables](https://expo.dev/accounts/[account]/projects/[project]/environment-variables) 页面来创建、查看和管理它们。这些环境变量可用于在 Expo 服务器上运行的任何任务，以及此项目的更新。如果其可见性设置允许，也可以将它们拉取到本地用于开发。
+- **账户范围**：在你的 Expo 账户中的所有项目中都可用。你可以在账户控制台中导航到 [Environment variables](https://expo.dev/accounts/[account]/settings/environment-variables) 页面来创建、查看和管理它们。这些环境变量可与某个项目的项目范围变量一起，供在 Expo 服务器上运行的任务和更新使用。如果其 [可见性设置](#visibility-settings-for-environment-variables) 允许，也可以将它们拉取到本地或在 Expo 服务器之外读取。
 
 ### 变量类型
 
 - **字符串**：标准键值对，可用于构建、更新、工作流和托管。
 - **文件**：作为文件上传的值（例如 `google-services.json` 或证书），会在构建运行器上作为文件路径提供给任务使用。
 
+<a id="visibility-settings-for-environment-variables" />
+
 ## 环境变量的可见性设置
 
 每个环境变量都有三种不同的可见性设置可用：
 
 | 可见性          | 描述                                                                                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | 明文            | 在网站、EAS CLI 和日志中可见。                                                                                                               |
-| 敏感            | 在 EAS Build 和 Workflows 的任务日志中会被混淆。你可以通过切换开关让它们在网站上可见。它们也可以在 EAS CLI 中读取。                            |
-| 密钥            | 不能在 EAS 服务器之外读取，包括网站和 EAS CLI 中。它们在 EAS Build 和 Workflows 的任务日志中会被混淆。                                       |
+| 敏感            | 在 Expo Build 和 Workflows 的任务日志中会被混淆。你可以通过切换开关让它们在网站上可见。它们也可以在 EAS CLI 中读取。                            |
+| 密钥            | 不能在 Expo 服务器之外读取，包括网站和 EAS CLI 中。它们在 Expo Build 和 Workflows 的任务日志中会被混淆。                                       |
 
 > **warning** 请注意，**任何包含在客户端代码中的内容都应被视为公开内容，并且任何能够运行你应用的人都可以读取**。
 
-> **warning** **密钥类型环境变量**旨在为 EAS Build 或 Workflows 作业提供值，以便它们可用于改变作业的运行方式。例如，设置 `NPM_TOKEN` 以从 npm 安装私有包。密钥并不会为最终嵌入到应用本身中的值提供额外的安全性。
+> **warning** **密钥类型环境变量**旨在为 Expo Build 或 Workflows 作业提供值，以便它们可用于改变作业的运行方式。例如，设置 `NPM_TOKEN` 以从 npm 安装私有包。密钥并不会为最终嵌入到应用本身中的值提供额外的安全性。
 
 ## 接下来去哪里
 
 <BoxLink
-  title="在 EAS 中创建和管理环境变量"
-  description="了解如何使用 EAS 控制台和 EAS CLI 创建、划分作用域并使用环境变量。"
+  title="在 Expo Services 中创建并管理环境变量"
+  description="了解如何使用 Expo 控制台和 EAS CLI 创建环境变量、设置作用域并读取变量。"
   href="/eas/environment-variables/manage/"
   Icon={BookOpen02Icon}
 />
 
 <BoxLink
-  title="在 EAS 中使用环境变量"
-  description="了解如何在 EAS 构建、更新、托管和工作流任务中使用环境变量。"
+  title="在 Expo Services 中使用环境变量"
+  description="了解如何在 Expo Services 的构建、更新、托管与工作流任务中使用环境变量。"
   href="/eas/environment-variables/usage/"
   Icon={BookOpen02Icon}
 />
 
 <BoxLink
-  title="不使用 EAS 时使用环境变量"
-  description="了解在 Expo 和 React Native 项目中管理环境变量的非 EAS 方式。"
+  title="独立使用环境变量"
+  description="了解如何在 Expo 和 React Native 项目中独立管理环境变量。"
   href="/eas/environment-variables/without-eas/"
   Icon={BookOpen02Icon}
 />
 
 <BoxLink
   title="常见问题"
-  description="有关 EAS 中环境变量的常见问题。"
+  description="Expo Services 环境变量常见问题。"
   href="/eas/environment-variables/faq/"
   Icon={BookOpen02Icon}
 />

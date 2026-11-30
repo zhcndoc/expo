@@ -143,6 +143,44 @@ export default function AppIcon() {
 }
 ```
 
+<a id="using-react-natives-asset-catalog" />
+
+### 使用 React Native 的资源目录
+
+在 iOS 上，React Native 可以将通过 `require()` 加载的 PNG 和 JPEG 图像编译到资源目录中，从而避免将它们作为独立文件复制到应用。Apple 的 App Thinning 随后会移除设备不需要的图像缩放版本。要启用此功能，请在 [应用配置](/workflow/configuration/) 中的 [`ios.infoPlist`](../config/app/#infoplist) 下设置 `RCTUseAssetCatalog`，然后进行一次干净构建。增量构建会保留上次构建的文件，因此更改此键后请清理构建目录。
+
+```json app.json
+{
+  "expo": {
+    "ios": {
+      "infoPlist": {
+        "RCTUseAssetCatalog": true
+      }
+    }
+  }
+}
+```
+
+`Image` 加载资源目录中的图像时，与加载其他打包图像的方式相同，但有以下限制：
+
+- `Image.prefetch`、`Image.generateBlurhashAsync`、`Image.generateThumbhashAsync` 和 `Image.writeToCacheAsync` 会读取源路径的文件。资源目录中的图像在应用内没有对应源文件，因此这些方法会失败。
+- `Image.loadAsync` 会忽略 `maxWidth` 和 `maxHeight` 选项，并按打包时的大小返回图像。
+- 资源目录不支持动画，因此动态 PNG 会渲染为单帧。
+
+<a id="caching-images" />
+
+### 缓存图像
+
+使用默认的 [`cachePolicy`](#cachepolicy) 值 `'disk'` 时，`Image` 会将从 URL 加载的每张图像存入磁盘缓存。在 Android 和 iOS 上，磁盘缓存不使用图像响应中的 `Cache-Control` 或 `Expires` 请求头。缓存保留时间取决于平台：
+
+- **Android**：Glide 在应用缓存目录中最多保留 250 MB 的图像。缓存超过 250 MB 时，Glide 会移除最近最少使用的图像，直到缓存低于上限。缓存中的图像没有到期时间。
+- **iOS**：SDWebImage 会删除应用一周内未从磁盘缓存读取的图像。应用进入后台或终止时执行清理。磁盘缓存默认没有大小限制。要设置限制，请向 [`Image.configureCache()`](#configurecacheconfig) 传入 `maxDiskSize`。如果缓存仍超过限制，SDWebImage 会移除最近最少使用的图像，直到缓存低于限制的一半。
+- **Web**：浏览器的 HTTP 缓存会存储图像，遵循响应中的缓存头。
+
+`'memory'` 和 `'memory-disk'` 缓存策略使用的内存缓存仅在应用运行期间存在。在设备需要存储空间时，Android 和 iOS 也可能删除应用缓存目录中的文件。
+
+要在 Android 和 iOS 上移除缓存图像，请调用 [`Image.clearDiskCache()`](#cleardiskcache) 或 [`Image.clearMemoryCache()`](#clearmemorycache)。要从相同 URL 加载更新后的图像，请向 URL 添加版本查询参数，或为图像源设置新的 `cacheKey`。在 Android 和 iOS 上，还可以将 `cachePolicy` 设为 `'none'`。
+
 ## API
 
 ```js

@@ -1,7 +1,7 @@
 ---
-title: '使用 EAS Workflows 自动化开发构建'
+title: '使用 Expo Workflows 自动化开发构建'
 sidebar_title: 开发构建
-description: 了解如何使用 EAS Workflows 自动化 Android 和 iOS 开发构建，并在仅 JavaScript 更改时使用指纹跳过重新构建。
+description: 了解如何使用 Expo Workflows 自动化 Android 和 iOS 开发构建，并在仅 JavaScript 更改时使用指纹跳过重新构建。
 ---
 
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
@@ -14,7 +14,7 @@ import { Step } from '~/ui/components/Step';
 
 每次向 GitHub 仓库推送时都手动重建开发客户端可能会很慢。团队成员或拉取了原生更改（新增模块、新权限、SDK 升级）的新贡献者，需要等待一次全新的构建后才能运行项目。
 
-在 `main` 分支上自动化开发构建可以保持一个可随时安装的最新构建。我们可以运行 `eas build:dev` 来安装最新的兼容构建。如果项目指纹与现有构建匹配，EAS 会下载该构建，而不是创建一个新的。
+在 `main` 分支上自动化开发构建，可以随时安装最新的构建产物。运行 `eas build:dev` 安装最新的兼容构建产物。如果项目指纹匹配现有构建，命令会下载已有构建产物。
 
 ## 学习目标
 
@@ -24,7 +24,7 @@ import { Step } from '~/ui/components/Step';
 
 <Prerequisites>
 
-<Requirement title="已配置用于开发的 EAS Build">
+<Requirement title="已配置用于开发的 Expo Build">
 
 当我们第一次为某个配置文件触发构建时，EAS CLI 会提示生成凭据。请先为 Android 和 iOS 手动触发开发构建，这样在工作流运行之前就已经存在这些凭据：
 
@@ -36,7 +36,7 @@ import { Step } from '~/ui/components/Step';
 
 ## `build` 作业类型用于开发构建
 
-`build` 作业类型是 EAS Workflows 提供的 [预打包作业](/tutorial/cicd/first-workflow/#types-of-jobs-in-eas-workflows) 之一。我们不需要定义构建过程的每一步，而是使用 `build` 作业类型来运行 Android 和 iOS 的 EAS Build。
+`build` 作业类型是 Expo Workflows 提供的 [预打包作业](/tutorial/cicd/first-workflow/#types-of-jobs-in-expo-workflows) 之一。我们不需要定义构建过程的每一步，而是使用 `build` 作业类型来运行 Android 和 iOS 的 Expo Build。
 
 在本章中，我们使用 **eas.json** 中的 `development` 构建配置。我们在 Expo 应用开发期间使用此配置。
 
@@ -87,25 +87,25 @@ jobs:
 
 <Step label="3">
 
-### 在 EAS 仪表板中验证
+### 在 Expo 仪表板中验证
 
-在 EAS 仪表板中，注意在 **Workflow graph** 选项卡下显示的是 “Triggered manually”。只要 **Trigger** 显示 **Manual**，就表示该工作流是通过 `eas workflow:run` 命令启动的。
+在 Expo 仪表板中，注意在 **Workflow graph** 选项卡下显示的是 “Triggered manually”。只要 **Trigger** 显示 **Manual**，就表示该工作流是通过 `eas workflow:run` 命令启动的。
 
 <ContentSpotlight
-  alt="EAS Workflows 仪表板显示一个手动触发的运行，它并行创建用于 Android 和 iOS 的开发构建。"
+  alt="Expo Workflows 仪表板显示一个手动触发的运行，它并行创建用于 Android 和 iOS 的开发构建。"
   src="/static/images/tutorial/cicd/eas-workflows-development-build-manual-run.png"
   className="max-w-160"
 />
 
-每个构建的日志都会显示在工作流界面中。点击某个构建的 ID 即可打开其 EAS Build 页面。
+每个构建的日志都会显示在工作流界面中。点击某个构建的 ID 即可打开其 Expo Build 页面。
 
 <ContentSpotlight
-  alt="Android 开发构建的 EAS Build 详情页面，显示构建状态、fingerprint 哈希、commit SHA 和展开的日志输出。"
+  alt="Android 开发构建的 Expo Build 详情页面，显示构建状态、fingerprint 哈希、commit SHA 和展开的日志输出。"
   src="/static/images/tutorial/cicd/eas-build-android-development-build-logs.webp"
   className="max-w-160"
 />
 
-> **important** 默认情况下，在 EAS Workflows 中，没有依赖关系的作业会并行运行。在上面的工作流中，由于 `build_android` 和 `build_ios` 作业都没有任何依赖，它们会同时开始。
+> **important** 默认情况下，在 Expo Workflows 中，没有依赖关系的作业会并行运行。在上面的工作流中，由于 `build_android` 和 `build_ios` 作业都没有任何依赖，它们会同时开始。
 
 在进入下一步之前，请等待两个构建都完成。完成后，我们就可以使用 **Install** 或 **Open with [Orbit](/build/orbit/)** 按钮，或者从 **Artifacts** 下载，以便在我们的设备/模拟器/仿真器上安装。
 
@@ -115,7 +115,7 @@ jobs:
 
 当我们的项目只有 TypeScript/JavaScript 变更时，现有的开发构建仍然兼容，因此我们不需要新的构建。
 
-[**Expo Fingerprint**](/versions/latest/sdk/fingerprint/) 自动化了这个判断。它会对项目的原生特征（依赖项、原生项目文件、配置）进行哈希计算。如果该哈希与现有构建匹配，说明原生代码没有变化，EAS 就会跳过重新构建。如果哈希不同，说明原生代码已变更，EAS 就会创建一个新构建。
+[**Expo Fingerprint**](/versions/latest/sdk/fingerprint/) 可以自动作出这个判断。它对项目的原生特征（依赖项、原生项目文件和配置）生成散列。散列匹配现有构建时，说明原生代码没有变化，Expo Workflows 会跳过重新构建。散列不同时，说明原生代码有变化，Expo Workflows 会创建新的构建产物。
 
 <FingerprintFlow />
 
@@ -125,7 +125,7 @@ jobs:
 
 ### 添加 fingerprint 任务
 
-[`fingerprint`](/eas/workflows/pre-packaged-jobs/#fingerprint) 预打包任务会对项目的原生特征进行哈希计算，并为每个平台输出一个 fingerprint 哈希。`environment` 字段告诉 EAS 应该使用哪种[环境变量配置](/eas/environment-variables/)。请注意，`environment` 和 `profile` 可能同名，但它们指代的是不同的内容。`profile` 指向 **eas.json** 中的构建配置文件（如何构建）。`environment` 指向在 EAS 上配置的环境变量（构建时注入哪些值）。
+[`fingerprint`](/eas/workflows/pre-packaged-jobs/#fingerprint) 预置任务会对项目的原生特征生成散列，并为每个平台输出一个指纹。`environment` 字段告诉 Expo Workflows 使用哪套[环境变量配置](/eas/environment-variables/)。`environment` 和 `profile` 可以同名，但用途不同。`profile` 指向 **eas.json** 中的构建配置文件，决定构建方式。`environment` 指向 Expo Services 中配置的环境变量，决定构建时注入的值。
 
 更新 **build.yml**，在构建任务之前添加 `fingerprint` 任务：
 
@@ -294,10 +294,10 @@ jobs:
   cmdCopy="git add . && git commit -m 'Update button label and tweak styling' && git push origin main"
 />
 
-这会触发一个新的工作流，并在几秒钟内完成。在 EAS 仪表盘上，Android 和 iOS 构建都会被跳过，因为上一节中已经存在一个匹配的构建。
+这会触发一个新的工作流，并在几秒钟内完成。在 Expo 仪表盘上，Android 和 iOS 构建都会被跳过，因为上一节中已经存在一个匹配的构建。
 
 <ContentSpotlight
-  alt="EAS Workflows run where the fingerprint and get-build jobs skip the Android and iOS build jobs because compatible existing builds were found."
+  alt="Expo Workflows 发现兼容的构建产物后，fingerprint 和 get-build 任务使 Android 和 iOS 构建任务被跳过。"
   src="/static/images/tutorial/cicd/eas-workflows-fingerprint-skips-existing-build.png"
   className="max-w-160"
 />
@@ -314,7 +314,7 @@ jobs:
 
 如果没有自动化，团队成员就必须记得在推送到 `main` 之前先在本地运行测试。万一忘记了，而且代码中存在失败的测试，下一次工作流就可能基于有问题的代码创建构建。
 
-借助 **EAS Workflows**，我们可以将自定义任务与现有的预置任务组合起来，从而自动化这个过程。这个自定义任务会在 fingerprint 和构建任务之前运行。如果测试失败，EAS 会停止工作流，并且不会创建任何构建。
+借助 **Expo Workflows**，可以将自定义任务与现有预置任务组合，实现流程自动化。自定义任务先于指纹和构建任务运行。测试失败时，Expo Workflows 会停止工作流，且不会创建构建产物。
 
 <UnitTestGate />
 
@@ -363,7 +363,7 @@ jobs:
 - `uses: eas/install_node_modules` 使用项目中检测到的包管理器（bun、npm、pnpm 或 Yarn）安装依赖。在运行任何依赖 **node_modules** 中包的命令之前都需要这一步，例如 Jest。
 - `run: npx jest --ci` 执行测试套件。`run` 键可以运行任意 shell 命令，类似于 `echo` 命令。`--ci` 标志告诉 Jest 以 CI 模式运行，这会跳过对文件变更的监听，并在所有测试运行完成后退出。
 
-现在，`fingerprint` 任务具有 `needs: [run_tests]`，因此它只会在测试通过后运行。如果测试失败，EAS 会跳过工作流的其余部分。
+现在 `fingerprint` 任务设置了 `needs: [run_tests]`，因此只有测试通过后才会运行。测试失败时，Expo Workflows 会跳过工作流的其余部分。
 
 </Step>
 
@@ -382,10 +382,10 @@ jobs:
   cmdCopy="git add . && git commit -m 'Add unit tests to development builds workflow' && git push origin main"
 />
 
-触发工作流后，打开 EAS 仪表盘，注意我们工作流中各个任务的执行流程。
+触发工作流后，打开 Expo 仪表盘，注意我们工作流中各个任务的执行流程。
 
 <ContentSpotlight
-  alt="EAS Workflows 通过 fingerprint 匹配复用现有的开发构建，跳过 Android 和 iOS 构建任务。"
+  alt="Expo Workflows 通过 fingerprint 匹配复用现有的开发构建，跳过 Android 和 iOS 构建任务。"
   src="/static/images/tutorial/cicd/eas-workflows-fingerprint-reuses-build.png"
   className="max-w-160"
 />

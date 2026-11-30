@@ -1,0 +1,163 @@
+---
+title: 使用 agent-device、Argent 或 Appium 控制远程模拟器
+sidebar_title: 操作设备
+description: 通过 simulator:exec 和控制工具在 Expo Simulators 会话中打开应用、按下按钮、输入文字和读取无障碍树。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+
+使用 **控制工具** 获取无障碍快照，以及按照标签选择元素并执行操作。由启动会话时所选的 `--type` 决定控制工具。通过 `eas simulator:exec` 执行各条控制命令，该命令会加载活动会话的连接详情，然后运行控制命令。
+
+要直接操作 iOS，请使用 [`eas simulator:control`](/eas/simulators/how-to/control-with-eas-cli/)。它也适用于 iOS 的 `web-preview-only` 会话。
+
+<a id="how-simulatorexec-works" />
+
+## `simulator:exec` 的工作原理
+
+`simulator:exec` 读取 **.env.eas-simulator**，将其中的值添加到环境，然后运行后续命令。设备操作由控制工具完成。可通过控制工具的命令执行点击。`simulator:tap` 不可用。
+
+| 控制工具 | `simulator:exec` 加载的变量 | 命令格式 |
+| ------------ | ---------------------------------------------------------------- | ------------------------------------------------------------- |
+| agent-device | `AGENT_DEVICE_DAEMON_BASE_URL`、`AGENT_DEVICE_DAEMON_AUTH_TOKEN` | `eas simulator:exec npx agent-device@latest <command> [args]` |
+| Argent | `ARGENT_TOOLS_URL`，必要时还包含 `ARGENT_AUTH_TOKEN` | `eas simulator:exec argent run <tool> [args]` |
+| Appium | `APPIUM_URL`、`APPIUM_CAPS` | `eas simulator:exec <appium-client> [args]` |
+
+每种会话类型仅预配自己的控制工具。例如，Argent 会话使用 Argent 命令。`web-preview-only` 会话仅提供预览。参阅 [Expo Simulators 会话类型](/eas/simulators/reference/session-types/)。
+
+## 使用 agent-device 控制应用
+
+[agent-device](/agents/agent-device/) 是 Callstack 提供的开源命令行控制工具。使用 `npx` 按需运行，无需全局安装。
+
+<a id="open-an-app" />
+
+### 打开应用
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest apps --platform ios',
+    '$ eas simulator:exec npx agent-device@latest open com.example.app --platform ios',
+  ]}
+/>
+
+`apps` 会列出你安装的应用。添加 `--all` 可包括系统应用。
+
+<a id="read-the-screen-and-press-an-element" />
+
+### 读取屏幕并按下元素
+
+获取交互式无障碍树的快照：
+
+<Terminal cmd={['$ eas simulator:exec npx agent-device@latest snapshot -i']} />
+
+快照会返回 `@e1` 和 `@e2` 等引用。通过引用或选择器按下元素：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest press @e2',
+    '$ eas simulator:exec npx agent-device@latest press \'label="Continue"\'',
+  ]}
+/>
+
+使用 `press` 或 `click` 按下元素。
+
+在 iOS 上，获取快照可能需要数十秒。如果操作超时，请在重试前获取新快照。即使响应延迟，首次操作也可能已经到达设备，重复尝试可能使操作执行两次。
+
+<a id="enter-text-and-scroll" />
+
+### 输入文字并滚动
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest fill @e4 "hello@example.com"',
+    '$ eas simulator:exec npx agent-device@latest scroll down',
+    '$ eas simulator:exec npx agent-device@latest gesture swipe left',
+  ]}
+/>
+
+<a id="open-a-deep-link" />
+
+### 打开深度链接
+
+<Terminal
+  cmd={['$ eas simulator:exec npx agent-device@latest open "myapp://profile/42" --platform ios']}
+/>
+
+首次打开某个 scheme 时，iOS 可能会显示 **打开方式** 对话框。使用 `alert accept` 确认。也可以通过 `--open-url` 启动会话，Expo Simulators 会尝试预先批准该 scheme，从而跳过对话框。`--open-url` 需要应用来源，例如 `--build-id`。参阅 [在远程 Android 或 iOS 模拟器上安装应用](/eas/simulators/how-to/install-your-app/)。
+
+请在浏览器中打开浏览器预览 URL。此 URL 只供人员观看设备的实时画面，应用需要使用深度链接。
+
+<a id="read-the-full-command-list" />
+
+### 查看完整的命令列表
+
+agent-device 提供面向智能体编写的帮助。请查看与会话版本匹配的说明：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest help',
+    '$ eas simulator:exec npx agent-device@latest help workflow',
+  ]}
+/>
+
+## 使用 Argent 控制应用
+
+[Argent](/agents/argent/) 是 Software Mansion 的控制工具。安装其 CLI，再通过 `simulator:exec` 运行其工具：
+
+<Terminal
+  cmd={[
+    '$ npm install --global @swmansion/argent',
+    '$ eas simulator:exec argent run list-devices',
+    '$ eas simulator:exec argent run screenshot --udid <udid>',
+  ]}
+/>
+
+Argent 工具需要显式提供 `--udid`。使用 `list-devices` 返回的已启动设备。Argent 手势工具使用 0.0 到 1.0 的归一化坐标。
+
+若要通过 Model Context Protocol（MCP）服务器使用 Argent，请关联会话凭据。使用 `--yes` 让新令牌覆盖旧令牌：
+
+<Terminal cmd={["$ argent link '<ARGENT_TOOLS_URL>' --token '<ARGENT_AUTH_TOKEN>' --yes"]} />
+
+如果编辑器已在运行 `argent mcp`，请重启编辑器以使用新关联。
+
+## 使用 Appium 控制应用
+
+启动 `appium` 会话，然后通过 `simulator:exec` 运行 Appium 客户端。将客户端配置为从 `APPIUM_URL` 读取服务器 URL，从包含 JSON 的 `APPIUM_CAPS` 读取 capabilities：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type appium --name "Checkout flow tests" --non-interactive',
+    '$ eas simulator:exec <appium-client> [args...]',
+  ]}
+/>
+
+详情请参阅 [在远程 Android 或 iOS 模拟器上运行 Appium 测试](/eas/simulators/works-with/appium/)。
+
+<a id="control-the-device-from-a-browser" />
+
+## 从浏览器控制设备
+
+每种会话类型都包含实时浏览器预览。打开启动命令输出的浏览器预览 URL，或在 expo.dev 的会话页面选择 **打开预览**，即可查看设备。在 iOS 上还可以与设备交互。`--json` 输出中的 URL 为 `remoteConfig.webPreviewUrl`，对于 `web-preview-only` 会话则为 `remoteConfig.previewUrl`。该 URL 默认要求登录有权访问项目的 Expo 账户。参阅 [分享正在运行的 Expo Simulators 会话或从链接启动会话](/eas/simulators/how-to/hand-off-a-session/)。
+
+expo.dev 上的会话页面显示 **打开预览** 按钮，点击后会在新的标签页中打开浏览器预览。
+
+在 iOS 上，预览中的浏览器输入会重置空闲计时器。仅观看预览，或在 Android 上通过浏览器输入时，计时器会继续运行。参阅 [Expo Simulators 会话的运行时长](/eas/simulators/how-it-works/session-lifetime/)。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="为什么控制工具的命令提示远程守护进程不可用？">
+
+控制工具连接断开或会话已停止。连接断开也会清除已安装应用的状态及快照引用。如果会话仍处于活动状态，请将其停止。启动新会话，并重复安装、打开和操作应用的步骤。参阅 [排查 Expo Simulators 问题](/eas/simulators/troubleshooting/)。
+
+</Collapsible>
+
+<Collapsible summary="能否在一个会话中控制两台设备？">
+
+iOS 会话支持此操作。agent-device 可以在同一个会话中启动和控制多个 iOS 模拟器。为第二台设备使用单独命名的 agent-device 会话。启动时传入 `--session <name>` 和 `--device "<name>"`。随后向用于该设备的每条命令传入 `--session <name>`。agent-device 的 `--device` 标志只接受设备名称。要通过唯一设备标识符（UDID）选择设备，请使用 `--udid <UDID>`。参阅 [在同一个会话中使用第二台设备](/eas/simulators/reference/devices/#use-a-second-device-in-the-same-session)。
+
+</Collapsible>
+
+</FAQ>

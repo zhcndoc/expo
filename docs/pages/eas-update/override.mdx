@@ -6,7 +6,7 @@ description: 了解如何在运行时覆盖更新 URL 和请求头，以控制�
 
 import { Collapsible } from '~/ui/components/Collapsible';
 
-使用 EAS Update 的典型方式是在应用构建中嵌入单一的更新 URL 和一组请求头（例如更新通道名称）。要控制加载哪个更新，你可以通过 `eas update` 命令或 EAS 控制台在服务器端进行更改。例如，你可以将一个新更新发布到构建所指向的通道，然后该构建会在下次启动时获取该更新。使用这种方法，发布到与构建所指向通道不同的更新将不会被下载。
+使用 Expo Update 的典型方式是在应用构建中嵌入单一的更新 URL 和一组请求头（例如更新通道名称）。要控制加载哪个更新，你可以通过 `eas update` 命令或 Expo 控制台在服务器端进行更改。例如，你可以将一个新更新发布到构建所指向的通道，然后该构建会在下次启动时获取该更新。使用这种方法，发布到与构建所指向通道不同的更新将不会被下载。
 
 本指南解释了如何在运行时更改更新 URL 和请求头，从而可以通过 ID 加载特定更新，或者更改拉取更新的通道，而无需创建并安装新的构建。
 
@@ -14,7 +14,7 @@ import { Collapsible } from '~/ui/components/Collapsible';
 
 > **warning** 本节描述的功能可在 Expo SDK 54 中使用，且需要 `expo-updates` 0.29.0 及更高版本。
 
-对于使用 EAS Update 的应用，此功能的主要用例是 [通道切换](/eas-update/channel-surfing/)。通道切换会在完整的通道切换流程中，在运行时切换 `expo-channel-name` 请求头。
+对于使用 Expo Update 的应用，此功能的主要用例是 [通道切换](/eas-update/channel-surfing/)。通道切换会在完整的通道切换流程中，在运行时切换 `expo-channel-name` 请求头。
 
 例如，如果你有一个用于生产更新的 `default` 通道，以及一个用于预览更新的 `preview` 通道，你可以覆盖 `expo-channel-name` 请求头，使其指向 `preview` 通道。这样就可以在当前生产构建中测试预览更新。
 
@@ -24,9 +24,9 @@ import { Collapsible } from '~/ui/components/Collapsible';
 
 ### 工作原理
 
-你可以通过调用 [`Updates.setUpdateRequestHeadersOverride`](/versions/latest/sdk/updates/#updatessetupdaterequestheadersoverriderequestheaders) 来覆盖请求头。对于 EAS Update，覆盖 `expo-channel-name` 请求头会使应用从指定通道请求更新。
+你可以通过调用 [`Updates.setUpdateRequestHeadersOverride`](/versions/latest/sdk/updates/#updatessetupdaterequestheadersoverriderequestheaders) 来覆盖请求头。对于 Expo Update，覆盖 `expo-channel-name` 请求头会使应用从指定通道请求更新。
 
-要在运行时覆盖 `expo-channel-name` 请求头，原生构建必须包含该请求头。当 **eas.json** 中的构建配置文件定义了 `channel` 时，EAS Build 会自动将该请求头设置为对应的值。在 EAS Build 之外创建的构建（例如使用 `npx expo run:android` 创建的构建）不会自动设置该请求头。对于这些构建，请在应用配置中的 [`updates.requestHeaders`](/eas-update/getting-started/#configure-update-channels-in-appjson) 中声明该请求头，然后重新构建应用。
+要在运行时覆盖 `expo-channel-name` 请求头，原生构建必须包含该请求头。当 **eas.json** 中的构建配置文件定义了 `channel` 时，Expo Build 会自动将该请求头设置为对应的值。在 Expo Build 之外创建的构建（例如使用 `npx expo run:android` 创建的构建）不会自动设置该请求头。对于这些构建，请在应用配置中的 [`updates.requestHeaders`](/eas-update/getting-started/#configure-update-channels-in-appjson) 中声明该请求头，然后重新构建应用。
 
 在应用中提供一种让用户触发请求头更改的方式。这可以是只有受信任用户才能访问的隐藏菜单，也可以是其他适合你用例的机制。更改请求头后，调用 [`fetchUpdateAsync()`](/versions/latest/sdk/updates/#updatesfetchupdateasync) 获取更新，并调用 [`reloadAsync()`](/versions/latest/sdk/updates/#updatesreloadasyncoptions) 重新加载应用。你也可以等待下次启动，以自动获取并安装更新。
 

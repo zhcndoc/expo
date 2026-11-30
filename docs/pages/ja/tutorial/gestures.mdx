@@ -1,6 +1,6 @@
 ---
 title: 添加手势
-description: 本教程将学习如何使用 React Native Gesture Handler 和 Reanimated 库实现手势。
+description: 在本教程中，了解如何在 React Native 应用中使用 React Native Gesture Handler 添加双击和拖动手势，并通过 Reanimated 为它们添加动画。
 hasVideoLink: true
 ---
 
@@ -12,9 +12,9 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 手势是为应用带来直观用户体验的绝佳方式。[React Native Gesture Handler](https://docs.swmansion.com/react-native-gesture-handler/docs/) 库内置提供了可处理手势的原生组件。它使用平台原生的触摸处理系统来识别平移、点击、旋转等手势。本章中，我们将使用这个库添加两种手势。
 
 - 通过双击放大表情贴纸的大小，再次双击可恢复到原始大小。
-- 通过平移在屏幕上移动表情贴纸，使其可以放置在图像的任意位置。
+- 通过平移手势移动表情符号贴纸，让用户把贴纸放在图片内的任意位置。贴纸会始终留在图片内。
 
-我们还将使用 [Reanimated](https://docs.swmansion.com/react-native-reanimated/docs/fundamentals/handling-gestures/) 库在手势状态之间进行动画过渡。
+我们也会用 [Reanimated](https://docs.swmansion.com/react-native-reanimated/docs/fundamentals/handling-gestures/) 库对手势状态间的变化添加动画。这两个库都已包含在默认模板中。
 
 <VideoBoxLink
   videoId="0q48LLvTGDU"
@@ -28,25 +28,31 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## 添加 GestureHandlerRootView
 
-为了让手势操作在应用中生效，请在 `Index` 组件的最顶层渲染 `react-native-gesture-handler` 的 `<GestureHandlerRootView>`。将 **src/app/(tabs)/index.tsx** 中根级别的 `<View>` 组件替换为 `<GestureHandlerRootView>`。
+为了让应用能响应手势，我们会在应用根部渲染 `react-native-gesture-handler` 的 [`<GestureHandlerRootView>`](https://docs.swmansion.com/react-native-gesture-handler/docs/core-components/root-view)。手势仅在该视图内部被识别。在 **src/app/\_layout.tsx** 中，用 `<GestureHandlerRootView>` 包裹 `<Stack>`。
 
 {/* prettier-ignore */}
-```tsx src/app/(tabs)/index.tsx
-// ... rest of the import statements remain same
-/* @tutinfo `react-native-gesture-handler-library` から `GestureHandlerRootView` をインポートします。 */import { GestureHandlerRootView } from 'react-native-gesture-handler';/* @end */
+```tsx src/app/_layout.tsx
+import { Stack } from 'expo-router';
+/* @tutinfo `react-native-gesture-handler` から `GestureHandlerRootView` をインポートします。 */
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+/* @end */
 
-export default function Index() {
+export default function RootLayout() {
   return (
-    /* @tutinfo 将根级别的 `View` 组件替换为 `GestureHandlerRootView`。 */
-    <GestureHandlerRootView style={styles.container}>
+    /* @tutinfo `Stack` を `GestureHandlerRootView` でラップします。 */
+    <GestureHandlerRootView>
     /* @end */
-      {/* ...其余代码保持不变 */}
+      <Stack>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack>
     /* @tutinfo */
     </GestureHandlerRootView>
     /* @end */
-  )
+  );
 }
 ```
+
+默认情况下，`<GestureHandlerRootView>` 的样式包含 `flex: 1`，因此它会填满屏幕。
 
 </Step>
 
@@ -54,34 +60,75 @@ export default function Index() {
 
 ## 使用支持动画的组件
 
-`Animated` 组件会根据组件的 `style` 属性来判断需要动画化的值，并应用更新来创建动画。Reanimated 导出了诸如 `<Animated.View>`、`<Animated.Text>`、`<Animated.ScrollView>` 等支持动画的组件。这里我们将把动画应用到 `<Animated.Image>` 组件上，以实现双击手势。
+`Animated` 组件会读取组件的 `style` 属性，确定哪些值要添加动画，并应用更新。Reanimated 导出 `<Animated.View>`、`<Animated.Text>`、`<Animated.ScrollView>` 等动画组件。我们用 `<Animated.View>` 为表情符号贴纸添加动画。
 
-1. 打开 **src/components** 目录中的 **emoji-sticker.tsx** 文件。为了使用支持动画的组件，从 `react-native-reanimated` 库导入 `Animated`。
-2. 将 `Image` 组件替换为 `<Animated.Image>`。
+贴纸必须留在图片内。上一章使用负的 `top` 值把贴纸放在图片上。现在改为相对于图片定位贴纸。
+
+1. 在 **src/app/(tabs)/index.tsx** 中，用 `<View>` 包裹 `ImageViewer` 和 `EmojiSticker` 组件。该 `<View>` 与图片大小相同。
+2. 打开 **src/components** 目录中的 **emoji-sticker.tsx** 文件。从 `react-native-reanimated` 库导入 `Animated` 以使用动画组件。
+3. 将 `<View>` 组件换成 `<Animated.View>`，并用 `position: 'absolute'` 将其放在图片左上角。`Image` 填满 `<Animated.View>`。
+
+{/* prettier-ignore */}
+```tsx src/app/(tabs)/index.tsx
+// ...rest of the import statements remain same
+
+export default function Index() {
+  // ...rest of the code remains same
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.imageContainer}>
+        /* @tutinfo `ImageViewer` と `EmojiSticker` コンポーネントを `View` でラップします。 */
+        <View>
+          <ImageViewer imgSource={PlaceholderImage} selectedImage={selectedImage} />
+          {pickedEmoji && <EmojiSticker imageSize={40} stickerSource={pickedEmoji} />}
+        </View>
+        /* @end */
+      </View>
+      {/* ...rest of the code remains same */}
+    </SafeAreaView>
+  );
+}
+```
 
 {/* prettier-ignore */}
 ```tsx src/components/emoji-sticker.tsx
-import { ImageSourcePropType, View } from 'react-native';
-/* @tutinfo 从 `react-native-reanimated` 导入 `Animated`。 */import Animated from 'react-native-reanimated';/* @end */
+import { StyleSheet } from 'react-native';
+/* @tutinfo `react-native-reanimated` から `Animated` をインポートします。 */
+import Animated from 'react-native-reanimated';
+/* @end */
+import { Image, type ImageSource } from 'expo-image';
 
 type Props = {
   imageSize: number;
-  stickerSource: ImageSourcePropType;
+  stickerSource: ImageSource;
 };
 
 export default function EmojiSticker({ imageSize, stickerSource }: Props) {
   return (
-    <View style={{ top: -350 }}>
-      /* @tutinfo 将 `Image` 组件替换为 `Animated.Image`。 */
-      <Animated.Image
-        source={stickerSource}
-        resizeMode="contain"
-        style={{ width: imageSize, height: imageSize }}
-      />
-      /* @end */
-    </View>
+    /* @tutinfo `View` コンポーネントを `Animated.View` に置き換えます。 */
+    <Animated.View style={[styles.sticker, { width: imageSize, height: imageSize }]}>
+    /* @end */
+      <Image source={stickerSource} style={styles.image} />
+    /* @tutinfo */
+    </Animated.View>
+    /* @end */
   );
 }
+
+const styles = StyleSheet.create({
+  /* @tutinfo ステッカーを画像の左上隅に配置し、画像をステッカー全体に広げます。 */
+  sticker: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
+  /* @end */
+});
 ```
 
 > 关于支持动画的组件 API 的完整参考，请参阅 [React Native Reanimated](https://docs.swmansion.com/react-native-reanimated/docs/core/createAnimatedComponent) 文档。
@@ -96,115 +143,119 @@ export default function EmojiSticker({ imageSize, stickerSource }: Props) {
 
 在 **src/components/emoji-sticker.tsx** 文件中：
 
-1. 从 `react-native-gesture-handler` 导入 `Gesture` 和 `GestureDetector`。
-2. 为了使贴纸点击生效，从 `react-native-reanimated` 导入 `useAnimatedStyle`、`useSharedValue`、`withSpring`，并为 `<Animated.Image>` 的样式添加动画。
+1. 从 `react-native-gesture-handler` 导入 `GestureDetector` 和 `useTapGesture`。
+2. 为了使贴纸点击生效，从 `react-native-reanimated` 导入 `useAnimatedStyle`、`useSharedValue`、`withSpring`，并为 `<Animated.View>` 的样式添加动画。
 3. 在 `EmojiSticker` 组件中，使用 `useSharedValue()` 钩子创建一个名为 `scaleImage` 的引用。初始值使用 `imageSize`。
 
 {/* prettier-ignore */}
 ```tsx src/components/emoji-sticker.tsx
 // ...rest of the import statements remain same
-/* @tutinfo `react-native-gesture-handler` から `Gesture` と `GestureDetector` をインポートします。 */import { Gesture, GestureDetector } from 'react-native-gesture-handler';/* @end */
+/* @tutinfo `react-native-gesture-handler` から `GestureDetector` と `useTapGesture` をインポートします。 */import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';/* @end */
 /* @tutinfo `react-native-reanimated` から `useAnimatedStyle`、`useSharedValue`、`withSpring` をインポートします。 */import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';/* @end */
 
 export default function EmojiSticker({ imageSize, stickerSource }: Props) {
-  /* @tutinfo 创建名为 `scaleImage` 的 shared value，并将初始值设置为 `imageSize`。 */const scaleImage = useSharedValue(imageSize);/* @end */
+  /* @tutinfo `scaleImage` という shared value を作成し、初期値に `imageSize` を設定します。 */const scaleImage = useSharedValue(imageSize);/* @end */
 
   return (
-    // ...其余代码保持不变
+    // ...rest of the code remains same
   )
 }
 ```
 
-使用 `useSharedValue()` 钩子创建共享值有很多好处。它有助于修改数据，并根据当前值执行动画。可以通过 `.value` 属性访问和修改共享值。创建一个用于缩放初始值的 `doubleTap` 对象，并使用 `Gesture.Tap()` 在缩放贴纸图像时执行动画。通过 `numberOfTaps()` 指定所需的点击次数。
+使用 `useSharedValue()` Hook 创建共享值可修改数据，并根据当前值运行动画。通过 `get()` 读取共享值，通过 `set()` 修改。默认模板启用了 [React Compiler](/guides/react-compiler/)。使用 React Compiler 时，Reanimated 建议通过 [`get()` 和 `set()`](https://docs.swmansion.com/react-native-reanimated/docs/core/useSharedValue) 读写共享值。`value` 属性不适用于这种用法。
 
-在 `EmojiSticker` 组件内创建如下对象：
+我们会用 `useTapGesture()` Hook 创建 `doubleTap` 手势。`numberOfTaps` 选项设置所需的点击次数，识别到手势时运行 `onActivate` 回调，使贴纸尺寸加倍或恢复到初始尺寸。
+
+在 `EmojiSticker` 组件中创建以下手势。
 
 ```tsx src/components/emoji-sticker.tsx
-const doubleTap = Gesture.Tap()
-  .numberOfTaps(2)
-  .onStart(() => {
-    if (scaleImage.value !== imageSize * 2) {
-      scaleImage.value = scaleImage.value * 2;
-    } else {
-      scaleImage.value = Math.round(scaleImage.value / 2);
-    }
-  });
+const doubleTap = useTapGesture({
+  numberOfTaps: 2,
+  onActivate: () => {
+    scaleImage.set(scaleImage.get() === imageSize ? imageSize * 2 : imageSize);
+  },
+});
 ```
 
 为了实现动画，我们使用基于弹簧的动画。由于它基于真实世界中的弹簧物理，因此会带来更有生命力的感觉。使用 `react-native-reanimated` 提供的 `withSpring()` 函数。
 
-对于贴纸图像，使用 `useAnimatedStyle()` 钩子创建样式对象。这样就可以在动画过程中使用共享值来更新样式。另外，通过操作 `width` 和 `height` 属性来缩放图像大小。这些属性的初始值设置为 `imageSize`。
+在贴纸上使用 `useAnimatedStyle()` Hook 创建样式对象，以便在动画期间根据共享值更新样式。我们也会通过调整 `width` 和 `height` 属性缩放贴纸大小。这些属性的初始值设为 `imageSize`。
 
-创建 `imageStyle` 变量，并将其添加到 `EmojiSticker` 组件中。
+创建 `stickerStyle` 变量，并将其添加到 `EmojiSticker` 组件中。
 
 ```tsx src/components/emoji-sticker.tsx
-const imageStyle = useAnimatedStyle(() => {
+const stickerStyle = useAnimatedStyle(() => {
   return {
-    width: withSpring(scaleImage.value),
-    height: withSpring(scaleImage.value),
+    width: withSpring(scaleImage.get()),
+    height: withSpring(scaleImage.get()),
   };
 });
 ```
 
-接下来，在 JSX 代码中：
-
-1. 更新 `<EmojiSticker>` 组件，将 `<GestureDetector>` 组件作为最顶层组件。
-2. 将 `containerStyle` 添加到 `<Animated.View>` 组件中，以应用变换样式。
+接着，用 `<GestureDetector>` 包裹 `<Animated.View>` 组件，并将 `<Animated.View>` 上 `style` 属性中指定尺寸的部分替换为 `stickerStyle`。
 
 {/* prettier-ignore */}
 ```tsx src/components/emoji-sticker.tsx
-import { ImageSourcePropType, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { StyleSheet } from 'react-native';
+import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { Image, type ImageSource } from 'expo-image';
 
 type Props = {
   imageSize: number;
-  stickerSource: ImageSourcePropType;
+  stickerSource: ImageSource;
 };
 
 export default function EmojiSticker({ imageSize, stickerSource }: Props) {
   const scaleImage = useSharedValue(imageSize);
 
-  const doubleTap = Gesture.Tap()
-    .numberOfTaps(2)
-    .onStart(() => {
-      if (scaleImage.value !== imageSize * 2) {
-        scaleImage.value = scaleImage.value * 2;
-      } else {
-        scaleImage.value = Math.round(scaleImage.value / 2);
-      }
-    });
+  const doubleTap = useTapGesture({
+    numberOfTaps: 2,
+    onActivate: () => {
+      scaleImage.set(scaleImage.get() === imageSize ? imageSize * 2 : imageSize);
+    },
+  });
 
-  const imageStyle = useAnimatedStyle(() => {
+  const stickerStyle = useAnimatedStyle(() => {
     return {
-      width: withSpring(scaleImage.value),
-      height: withSpring(scaleImage.value),
+      width: withSpring(scaleImage.get()),
+      height: withSpring(scaleImage.get()),
     };
   });
 
   return (
-    <View style={{ top: -350 }}>
-      /* @tutinfo 使用 `GestureDetector` 包裹 `Animated.Image` 组件。*/ <GestureDetector gesture={doubleTap}>/* @end */
-        <Animated.Image
-          source={stickerSource}
-          resizeMode="contain"
-          style={/* @tutinfo 修改 `Animated.Image` 的 `style` 属性，以传入 `imageStyle`。 */[{ width: imageSize, height: imageSize }, imageStyle]/* @end */}
-        />
-      /* @tutinfo */
-      </GestureDetector>
-      /* @end */
-    </View>
+    /* @tutinfo `Animated.View` コンポーネントを `GestureDetector` でラップします。 */
+    <GestureDetector gesture={doubleTap}>
+    /* @end */
+      <Animated.View style={/* @tutinfo サイズを `stickerStyle` に置き換えます。 */[styles.sticker, stickerStyle]/* @end */}>
+        <Image source={stickerSource} style={styles.image} />
+      </Animated.View>
+    /* @tutinfo */
+    </GestureDetector>
+    /* @end */
   );
 }
+
+const styles = StyleSheet.create({
+  sticker: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
+});
 ```
 
-在上面的代码片段中，`gesture` 属性接收 `doubleTap` 的值，当用户双击贴纸图像时触发该手势。
+上述代码中，`gesture` 属性接收 `doubleTap` 的值，以便在用户双击贴纸时触发手势。
 
 在 Android、iOS 和 web 上查看应用效果。
 
-<ContentSpotlight file="tutorial/tap-gesture.mp4" />
+<ContentSpotlight file="tutorial/gestures-tap-gesture.mp4" />
 
-> 有关点击手势 API 的完整参考，请参阅 [React Native Gesture Handler](https://docs.swmansion.com/react-native-gesture-handler/docs/2.x/gestures/tap-gesture) 文档。
+> 点击手势 API 的完整参考见 [`useTapGesture`](https://docs.swmansion.com/react-native-gesture-handler/docs/gestures/use-tap-gesture) 文档。
 
 </Step>
 
@@ -212,136 +263,112 @@ export default function EmojiSticker({ imageSize, stickerSource }: Props) {
 
 ## 添加平移手势
 
-为了识别贴纸上的拖动手势并跟踪其移动，我们使用平移手势。在 **src/components/emoji-sticker.tsx** 中：
+我们会用平移手势识别贴纸上的拖动操作并追踪移动。贴纸必须留在图片内，因此还要限制其位置。在 **src/components/emoji-sticker.tsx** 文件中执行以下步骤。
 
-1. 新建两个共享值 `translateX` 和 `translateY`。
-2. 将 `<View>` 替换为 `<Animated.View>` 组件。
-
-{/* prettier-ignore */}
-```tsx src/components/emoji-sticker.tsx
-export default function EmojiSticker({ imageSize, stickerSource }: Props) {
-  const scaleImage = useSharedValue(imageSize);
-  /* @tutinfo 添加 `translateX` 和 `translateY` 共享值。*/
-  const translateX = useSharedValue(0);
-  const translateY = useSharedValue(0);
-  /* @end */
-  // ...其余代码保持不变
-
-  return (
-    /* @tutinfo 将 `View` 组件替换为 `Animated.View`。 */<Animated.View style={{ top: -350 }}>/* @end */
-      <GestureDetector gesture={doubleTap}>
-        {/* ...其余代码保持不变 */}
-      </GestureDetector>
-    /* @tutinfo */</Animated.View>/* @end */
-  );
-}
-```
-
-让我们看看上面的代码在做什么。
-
-- 使用我们定义的移动量值，在屏幕上移动贴纸。由于贴纸会沿两个轴移动，因此需要跟踪 X 值和 Y 值。
-- 在 `useSharedValue()` 钩子中，将移动变量的初始位置都设置为 `0`。这就是贴纸的初始位置，也是起点。该值用于设置手势开始时贴纸的初始位置。
-
-在前面的步骤中，我们使用链式调用的 `Gesture.Tap()` 方法触发了点击手势的 `onStart()` 回调。对于平移手势，我们指定 `onChange()` 回调，它会在手势处于激活且移动过程中执行。
-
-1. 创建处理平移手势的 `drag` 对象。`onChange()` 回调会接收 `event` 作为参数。`changeX` 和 `changeY` 属性保存自上次事件以来的位置变化量，并用于更新存储在 `translateX` 和 `translateY` 中的值。
-2. 使用 `useAnimatedStyle()` 钩子定义 `containerStyle` 对象。它会返回一个变换数组。在 `<Animated.View>` 组件中，需要将 `transform` 属性设置为 `translateX` 和 `translateY` 的值。这样在手势激活时贴纸的位置就会改变。
-
-```tsx src/components/emoji-sticker.tsx
-const drag = Gesture.Pan().onChange(event => {
-  translateX.value += event.changeX;
-  translateY.value += event.changeY;
-});
-
-const containerStyle = useAnimatedStyle(() => {
-  return {
-    transform: [
-      {
-        translateX: translateX.value,
-      },
-      {
-        translateY: translateY.value,
-      },
-    ],
-  };
-});
-```
-
-接下来，在 JSX 代码中：
-
-1. 更新 `<EmojiSticker>` 组件，使 `<GestureDetector>` 组件成为最顶层组件。
-2. 为 `<Animated.View>` 组件添加 `containerStyle`，以应用变换样式。
+1. 创建两个新的共享值 `translateX` 和 `translateY`，用来保存贴纸的位置。初始值均为 `0`，使贴纸位于图片左上角。
+2. 使用 `usePanGesture()` Hook 创建 `drag` 手势。手指移动时会调用 `onUpdate` 回调。`event` 的 `changeX` 和 `changeY` 属性记录相对于上一次事件的位置变化。
+3. 将每个新位置传给 Reanimated 的 [`clamp()`](https://docs.swmansion.com/react-native-reanimated/docs/utilities/clamp) 函数，将值限制在最小值和最大值之间。图片尺寸在 **image-viewer.tsx** 中设为宽 320、高 440。最大位置是图片尺寸减去贴纸尺寸。
+4. 在 `doubleTap` 手势中，尺寸变化后对位置进行限制。这样，在边缘附近将贴纸放大一倍时，贴纸仍会留在图片内。
+5. 用 [`useSimultaneousGestures()`](https://docs.swmansion.com/react-native-gesture-handler/docs/composition/use-simultaneous-gestures) Hook 组合两种手势，让贴纸同时识别它们。
+6. 为 `stickerStyle` 添加 `transform` 属性，根据 `translateX` 和 `translateY` 的值移动贴纸。
+7. 将 `Image` 的 `pointerEvents` 设为 `'none'`。在 Web 上，用户按住图片并移动指针时，浏览器会启动自己的拖动操作，从而取消平移手势。设置此样式后，指针事件会由 `<Animated.View>` 接收。
 
 {/* prettier-ignore */}
 ```tsx src/components/emoji-sticker.tsx
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { ImageSourcePropType } from 'react-native';
+import { StyleSheet } from 'react-native';
+/* @tutinfo `usePanGesture` と `useSimultaneousGestures` をインポートします。 */
+import {
+  GestureDetector,
+  usePanGesture,
+  useSimultaneousGestures,
+  useTapGesture,
+} from 'react-native-gesture-handler';
+/* @end */
+/* @tutinfo `react-native-reanimated` から `clamp` をインポートします。 */import Animated, { clamp, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';/* @end */
+import { Image, type ImageSource } from 'expo-image';
 
 type Props = {
   imageSize: number;
-  stickerSource: ImageSourcePropType;
+  stickerSource: ImageSource;
 };
+
+/* @tutinfo `image-viewer.tsx` で設定した画像のサイズです。 */
+const IMAGE_WIDTH = 320;
+const IMAGE_HEIGHT = 440;
+/* @end */
 
 export default function EmojiSticker({ imageSize, stickerSource }: Props) {
   const scaleImage = useSharedValue(imageSize);
+  /* @tutinfo `translateX` と `translateY` の shared values を追加します。 */
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
+  /* @end */
 
-  const doubleTap = Gesture.Tap()
-    .numberOfTaps(2)
-    .onStart(() => {
-      if (scaleImage.value !== imageSize * 2) {
-        scaleImage.value = scaleImage.value * 2;
-      } else {
-        scaleImage.value = Math.round(scaleImage.value / 2);
-      }
-    });
-
-  const imageStyle = useAnimatedStyle(() => {
-    return {
-      width: withSpring(scaleImage.value),
-      height: withSpring(scaleImage.value),
-    };
+  const doubleTap = useTapGesture({
+    numberOfTaps: 2,
+    onActivate: () => {
+      const size = scaleImage.get() === imageSize ? imageSize * 2 : imageSize;
+      scaleImage.set(size);
+      /* @tutinfo サイズが変わった後も、ステッカーを画像の内側にとどめます。 */
+      translateX.set(clamp(translateX.get(), 0, IMAGE_WIDTH - size));
+      translateY.set(clamp(translateY.get(), 0, IMAGE_HEIGHT - size));
+      /* @end */
+    },
   });
 
-  const drag = Gesture.Pan().onChange(event => {
-    translateX.value += event.changeX;
-    translateY.value += event.changeY;
+  /* @tutinfo 指の動きに合わせてステッカーを移動させ、画像の内側にとどめます。 */
+  const drag = usePanGesture({
+    onUpdate: event => {
+      translateX.set(clamp(translateX.get() + event.changeX, 0, IMAGE_WIDTH - scaleImage.get()));
+      translateY.set(clamp(translateY.get() + event.changeY, 0, IMAGE_HEIGHT - scaleImage.get()));
+    },
   });
+  /* @end */
 
-  const containerStyle = useAnimatedStyle(() => {
+  /* @tutinfo 両方のジェスチャーを同時に認識します。 */
+  const gesture = useSimultaneousGestures(drag, doubleTap);
+  /* @end */
+
+  const stickerStyle = useAnimatedStyle(() => {
     return {
-      transform: [
-        {
-          translateX: translateX.value,
-        },
-        {
-          translateY: translateY.value,
-        },
-      ],
+      width: withSpring(scaleImage.get()),
+      height: withSpring(scaleImage.get()),
+      /* @tutinfo `translateX` と `translateY` の値でステッカーを移動させます。 */
+      transform: [{ translateX: translateX.get() }, { translateY: translateY.get() }],
+      /* @end */
     };
   });
 
   return (
-    /* @tutinfo 使用 `GestureDetector` 包裹所有组件。 */<GestureDetector gesture={drag}>/* @end */
-      <Animated.View style={/* @tutinfo 在 `Animated.View` 的 style 属性中添加 `containerStyle`。 */[containerStyle, { top: -350 }]/* @end */}>
-        <GestureDetector gesture={doubleTap}>
-          <Animated.Image
-            source={stickerSource}
-            resizeMode="contain"
-            style={[{ width: imageSize, height: imageSize }, imageStyle]}
-          />
-        </GestureDetector>
+    <GestureDetector gesture={/* @tutinfo 組み合わせたジェスチャーを渡します。 */gesture/* @end */}>
+      <Animated.View style={[styles.sticker, stickerStyle]}>
+        <Image source={stickerSource} style={styles.image} />
       </Animated.View>
-    /* @tutinfo */</GestureDetector>/* @end */
+    </GestureDetector>
   );
 }
+
+const styles = StyleSheet.create({
+  sticker: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+    /* @tutinfo web では、画像の代わりにパンジェスチャーがポインターイベントを受け取ります。 */
+    pointerEvents: 'none',
+    /* @end */
+  },
+});
 ```
 
 在 Android、iOS 和 web 上查看应用效果。
 
-<ContentSpotlight file="tutorial/pan-gesture.mp4" />
+<ContentSpotlight file="tutorial/gestures-pan-gesture.mp4" />
+
+> 平移手势 API 的完整参考见 [`usePanGesture`](https://docs.swmansion.com/react-native-gesture-handler/docs/gestures/use-pan-gesture) 文档。
 
 </Step>
 

@@ -1,7 +1,7 @@
 ---
 title: 在云端配置开发构建
 sidebar_title: 配置开发构建
-description: 了解如何使用 EAS Build 为项目配置开发构建。
+description: 了解如何使用 Expo Build 为项目配置开发构建。
 hasVideoLink: true
 ---
 
@@ -13,12 +13,12 @@ import { Step } from '~/ui/components/Step';
 import { CODE } from '~/ui/components/Text';
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-在本章中，我们将为示例应用设置并配置一个使用 EAS 的开发构建。
+在本章中，我们将用 Expo Build 为示例应用设置并配置开发构建。
 
 <VideoBoxLink
   videoId="uQCE9zl3dXU"
   title="观看：如何配置开发构建"
-  description="了解如何安装 expo-dev-client、在 eas.json 中配置构建配置文件，以及如何使用 EAS Build 创建你的第一个开发构建。"
+  description="了解如何安装 expo-dev-client、在 eas.json 中配置构建配置文件，以及如何使用 Expo Build 创建你的第一个开发构建。"
 />
 
 ---
@@ -69,11 +69,11 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
   }}
 />
 
-该命令会启动 Metro 打包器。在终端窗口中，我们会看到二维码，随后是 `Metro waiting on...` 和一个清单 URL：
+此命令会启动 Metro 打包器。终端窗口中的二维码后面会显示 `Metro:` 和清单 URL。
 
 <ContentSpotlight
-  alt="运行开发服务器"
-  src="/static/images/tutorial/eas/development-server.webp"
+  alt="正在运行的开发服务器"
+  src="/static/images/tutorial/eas/configure-development-build-development-server.webp"
   className="max-w-[600px]"
 />
 
@@ -113,39 +113,43 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 该命令会要求我们输入 Expo 账户的邮箱或用户名以及密码来完成登录。
 
-### 初始化并将项目链接到 EAS
+<a id="initialize-and-link-the-project-to-expo-services" />
 
-对于任何新项目，第一步都是初始化并将其链接到 EAS 服务器。运行以下命令：
+### 初始化项目并关联 Expo Services
+
+对于任何新项目，第一步都是初始化并将其链接到 Expo 服务器。运行以下命令：
 
 <Terminal cmd={['$ eas init']} />
 
 运行时，此命令会：
 
-- 通过输入我们的 Expo 账户凭据来请求验证账户所有者身份，并询问我们是否要创建一个新的 EAS 项目：
+- 如果有多个账号，会询问哪个账号拥有项目，并确认是否要创建 Expo Services 项目。
 
 <Terminal
   cmd={[
-    '# 运行 eas init 后的输出',
-    '✔ 应由哪个账户拥有此项目？ > your-username',
-    '✔ 是否要为 @your-username/sticker-smash 创建一个项目？ … 是',
-    '✔ 已创建 @your-username/sticker-smash',
-    '✔ 项目已成功链接（ID: XXXX-XX-XX-XXXX）（已修改 app.json）',
+    '# Output after running eas init',
+    '✔ Which account should own this project? › your-username',
+    '✔ Would you like to create a project for @your-username/sticker-smash? … yes',
+    '✔ Created @your-username/sticker-smash',
+    '✔ Project successfully linked (ID: XXXX-XX-XX-XXXX) (modified app.json)',
+    '✔ Set the project icon from icon in your app config',
   ]}
 />
 
-- 创建 EAS 项目，并提供该项目的链接，我们可以在 EAS 仪表板中打开它：
+- 创建 Expo Services 项目，并提供该项目的链接，我们可以在 Expo 仪表板中打开它：
 
 <ContentSpotlight
-  alt="EAS 仪表板中的新项目"
-  src="/static/images/tutorial/eas/new-project.png"
+  alt="Expo 控制台中的新项目"
+  src="/static/images/tutorial/eas/configure-development-build-new-project.webp"
 />
 
-- 生成一个唯一的 `projectId`，并将该 EAS 项目链接到我们开发机器上的示例应用。
-- 修改 **app.json**，加入 [`extra.eas.projectId`](/versions/latest/sdk/constants/#easconfig)，并将其值更新为创建的唯一 ID。
+- 生成一个唯一的 `projectId`，并将该 Expo Services 项目链接到我们开发机器上的示例应用。
+- 修改 **app.json**，写入包含新建唯一 ID 的 [`extra.eas.projectId`](/versions/latest/sdk/constants/#easconfig)，以及包含项目所属账号名称的 [`owner`](/versions/latest/config/app/#owner)。
+- 如果 Expo 控制台中的项目还没有图标，会上传 **app.json** 中的 `icon` 作为项目图标。
 
 <Collapsible summary={<>什么是 <CODE>app.json</CODE> 中的 <CODE>projectId</CODE>？</>}>
 
-当 `eas init` 运行时，它会在 **app.json** 的 `extra.eas.projectId` 下为我们的项目关联一个唯一标识符。这个属性的值用于在 EAS 服务器上标识我们的项目。
+当 `eas init` 运行时，它会在 **app.json** 的 `extra.eas.projectId` 下为我们的项目关联一个唯一标识符。这个属性的值用于在 Expo 服务器上标识我们的项目。
 
 ```json
 {
@@ -163,9 +167,9 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 <Step label="3">
 
-## 为 EAS Build 配置项目
+## 为 Expo Build 配置项目
 
-要为 EAS Build 设置我们的项目，请运行以下命令：
+要为 Expo Build 设置我们的项目，请运行以下命令：
 
 <Terminal cmd={['$ eas build:configure']} />
 
@@ -177,7 +181,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 ```json eas.json
 {
   "cli": {
-    "version": ">= 16.18.0",
+    "version": ">= 24.12.1",
     "appVersionSource": "remote"
   },
   "build": {

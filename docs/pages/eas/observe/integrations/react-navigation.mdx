@@ -1,7 +1,7 @@
 ---
 title: React Navigation 集成
 sidebar_title: React Navigation
-description: 通过启用 EAS Observe 的 React Navigation 集成，跟踪每个屏幕的渲染和交互耗时。
+description: 通过启用 Expo Observe 的 React Navigation 集成，跟踪每个屏幕的渲染和交互耗时。
 ---
 
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
@@ -9,7 +9,7 @@ import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 import { Tabs, Tab } from '~/ui/components/Tabs';
 
-EAS Observe 提供了一个可选的 [React Navigation](https://reactnavigation.org/) 集成，用于收集按屏幕划分的指标，并使用该屏幕的路由名路径进行标记（例如，`/Tabs/Sessions`）。这样你就可以在仪表板中按屏幕比较导航性能，而不只是查看全应用范围的汇总数据。
+Expo Observe 提供了一个可选的 [React Navigation](https://reactnavigation.org/) 集成，用于收集按屏幕划分的指标，并使用该屏幕的路由名路径进行标记（例如，`/Tabs/Sessions`）。这样你就可以在仪表板中按屏幕比较导航性能，而不只是查看全应用范围的汇总数据。
 
 如果你的应用使用的是 [Expo Router](/router/introduction/)，请改用 [Expo Router 集成](/eas/observe/integrations/expo-router/)。本页面适用于直接使用 React Navigation 的应用。
 
@@ -20,7 +20,7 @@ EAS Observe 提供了一个可选的 [React Navigation](https://reactnavigation.
     React Navigation 集成在 SDK 56 及更高版本中可用。在更早的 SDK 中，
     `expo-observe` 仍会跟踪应用整体指标，但不会发出按屏幕划分的导航事件。
   </Requirement>
-  <Requirement title="一个已经在使用 EAS Observe 的应用">
+  <Requirement title="一个已经在使用 Expo Observe 的应用">
     按照 [开始使用](/eas/observe/get-started/) 安装 `expo-observe` 并创建你的第一个
     构建。
   </Requirement>
@@ -198,6 +198,38 @@ Observe.configure({
 | `routeParams` | `object`  | 获得焦点的路由参数。                                   |
 | `...`         | `any`     | 通过 `markInteractive({ ... })` 传递的任意自定义参数。 |
 
+<a id="per-screen-total-blocking-time-tbt" />
+
+### 每个界面的总阻塞时间（`tbt`）
+
+> **important** 此指标为[实验功能](/more/release-statuses/#experimental)，需要 `expo-observe` 58.1.0 或更高版本。`experimental_totalBlockingTime` 选项可能在补丁版本中变更或移除。
+
+**度量内容**为派发导航操作后的 2 秒内，长任务阻塞 JavaScript 线程的总时间。长任务是占用线程超过 50 毫秒的任务，只统计超过 50 毫秒的部分。窗口结束后会以秒为单位上报此指标。参阅[结合解读导航指标](/eas/observe/reference/metrics/#reading-navigation-metrics-together)，了解如何结合 `cold_ttr` 和 `tti` 解读。
+
+此指标默认关闭。可在集成配置中启用。
+
+```tsx App.tsx
+import { Observe } from 'expo-observe';
+
+Observe.configure({
+  integrations: {
+    'react-navigation': {
+      experimental_totalBlockingTime: true,
+    },
+  },
+});
+```
+
+此指标记录第一个界面获得焦点后由用户触发的导航，因此不包含应用启动。每个界面实例只在首次获得焦点时上报一次，且该次聚焦必须落在 2 秒窗口内。
+
+**事件参数：**
+
+| 参数          | 类型      | 描述                                                                         |
+| ------------- | --------- | ----------------------------------------------------------- |
+| `routeName` | `string` | 路由名称路径，例如 `/Tabs/Sessions`。 |
+| `urlHidden` | `boolean` | 路由参数被过滤时存在，值为 `true`。 |
+| `routeParams` | `object` | 获得焦点的路由的参数，例如 `{ sessionId: 'abc' }`。 |
+
 ## 查看导航指标
 
 在仪表板中打开你的项目，前往 [**Observe**](https://expo.dev/accounts/[account]/projects/[project]/observe)，然后选择 **Navigation** 页面。该页面会显示按屏幕划分的导航耗时，包括冷启动和热启动时的首次渲染时间，以及交互就绪时间。
@@ -206,11 +238,11 @@ Observe.configure({
 
 <Terminal
   cmd={[
-    '# 按路由名称分组的导航指标',
+    '# Navigation metrics grouped by route name',
     '$ eas observe:routes',
     '',
-    '# 筛选特定指标或路由',
-    '$ eas observe:routes --metric cold_ttr --route-name /Tabs/Sessions',
+    '# Filter to specific metrics or routes',
+    '$ eas observe:routes --metric nav_cold_ttr --route-name /Tabs/Sessions',
   ]}
 />
 
@@ -224,4 +256,4 @@ Observe.configure({
 - 使用静态配置时，请将同一个 ref 同时传给 `<ObserveNavigationProvider>` 和 `<Navigation>` 元素。如果 provider 接收到的 ref 并未连接到导航容器，则不会发出按屏幕指标。
 - `markInteractive()` 只有在屏幕获得焦点后才会记录。在未聚焦的屏幕上调用会更新内部状态，但在该屏幕获得焦点之前不会发出 `tti` 事件。
 - 请在屏幕组件内部调用 `useObserve()`，不要放在更高层的包装组件中。如果屏幕的身份在渲染之间发生变化，hook 会记录警告。如果 `markInteractive()` 记录了 `Calling markInteractive on unmounted screen` 或 `No metadata available for the current screen`，说明该调用发生在屏幕组件之外或在卸载之后。请将调用移动到屏幕组件内的 `useEffect` 中。
-- 关于 EAS Observe 的常规问题，请参阅[故障排查](/eas/observe/reference/troubleshooting/)。
+- 关于 Expo Observe 的常规问题，请参阅[故障排查](/eas/observe/reference/troubleshooting/)。

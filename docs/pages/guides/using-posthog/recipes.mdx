@@ -1,18 +1,18 @@
 ---
-title: PostHog 的 EAS Workflows 配方
-sidebar_title: EAS Workflows 配方
-description: 从在 PostHog 中标记首次部署，到使用 EAS Workflows 实现分阶段发布、自动熔断开关和需审批的发布流程。
+title: PostHog 的 Expo Workflows 配方
+sidebar_title: Expo Workflows 配方
+description: 从在 PostHog 中标记首次部署，到使用 Expo Workflows 实现分阶段发布、自动熔断开关和需审批的发布流程。
 ---
 
 import { Terminal } from '~/ui/components/Snippet';
 
-[EAS Workflows](/eas/workflows/get-started/) 可以将 PostHog 操作作为 CI 流水线中的步骤运行。下面的每个配方都是一个可以直接复制使用的完整工作流，它们共同构建出一条完整的渐进式交付流水线：
+[Expo Workflows](/eas/workflows/get-started/) 可以将 PostHog 操作作为 CI 流水线中的步骤运行。下面的每个配方都是一个可以直接复制使用的完整工作流，它们共同构建出一条完整的渐进式交付流水线：
 
 - **产品分析**：[标记部署](#mark-a-deploy-on-your-posthog-timeline)、[注释发布](#annotate-a-release)，以及[在用户采用后宣布发布](#announce-a-release-once-users-adopt-it)
 - **功能标志**：[在标志后发布功能](#release-a-feature-behind-a-flag)、[根据错误率逐步发布或回滚](#roll-out-or-roll-back-on-your-error-rate)、[通过人工审批将标志完全发布](#take-a-flag-to-full-rollout-with-human-approval)，以及[手动关闭功能](#turn-a-feature-off-with-a-kill-switch)或[在错误激增时自动关闭功能](#turn-a-feature-off-automatically-on-an-error-spike)
-- **错误跟踪**：[上传源映射](#upload-source-maps-for-error-tracking)以获取可读的堆栈跟踪信息，以及[发布 EAS Update 渠道或在失败时恢复](#roll-out-an-eas-update-channel-or-revert-on-failure)
+- **错误跟踪**：[上传源映射](#upload-source-maps-for-error-tracking)以获取可读的堆栈跟踪信息，以及[发布 Expo Update 渠道或在失败时恢复](#roll-out-an-expo-update-channel-or-revert-on-failure)
 
-简洁的[更多配方列表](#more-recipes)涵盖了更具体的需求。有关每个函数所接受的所有输入，请参阅 [EAS Workflows 语法参考](/eas/workflows/syntax/#easposthog_capture_event)。
+简洁的[更多配方列表](#more-recipes)涵盖了更具体的需求。有关每个函数所接受的所有输入，请参阅 [Expo Workflows 语法参考](/eas/workflows/syntax/#easposthog_capture_event)。
 
 ## 开始使用
 
@@ -20,11 +20,11 @@ import { Terminal } from '~/ui/components/Snippet';
 
 <Terminal cmd={['$ eas integrations:posthog:connect']} />
 
-它会将一个 PostHog 项目关联到你的 Expo 项目，并将这些函数读取的凭据保存为 EAS 环境变量。[使用 PostHog](/guides/using-posthog/) 指南会完整介绍设置过程。
+它会将 PostHog 项目关联到 Expo 项目，并将这些函数所需的凭据保存在 Expo Services 环境变量中。完整的步骤见[使用 PostHog](/guides/using-posthog/)。
 
 当命令要求输入个人 API 密钥时，请使用“Source map upload”预设以及 `feature_flag:read`、`feature_flag:write`、`query:read` 和 `annotation:write` 作用域创建密钥。一个密钥即可覆盖本页中的所有配方。如果你之前使用权限范围更窄的密钥完成了连接，请创建一个新密钥，并将其设置为具有 **Sensitive** 可见性的 `POSTHOG_CLI_API_KEY` [环境变量](/eas/environment-variables/manage/)。
 
-> **信息** 在 GitHub 事件（例如推送到 `main`）上运行的工作流，需要将你的 EAS 项目关联到 GitHub 仓库。请参阅[开始使用 EAS 工作流](/eas/workflows/get-started/#automate-workflows-with-github-events)。
+> **信息** 在 GitHub 事件（例如推送到 `main`）上运行的工作流，需要将你的 Expo Services 项目关联到 GitHub 仓库。请参阅[开始使用 EAS 工作流](/eas/workflows/get-started/#automate-workflows-with-github-events)。
 
 ## 在 PostHog 时间线中标记部署
 
@@ -60,8 +60,8 @@ jobs:
 
 ### 工作原理
 
-1. [`update`](/eas/workflows/pre-packaged-jobs#update) 作业会将 EAS Update 发布到 `main` 分支。
-2. [`eas/posthog_capture_event`](/eas/workflows/syntax/#easposthog_capture_event) 会在其运行后，使用[标准 EAS 属性](/guides/using-posthog/#standard-eas-properties)记录此次部署。`eas/account`、`eas/project_id` 和 `eas/workflow_id` 来自始终可用的工作流上下文；`eas/update_id` 和 `eas/runtime_version` 来自更新作业的[输出](/eas/workflows/pre-packaged-jobs#update)。使用[`fingerprint`运行时版本策略](/eas-update/runtime-versions/)时，运行时版本会根据项目的[指纹](/versions/latest/sdk/fingerprint/)，在原生运行时发生变化时随之更新。
+1. [`update`](/eas/workflows/pre-packaged-jobs#update) 作业会将 Expo Update 发布到 `main` 分支。
+2. [`eas/posthog_capture_event`](/eas/workflows/syntax/#easposthog_capture_event) 随后运行，并使用[标准 `eas/` 属性](/guides/using-posthog/#standard-eas-properties)记录部署。`eas/account`、`eas/project_id` 和 `eas/workflow_id` 来自始终可用的工作流上下文，`eas/update_id` 和 `eas/runtime_version` 来自 update 任务的[输出](/eas/workflows/pre-packaged-jobs#update)。使用 [`fingerprint` 运行时版本策略](/eas-update/runtime-versions/)时，原生运行时发生变化会使项目[指纹](/versions/latest/sdk/fingerprint/)和运行时版本随之改变。
 3. 由于未设置 `distinct_id`，该事件是匿名的，不会创建个人资料。
 
 ## 标注发布版本
@@ -253,9 +253,11 @@ jobs:
 2. [`eas/posthog_wait_for_metric`](/eas/workflows/syntax/#easposthog_wait_for_metric) 会运行 [HogQL](https://posthog.com/docs/hogql) 查询，并等待过去 30 分钟内的异常数量降至 5 个或更少。门槛通过后，`full_rollout` 会将功能标记扩大到 100%。如果糟糕的发布导致数量持续偏高，门槛会超时并失败，而 `full_rollout` 永远不会运行。
 3. 发生失败时，`roll_back` 会关闭功能标记。它使用 [`after`](/eas/workflows/syntax/#jobsjob_idafter) 和 [`if: ${{ failure() }}`](/eas/workflows/syntax/#jobsjob_idif)，因为 `needs` 依赖在这里无法正常工作。当 `needs` 依赖失败时，作业会在其 `if` 条件求值之前被跳过。`failure()` 反映整个工作流运行的状态，因此请确保此工作流专注于发布及其门槛。
 
-## 发布 EAS Update channel，或在失败时回滚
+<a id="roll-out-an-expo-update-channel-or-revert-on-failure" />
 
-上面的发布流程通过 PostHog 功能标志控制曝光范围。如果改用 [EAS Update channel 百分比](/eas-update/rollouts/)进行发布，同一个门控机制会驱动 `eas channel:rollout`：发布更新，将一部分用户引导至该更新，观察错误率，然后将发布范围扩大到所有用户，或执行回滚。与这里的其他方案相比，它涉及更多 EAS 功能：更新任务、channel 发布、指标门控以及结果事件。
+## 发布 Expo Update channel，或在失败时回滚
+
+上述分阶段发布使用 PostHog 功能开关控制用户覆盖范围。如果使用 [Expo Update 渠道百分比](/eas-update/rollouts/)，相同的检查可驱动 `eas channel:rollout`，先发布更新，向一部分用户开放并观察错误率，最后扩大到所有用户或回滚。这是这里涉及 Expo Services 功能最多的示例，包括更新任务、渠道分阶段发布、指标检查以及结果事件。
 
 ```yaml .eas/workflows/channel-rollout.yml
 name: 扩大或回滚的 Channel 发布
@@ -316,7 +318,7 @@ jobs:
 
 ## 在人工审批下将功能标记全面发布
 
-在功能标记达到 100% 之前，于 EAS 控制面板中暂停工作流并请求明确审批。适用于不希望端到端自动化的发布流程。
+在功能开关向 100% 的用户开放前，暂停工作流并等待 Expo 控制台中的显式审批。这适用于需要人工控制的分阶段发布。
 
 ```yaml .eas/workflows/approved-ga.yml
 name: Take a feature to GA with human approval
@@ -350,7 +352,7 @@ jobs:
 
 ### 工作原理
 
-1. [`require-approval`](/eas/workflows/pre-packaged-jobs#require-approval) 作业会暂停工作流，直到有人在 EAS 控制面板中批准或拒绝该操作。
+1. [`require-approval`](/eas/workflows/pre-packaged-jobs#require-approval) 任务会暂停工作流，等待有人在 Expo 控制台中批准或拒绝。
 2. 如果获得批准，[`eas/posthog_flag_rollout`](/eas/workflows/syntax/#easposthog_flag_rollout) 会将功能标记发布到 100%。如果被拒绝，该作业会失败，并跳过 `go_full`。
 3. 后续事件会记录该功能标记达到全面发布的时间。
 
@@ -483,7 +485,7 @@ jobs:
 
 1. [`update`](/eas/workflows/pre-packaged-jobs#update) 作业发布更新。
 2. [`eas/posthog_wait_for_metric`](/eas/workflows/syntax/#easposthog_wait_for_metric) 会等待，直到过去一小时内至少有 50 位不同的用户发送事件。
-3. [`slack`](/eas/workflows/pre-packaged-jobs#slack) 作业会在门控条件满足后宣布发布。将 `SLACK_WEBHOOK_URL` 作为 [环境变量](/eas/environment-variables/manage/) 设置在 EAS 上。
+3. [`slack`](/eas/workflows/pre-packaged-jobs#slack) 任务会在通过检查后宣布发布。在 Expo Services 中将 `SLACK_WEBHOOK_URL` 设为[环境变量](/eas/environment-variables/manage/)。
 
 ## 更多配方
 
@@ -572,7 +574,7 @@ jobs:
 
 ## 重要说明
 
-- **凭据来自 connect 命令。** 每个函数默认使用 `eas integrations:posthog:connect` 设置的环境变量，并且在需要覆盖时都接受 `api_key` 输入。要自行设置这些变量，请将以下内容添加为 [EAS 环境变量](/eas/environment-variables/manage/)：`eas/posthog_capture_event` 使用 `EXPO_PUBLIC_POSTHOG_API_KEY`，其他所有函数使用 `POSTHOG_CLI_API_KEY` 和 `POSTHOG_CLI_PROJECT_ID`。[语法参考](/eas/workflows/syntax/#easposthog_capture_event) 列出了每个函数所需的作用域。
+- **凭据来自 connect 命令。** 各函数默认使用 `eas integrations:posthog:connect` 设置的环境变量，也接受 `api_key` 输入来覆盖它们。如果要自行设置，请添加相应的 [Expo Services 环境变量](/eas/environment-variables/manage/)。`eas/posthog_capture_event` 使用 `EXPO_PUBLIC_POSTHOG_API_KEY`，其他函数使用 `POSTHOG_CLI_API_KEY` 和 `POSTHOG_CLI_PROJECT_ID`。[语法参考](/eas/workflows/syntax/#easposthog_capture_event)列出了各函数需要的权限范围。
 - **超时的门控会使步骤失败。** `eas/posthog_wait_for_metric` 和 `eas/posthog_wait_for_query` 不接受 `ignore_error` 输入，因此未通过的门控会停止发布流程，而不是让流程继续。
 - **条件满足后，门控会立即通过。** 检查低错误数量的门控可能在第一次检查时就通过，包括部署后立即检查的情况，此时用户可能尚未使用新更新。当你需要先让错误有机会显现时，请将其与采用率门控结合使用，例如[用户采用后宣布发布](#announce-a-release-once-users-adopt-it)中的门控。
 - **将查询限定到当前运行。** 事件和指标查询会返回历史数据。添加 `timestamp > now() - INTERVAL ...` 过滤条件，或添加当前运行专用的属性，以免旧事件立即解除门控。设置 [release tagging](/guides/using-posthog/#release-tagging) 后，每个客户端事件都会附加 `eas/update_id`、`eas/channel` 和 `eas/runtime_version`，因此你可以使用 `properties['eas/update_id']` 过滤门控，将其限定到确切的发布版本。

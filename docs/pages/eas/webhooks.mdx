@@ -1,18 +1,18 @@
 ---
 title: Webhooks
-description: 了解如何配置 webhooks，以便在 EAS Build 和 Submit 完成时接收提醒。
+description: 了解如何配置 webhooks，以便在 Expo Build 和 Submit 完成时接收提醒。
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
 import { Terminal } from '~/ui/components/Snippet';
 
-EAS 可以通过 webhook 在你的构建或提交完成后立即向你发出提醒。Webhook 需要按项目分别配置。例如，如果你想同时为 `@johndoe/awesomeApp` 和 `@johndoe/coolApp` 接收提醒，请在各自目录中运行以下命令：
+Expo Services 可以在构建或提交完成后立即通过 webhook 通知你。Webhook 按项目配置。例如，要接收 `@johndoe/awesomeApp` 和 `@johndoe/coolApp` 的通知，请分别在两个项目的目录中运行此命令。
 
 <Terminal cmd={['$ eas webhook:create']} />
 
 运行后，系统会提示你选择 webhook 事件类型（除非你提供了 `--event BUILD|SUBMIT` 参数）。接下来，提供用于处理 HTTP POST 请求的 webhook URL（或者使用 `--url` 标志指定）。此外，如果你还没有通过 `--secret` 标志提供 webhook 签名密钥，则还需要输入它。它必须至少 16 个字符长，并将用于计算请求体的签名；我们会将其作为 `expo-signature` HTTP 标头的值发送。你可以使用 [签名来验证 webhook 请求](#webhook-server) 是否真实有效。
 
-EAS 会使用 HTTP POST 请求调用你的 webhook。所有数据都在请求体中传递。EAS 以 JSON 对象的形式发送这些数据。如果 webhook 返回的 HTTP 状态码不在 200-399 范围内，将会以指数退避的方式再尝试发送几次。
+Expo Services 通过 HTTP POST 请求调用 webhook，并在请求体中发送 JSON 对象。如果 webhook 返回的 HTTP 状态码超出 200 至 399 的范围，Expo Services 会采用指数退避重试若干次。
 
 此外，我们会发送一个带有负载哈希签名的 `expo-signature` HTTP 标头。你可以使用这个签名来验证请求的真实性。该签名是请求体的 hex 编码 HMAC-SHA1 摘要，使用你的 webhook 密钥作为 HMAC 密钥。
 
@@ -42,14 +42,14 @@ EAS 会使用 HTTP POST 请求调用你的 webhook。所有数据都在请求体
   "accountName": "dsokal",
   "projectName": "example",
   "buildDetailsPageUrl": "https://expo.dev/accounts/dsokal/projects/example/builds/147a3212-49fd-446f-b4e3-a6519acf264a",
-  "parentBuildId": "75ac0be7-0d90-46d5-80ec-9423fa0aaa6b", // 构建重试时可用
+  "parentBuildId": "75ac0be7-0d90-46d5-80ec-9423fa0aaa6b", // available for build retries
   "appId": "bc0a82de-65a5-4497-ad86-54ff1f53edf7",
   "initiatingUserId": "d1041496-1a59-423a-8caf-479bb978203a",
-  "cancelingUserId": null, // 取消的构建可用
-  "platform": "android", // 或 "ios"
-  "status": "errored", // 或："finished"、"canceled"
+  "cancelingUserId": null, // available for canceled builds
+  "platform": "android", // or "ios"
+  "status": "errored", // or: "finished", "canceled"
   "artifacts": {
-    "buildUrl": "https://expo.dev/artifacts/eas/wyodu9tua2ZuKKiaJ1Nbkn.aab", // 成功构建时可用
+    "buildUrl": "https://expo.dev/artifacts/eas/wyodu9tua2ZuKKiaJ1Nbkn.aab", // available for successful builds
     "logsS3KeyPrefix": "production/f9609423-5072-4ea2-a0a5-c345eedf2c2a"
   },
   "metadata": {
@@ -66,8 +66,8 @@ EAS 会使用 HTTP POST 请求调用你的 webhook。所有数据都在请求体
     "gitCommitHash": "564b61ebdd403d28b5dc616a12ce160b91585b5b",
     "gitCommitMessage": "Add home screen",
     "runtimeVersion": "1.0.2",
-    "channel": "default", // EAS Update 可用
-    "releaseChannel": "default", // 旧版更新可用
+    "channel": "default", // available for Expo Update
+    "releaseChannel": "default", // available for legacy updates
     "reactNativeVersion": "0.60.0",
     "trackingContext": {
       "platform": "android",
@@ -80,7 +80,7 @@ EAS 会使用 HTTP POST 请求调用你的 webhook。所有数据都在请求体
     },
     "credentialsSource": "remote",
     "isGitWorkingTreeDirty": false,
-    "message": "release build", // 附加到构建的消息
+    "message": "release build", // message attached to the build
     "runFromCI": false
   },
   "metrics": {
@@ -94,7 +94,7 @@ EAS 会使用 HTTP POST 请求调用你的 webhook。所有数据都在请求体
     "totalNetworkEgressBytes": 355352,
     "totalNetworkIngressBytes": 78781667
   },
-  // 失败构建可用
+  // available for failed builds
   "error": {
     "message": "Unknown error. Please see logs.",
     "errorCode": "UNKNOWN_ERROR"
@@ -106,10 +106,10 @@ EAS 会使用 HTTP POST 请求调用你的 webhook。所有数据都在请求体
   "completedAt": "2021-11-24T09:57:42.715Z",
   "updatedAt": "2021-11-24T09:57:42.715Z",
   "expirationDate": "2021-12-24T09:53:01.155Z",
-  "priority": "high", // 或："normal"、"low"
+  "priority": "high", // or: "normal", "low"
   "resourceClass": "android-n2-1.3-12",
   "actualResourceClass": "android-n2-1.3-12",
-  "maxRetryTimeMinutes": 3600 // 失败/取消的构建最大重试时间
+  "maxRetryTimeMinutes": 3600 // max retry time for failed/canceled builds
 }
 ```
 
@@ -125,16 +125,16 @@ EAS 会使用 HTTP POST 请求调用你的 webhook。所有数据都在请求体
   "accountName": "dsokal",
   "projectName": "example",
   "submissionDetailsPageUrl": "https://expo.dev/accounts/dsokal/projects/example/builds/0374430d-7776-44ad-be7d-8513629adc54",
-  "parentSubmissionId": "75ac0be7-0d90-46d5-80ec-9423fa0aaa6b", // 提交重试时可用
+  "parentSubmissionId": "75ac0be7-0d90-46d5-80ec-9423fa0aaa6b", // available for submission retries
   "appId": "23c0e405-d282-4399-b280-5689c3e1ea85",
   "archiveUrl": "http://archive.url/abc.apk",
   "initiatingUserId": "7bee4c21-3eaa-4011-a0fd-3678b6537f47",
-  "cancelingUserId": null, // 取消的提交可用
-  "turtleBuildId": "8c84111e-6d39-449c-9895-071d85fd3e61", // 从 EAS 提交构建时可用
-  "platform": "android", // 或 "ios"
-  "status": "errored", // 或："finished"、"canceled"
+  "cancelingUserId": null, // available for canceled submissions
+  "turtleBuildId": "8c84111e-6d39-449c-9895-071d85fd3e61", // available when submitting a build from Expo Build
+  "platform": "android", // or "ios"
+  "status": "errored", // or: "finished", "canceled"
   "submissionInfo": {
-    // 失败的提交可用
+    // available for failed submissions
     "error": {
       "message": "Android version code needs to be updated",
       "errorCode": "SUBMISSION_SERVICE_ANDROID_OLD_VERSION_CODE_ERROR"
@@ -144,7 +144,7 @@ EAS 会使用 HTTP POST 请求调用你的 webhook。所有数据都在请求体
   "createdAt": "2021-11-24T10:15:32.822Z",
   "updatedAt": "2021-11-24T10:17:32.822Z",
   "completedAt": "2021-11-24T10:17:32.822Z",
-  "maxRetryTimeMinutes": 3600 // 失败/取消的提交最大重试时间
+  "maxRetryTimeMinutes": 3600 // max retry time for failed/canceled submissions
 }
 ```
 
@@ -152,7 +152,56 @@ EAS 会使用 HTTP POST 请求调用你的 webhook。所有数据都在请求体
 
 ## Webhook 服务器
 
-下面是一个如何实现你的服务器的示例：
+Webhook 服务器处理 HTTP POST 请求并验证 `expo-signature` 请求头。下面的示例分别使用 Expo Router API 路由和 Express 服务器。
+
+<a id="expo-router-api-route" />
+
+### Expo Router API 路由
+
+如果项目使用 Expo Router，可以在 [API 路由](/router/web/api-routes/)中处理 webhook，并通过 [Expo Hosting](/eas/hosting/introduction/) 部署。以下路由处理向 `/webhook` 发送的请求。
+
+```ts src/app/webhook+api.ts
+export async function POST(request: Request) {
+  const expoSignature = request.headers.get('expo-signature') ?? '';
+  const body = await request.text();
+  const encoder = new TextEncoder();
+  // process.env.SECRET_WEBHOOK_KEY has to match SECRET value set with `eas webhook:create` command
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(process.env.SECRET_WEBHOOK_KEY),
+    { name: 'HMAC', hash: 'SHA-1' },
+    false,
+    ['verify']
+  );
+  const hexPairs = expoSignature.replace('sha1=', '').match(/../g) ?? [];
+  const signature = new Uint8Array(hexPairs.map(pair => parseInt(pair, 16)));
+  const isValid = await crypto.subtle.verify('HMAC', key, signature, encoder.encode(body));
+
+  if (!isValid) {
+    return new Response("Signatures didn't match!", { status: 500 });
+  }
+
+  // Do something here. For example, send a notification to Slack!
+  // console.log(JSON.parse(body));
+  return new Response('OK!');
+}
+```
+
+在 `production` 环境中将 `SECRET_WEBHOOK_KEY` 添加为[供 Expo Hosting 使用的敏感环境变量](/eas/environment-variables/usage/#using-environment-variables-with-expo-hosting)。然后导出项目并部署到生产环境。
+
+<Terminal
+  cmd={['$ npx expo export --platform web', '$ eas deploy --prod --environment production']}
+/>
+
+只有传入 `--environment` 标志时，`eas deploy` 才会上传 Expo Services 环境变量。省略该标志时，路由中的 `SECRET_WEBHOOK_KEY` 未定义。
+
+将生产 URL 加上 `/webhook` 路径作为 webhook URL，例如 `https://my-app.expo.app/webhook`。
+
+<a id="express-server" />
+
+### Express 服务器
+
+下面是用 Express 实现服务器的示例。
 
 ```js server.js
 const crypto = require('crypto');

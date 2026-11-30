@@ -1,0 +1,100 @@
+---
+title: Expo Simulators 会话类型
+sidebar_title: 会话类型
+description: 比较 Expo Simulators 的四种会话类型、各自预配的工具，以及安装应用、报告活动和连接远程设备的方式。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+
+**会话类型** 决定 Expo Simulators 会为远程设备启动哪个控制工具。共有四种会话类型：`agent-device`、`argent`、`appium` 和 `web-preview-only`。通过 EAS CLI 的 `--type` 或 REST API 的 `type` 设置类型。默认类型为 `agent-device`。
+
+<a id="compare-the-session-types" />
+
+## 会话类型对比
+
+| 会话类型 | 控制工具 | 用途 |
+| ------------------ | -------------------------------------------- | -------------------------------------------------------------------- |
+| `agent-device` | [agent-device](/agents/agent-device/) 守护进程 | 通过智能体操作设备、安装应用、截屏和录屏。 |
+| `argent` | [Argent](/agents/argent/) 工具服务器 | 使用 Argent 工具及其 Model Context Protocol（MCP）服务器。 |
+| `appium` | Appium 服务器 | 使用现有 Appium 客户端和测试套件。 |
+| `web-preview-only` | 无 | 浏览器预览，iOS 支持直接通过 EAS CLI 操作。 |
+
+每种会话类型都包含浏览器预览，并且仅预配其对应的控制工具。例如，`argent` 会话支持 Argent 命令。
+
+在 iOS 上，[ `eas simulator:control`](/eas/simulators/how-to/control-with-eas-cli/) 通过预览服务器直接发送操作。它独立于所选控制工具，包括在 `web-preview-only` 会话中。
+
+<a id="connection-details" />
+
+## 连接详情
+
+会话就绪后，Expo Simulators 会返回连接详情。EAS CLI 将其写入 **.env.eas-simulator**。REST API 在 `remoteConfig` 中返回这些详情。
+
+| 会话类型 | **.env.eas-simulator** 中的变量 | `remoteConfig` 中的字段 |
+| ------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `agent-device` | `AGENT_DEVICE_DAEMON_BASE_URL`、`AGENT_DEVICE_DAEMON_AUTH_TOKEN` | `agentDeviceRemoteSessionUrl`、`agentDeviceRemoteSessionToken`，以及可选的 `webPreviewUrl` 和 `webPreviewToken` |
+| `argent` | `ARGENT_TOOLS_URL`，以及必要时提供的 `ARGENT_AUTH_TOKEN` | `toolsUrl`、可选的 `toolsAuthToken`，以及可选的 `webPreviewUrl` 和 `webPreviewToken` |
+| `appium` | `APPIUM_URL`、`APPIUM_CAPS`（JSON） | `appiumUrl`、`capabilities`，以及可选的 `webPreviewUrl` 和 `webPreviewToken` |
+| `web-preview-only` | 仅 `EAS_SIMULATOR_SESSION_ID` | `webPreviewUrl`，以及可选的 `webPreviewToken` |
+
+上面的 `remoteConfig` 字段来自 REST API。在 REST API 中，`webPreviewUrl` 为公开预览的地址。存在 `webPreviewToken` 时，必须提供该令牌才能打开预览。带令牌的 URL 是公开链接。参阅 [打开浏览器预览](/eas/simulators/reference/rest-api/#open-the-browser-preview)。在 `--json` 输出中，字段为 `remoteConfig.webPreviewUrl`，而 `web-preview-only` 会话使用 `remoteConfig.previewUrl`。默认情况下，EAS CLI 在该字段中写入需要登录 Expo 的私有链接，并省略令牌。如果会话使用 `--public-link` 启动，则写入带令牌的公开链接。
+
+这些字段中的令牌可用于访问远程设备。请妥善保管。参阅 [Expo Simulators 安全性、权限和数据保留](/eas/simulators/reference/security-and-data/)。
+
+<a id="behavior-by-session-type" />
+
+## 各会话类型的行为
+
+| 行为 | `agent-device` | `argent` | `appium` | `web-preview-only` |
+| ------------------------------------------ | -------------- | -------- | -------- | ------------------ |
+| 启动标志可以安装并启动应用 | 是 | 是 | 是 | 是 |
+| 控制工具的活动会重置空闲计时器 | 是 | 是 | 是 | 否 |
+| 支持 `--max-idle-time-minutes` | 是 | 是 | 是 | 仅限 iOS |
+| 活动会显示在 `eas simulator:events` 中 | 是 | 是 | 是 | 否 |
+
+注意事项：
+
+- 启动标志包括 `--build-id`、`--build-fingerprint`、`--application-archive-url`、`--expo-go`、`--launch-arg` 和 `--open-url`。要连接 Appium 客户端，请参阅 [在远程 Android 或 iOS 模拟器上运行 Appium 测试](/eas/simulators/works-with/appium/)。
+- agent-device、Argent 或 Appium 的控制操作会重置空闲计时器。在 iOS 上，预览中的浏览器输入也会重置计时。仅观看预览时，计时器会继续运行。对于仅供人员观看的会话，或由人员控制的 Android 会话，使用 `--max-duration-minutes` 设置时限。参阅 [Expo Simulators 会话的运行时长](/eas/simulators/how-it-works/session-lifetime/)。
+- Android 的 `web-preview-only` 会话不会上报活动，因此无法设置空闲超时。
+
+## 选择会话类型
+
+- 大部分任务和编码智能体可使用 `agent-device`，Expo Simulators 技能也使用此类型。
+- 如果智能体已使用 Argent 工具或其 MCP 服务器，请使用 `argent`。
+- 已有 Appium 测试时，请使用 `appium`。
+- 仅需在浏览器中查看和使用模拟器时，请使用 `web-preview-only`。
+
+expo.dev 上的 **创建新模拟器** 对话框提供 **Agent Device**、**Argent** 和 **Appium** 控制工具。默认为 **Agent Device**。
+
+<a id="the-removed-serve-sim-type" />
+
+## 已移除的 `serve-sim` 类型
+
+仅预览类型现在使用 `web-preview-only`，旧名称为 `serve-sim`。指定 `"type": "serve-sim"` 创建新会话会被 Expo Simulators 拒绝。请更新 EAS CLI 并使用 `web-preview-only`。
+
+对于重命名前创建的会话，REST API 仍返回 `"type": "serve-sim"`。EAS CLI 在 `--json` 输出中会将其显示为 `web-preview-only`。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="能否更改运行中会话的类型？">
+
+Expo Simulators 会在会话启动时确定其类型。要使用其他类型，请指定不同的 `--type` 启动新会话。
+
+</Collapsible>
+
+<Collapsible summary="Android 会话是否包含浏览器预览？">
+
+是的。Android 会话包含实时显示模拟器画面的浏览器预览。在 expo.dev 的会话页面选择 **打开预览**，即可在新标签页中打开。
+
+</Collapsible>
+
+<Collapsible summary="会话创建链接使用哪种会话类型？">
+
+会话创建链接始终启动 `web-preview-only` 会话。链接支持 Android 和 iOS。Android 应用归档必须是 **.apk** 文件。参阅 [分享正在运行的 Expo Simulators 会话或从链接启动会话](/eas/simulators/how-to/hand-off-a-session/#start-a-session-from-a-link)。
+
+</Collapsible>
+
+</FAQ>

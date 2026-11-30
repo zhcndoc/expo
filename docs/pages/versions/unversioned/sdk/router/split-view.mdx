@@ -16,7 +16,7 @@ import { Collapsible } from '~/ui/components/Collapsible';
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { FileTree } from '~/ui/components/FileTree';
 
-> **重要** SplitView 是一个 [alpha](/more/release-statuses/#alpha) API，仅在 **Expo SDK 55** 及更高版本中可用于 **iOS**。该 API 可能会有破坏性变更，目前尚未准备好用于生产环境。
+> **important** `SplitView` 是适用于 iOS 的 [alpha](/more/release-statuses/#alpha) API，需要 `react-native-screens` 5.0.0-beta.2 或更高版本。
 
 `expo-router/unstable-split-view` 是 `expo-router` 的一个子模块，导出用于使用 [平台原生系统分栏视图](https://developer.apple.com/design/human-interface-guidelines/split-views) 构建分栏布局的组件。
 
@@ -42,15 +42,13 @@ Split View 仅在 iOS 上可用。在其他平台上，`SplitView` 组件会自�
 
 ### 在列之间导航
 
-> **信息** `.show()` 方法需要 `react-native-screens` 4.24.0 或更高版本。SDK 55 捆绑的是 `~4.23.0`，因此你需要手动安装 `react-native-screens@~4.24.0` 才能使用此功能。
-
 使用 `ref` 通过 `show` 方法以编程方式显示特定列：
 
 ```tsx
 import { useRef } from 'react';
 import { Pressable, Text } from 'react-native';
 import { SplitView } from 'expo-router/unstable-split-view';
-import type { SplitHostCommands } from 'react-native-screens/experimental';
+import type { SplitHostCommands } from 'react-native-screens';
 
 export default function Layout() {
   const ref = useRef<SplitHostCommands>(null);
@@ -59,7 +57,7 @@ export default function Layout() {
     <SplitView ref={ref} topColumnForCollapsing="primary">
       <SplitView.Column>
         <Pressable onPress={() => ref.current?.show('secondary')}>
-          <Text>显示主内容</Text>
+          <Text>Show main content</Text>
         </Pressable>
       </SplitView.Column>
     </SplitView>
@@ -83,13 +81,7 @@ export default function Layout() {
 
 <Collapsible summary="只允许特定的子组件">
 
-`SplitView` 仅接受 `SplitView.Column` 和 `SplitView.Inspector` 作为直接子组件。其他组件会被忽略，并伴随警告。
-
-</Collapsible>
-
-<Collapsible summary="标题栏目前无法自定义">
-
-分栏视图列中的标题栏（导航栏）目前无法自定义。暂不支持自定义标题栏配置。
+`SplitView` 的直接子组件仅支持 `SplitView.Column`、`SplitView.Content` 和 `SplitView.Inspector`。其他组件会被忽略，并会产生警告。
 
 </Collapsible>
 
@@ -122,6 +114,34 @@ export default function Layout() {
 
 `SplitView.Column` 用于在分栏布局中定义额外的列。你最多可以在主内容区域之前添加两列。
 
+`SplitView` 会为每列内容、主内容区域和检查器应用左右安全区域边距。`horizontalSafeAreaInsets` 属性决定应用的时机：
+
+- `'expanded'`（默认）：仅在拆分视图显示多列时应用。
+- `'always'`：拆分视图收起为单列时也会应用。
+- `'never'`：由应用自行添加边距。请按照下方示例，使用 `react-native-screens/experimental` 中的 `SafeAreaView` 添加边距，否则内容可能出现在侧边栏下方。
+
+垂直 `ScrollView` 默认不会添加左右内容边距。如果列的内容为 `ScrollView`，请设置 `horizontalSafeAreaInsets="never"`，使滚动视图铺满整列。然后在滚动视图中应用左右边距：
+
+```tsx app/_layout.tsx
+import { SplitView } from 'expo-router/unstable-split-view';
+import { ScrollView, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-screens/experimental';
+
+export default function Layout() {
+  return (
+    <SplitView horizontalSafeAreaInsets="never">
+      <SplitView.Column>
+        <ScrollView contentInsetAdjustmentBehavior="automatic">
+          <SafeAreaView edges={{ left: true, right: true }}>
+            <Text>Sidebar</Text>
+          </SafeAreaView>
+        </ScrollView>
+      </SplitView.Column>
+    </SplitView>
+  );
+}
+```
+
 ### 双列布局
 
 一个带有主内容的简单侧边栏：
@@ -142,15 +162,15 @@ export default function Layout() {
   return (
     <SplitView>
       <SplitView.Column>
-        <SafeAreaView edges={{ left: true, top: true }} style={{ flex: 1 }}>
+        <SafeAreaView edges={{ top: true }} style={{ flex: 1 }}>
           <Link href="/inbox">
             <Pressable style={{ padding: 16 }}>
-              <Text>收件箱</Text>
+              <Text>Inbox</Text>
             </Pressable>
           </Link>
           <Link href="/sent">
             <Pressable style={{ padding: 16 }}>
-              <Text>已发送</Text>
+              <Text>Sent</Text>
             </Pressable>
           </Link>
         </SafeAreaView>
@@ -182,40 +202,108 @@ export default function Layout() {
     <SplitView>
       <SplitView.Column>
         <SafeAreaView
-          edges={{ left: true, top: true }}
+          edges={{ top: true }}
           style={{
             flex: 1,
             gap: 16,
             padding: 16,
           }}>
           <Link href="/?col1=1" style={{ fontWeight: params.col1 === '1' ? 'bold' : 'normal' }}>
-            选项 1
+            Option 1
           </Link>
           <Link href="/?col1=2" style={{ fontWeight: params.col1 === '2' ? 'bold' : 'normal' }}>
-            选项 2
+            Option 2
           </Link>
           <Link href="/?col1=3" style={{ fontWeight: params.col1 === '3' ? 'bold' : 'normal' }}>
-            选项 3
+            Option 3
           </Link>
         </SafeAreaView>
       </SplitView.Column>
       <SplitView.Column>
         <SafeAreaView
-          edges={{ left: true, top: true }}
+          edges={{ top: true }}
           style={{
             flex: 1,
             gap: 16,
             padding: 16,
           }}>
-          <Link href={`/?col1=${params.col1}&col2=1`}>子选项 1</Link>
-          <Link href={`/?col1=${params.col1}&col2=2`}>子选项 2</Link>
-          <Link href={`/?col1=${params.col1}&col2=3`}>子选项 3</Link>
+          <Link href={`/?col1=${params.col1}&col2=1`}>Sub-Option 1</Link>
+          <Link href={`/?col1=${params.col1}&col2=2`}>Sub-Option 2</Link>
+          <Link href={`/?col1=${params.col1}&col2=3`}>Sub-Option 3</Link>
         </SafeAreaView>
       </SplitView.Column>
     </SplitView>
   );
 }
 ```
+
+<a id="column-headers" />
+
+## 列标题栏
+
+使用 `SplitView.Column` 和 `SplitView.Content` 的 `header` 属性配置列的导航栏。该属性接受 [React Native Screens 的 `Stack.HeaderConfig` 属性](https://github.com/software-mansion/react-native-screens/blob/5.0.0-beta.2/src/components/stack/header/StackHeaderConfig.types.ts)。在 `ios` 下设置 iOS 专用选项。
+
+> **warning** 列标题栏配置 API 可能会在补丁版本中变更。
+
+```tsx app/_layout.tsx
+<SplitView>
+  <SplitView.Column
+    header={{
+      title: 'Mailboxes',
+      ios: {
+        largeTitleEnabled: true,
+        trailingItems: [{ type: 'item', id: 'edit', title: 'Edit', onPress: () => {} }],
+      },
+    }}>
+    {/* Mailbox list */}
+  </SplitView.Column>
+  <SplitView.Content header={{ title: 'Mail' }} />
+</SplitView>
+```
+
+如果使用过早期的 SplitView 标题栏 API，请将 `largeTitle` 迁移到 `ios.largeTitleEnabled`，将 `leftToolbar` 迁移到 `ios.leadingItems`，并将 `rightToolbar` 迁移到 `ios.trailingItems`。为工具栏的每个按钮指定唯一的 `id`，并将其 `type` 设为 `'item'`。通过 `ios.standardAppearance` 和 `ios.scrollEdgeAppearance` 设置标题颜色。
+
+`SplitView.Inspector` 无法使用 `header`。`SplitView` 会忽略它，并仅在开发构建中记录警告。
+
+<a id="navigation-stack-in-the-content-column" />
+
+## 内容列中的导航堆栈
+
+在 `SplitView.Content` 上设置 `stackIntegration`，即可使用 [`ExperimentalStack`](/versions/latest/sdk/router/experimental-stack/) 在内容列中导航。内容路由的布局必须以该堆栈作为根组件渲染。该堆栈在内容列中推入页面并提供导航栏。
+
+<FileTree
+  files={[
+    'app/_layout.tsx',
+    'app/(content)/_layout.tsx',
+    'app/(content)/index.tsx',
+    'app/(content)/[id].tsx',
+  ]}
+/>
+
+```tsx app/_layout.tsx
+import { SplitView } from 'expo-router/unstable-split-view';
+
+export default function Layout() {
+  return (
+    <SplitView>
+      <SplitView.Column>{/* Message list */}</SplitView.Column>
+      <SplitView.Content stackIntegration />
+    </SplitView>
+  );
+}
+```
+
+```tsx app/(content)/_layout.tsx
+import { ExperimentalStack as Stack } from 'expo-router';
+
+export default function ContentLayout() {
+  return <Stack />;
+}
+```
+
+启用 `stackIntegration` 时，内容列忽略 `header`，并省略横向安全区域边距。
+
+> **important** 使用 `react-native-screens` 5.0.0-beta.2 时，用 `<Link replace>` 替换内容堆栈中唯一的页面可能导致 iOS 调试构建崩溃。参阅 [react-native-screens 议题 #5340](https://github.com/software-mansion/react-native-screens/issues/5340)。
 
 ## 使用 `SplitView.Inspector`
 
@@ -240,7 +328,7 @@ export default function Layout() {
 
 ## 完整示例
 
-下面是一个类似密码管理器的三列应用：
+下面是一个采用三列布局的密码管理器风格应用。每行的背景延伸到列的边缘，只有行内文字留有间距。为实现这一点，示例设置 `horizontalSafeAreaInsets="never"`，并自行添加左侧边距：
 
 <FileTree
   files={['app/_layout.tsx', 'app/index.tsx', 'app/[type]/[id].tsx', 'app/[type]/index.tsx']}
@@ -254,7 +342,7 @@ import { SafeAreaView } from 'react-native-screens/experimental';
 
 export default function Layout() {
   return (
-    <SplitView showInspector>
+    <SplitView showInspector horizontalSafeAreaInsets="never">
       <SplitView.Column>
         <PasscodeList />
       </SplitView.Column>
@@ -271,11 +359,11 @@ export default function Layout() {
 function PasscodeList() {
   return (
     <SafeAreaView edges={{ top: true, left: true }} style={style.passcodeList}>
-      <PasscodeCard title="全部" param="all" />
-      <PasscodeCard title="通行密钥" param="passkeys" />
-      <PasscodeCard title="代码" param="codes" />
-      <PasscodeCard title="安全" param="security" />
-      <PasscodeCard title="已删除" param="deleted" />
+      <PasscodeCard title="All" param="all" />
+      <PasscodeCard title="Passkeys" param="passkeys" />
+      <PasscodeCard title="Codes" param="codes" />
+      <PasscodeCard title="Security" param="security" />
+      <PasscodeCard title="Deleted" param="deleted" />
     </SafeAreaView>
   );
 }
@@ -351,7 +439,7 @@ function PasswordElement({ title }: { title: string }) {
 function InspectorContent() {
   return (
     <View style={style.inspectorContent}>
-      <Text>检查器</Text>
+      <Text>Inspector</Text>
     </View>
   );
 }

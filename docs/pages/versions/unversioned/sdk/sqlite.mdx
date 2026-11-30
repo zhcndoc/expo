@@ -9,10 +9,11 @@ platforms: ['android', 'ios', 'macos', 'tvos', 'web', 'expo-go']
 ---
 
 import APISection from '~/components/plugins/APISection';
+import { AgentSkillSection } from '~/components/plugins/AgentSkillSection';
 import { APIInstallSection } from '~/components/plugins/InstallSection';
 import { ConfigPluginExample, ConfigPluginProperties } from '~/ui/components/ConfigSection';
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
-import { DiffBlock } from '~/ui/components/Snippet';
+import { DiffBlock, Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 
 `expo-sqlite` 让你的应用可以访问一个可通过 SQLite API 查询的数据库。该数据库会在应用重启后持续保留。
@@ -22,6 +23,12 @@ import { Step } from '~/ui/components/Step';
 ## 安装
 
 <APIInstallSection />
+
+<a id="agent-skill" />
+
+### 智能体技能
+
+<AgentSkillSection />
 
 ## 在应用配置中进行配置
 
@@ -93,7 +100,7 @@ import { Step } from '~/ui/components/Step';
 
 如果你将应用部署到 Web 托管服务，你还需要在 web 服务器上添加 `Cross-Origin-Embedder-Policy` 和 `Cross-Origin-Opener-Policy` 头。[了解有关 `COEP`、`COOP` 头和 `SharedArrayBuffer` 的更多信息](https://developer.chrome.com/blog/enabling-shared-array-buffer/)。
 
-如果你将应用部署在 [EAS Hosting](/eas/hosting/introduction/) 上，可以在应用配置中配置这些头：
+如果你将应用部署在 [Expo Hosting](/eas/hosting/introduction/) 上，可以在应用配置中配置这些头：
 
 ```json app.json
 {
@@ -112,6 +119,34 @@ import { Step } from '~/ui/components/Step';
   }
 }
 ```
+
+<a id="use-a-custom-webassembly-build" />
+
+### 使用自定义 WebAssembly 构建
+
+`enableFTS` 等配置插件属性仅适用于 Android 和 iOS。在 Web 上，`expo-sqlite` 使用不含全文搜索（FTS）的 SQLite 预构建 WebAssembly。要为 Web 启用 FTS 或其他编译选项，请使用 [Emscripten](https://emscripten.org/) 从 [`expo/wa-sqlite`](https://github.com/expo/wa-sqlite) 构建自己的 WebAssembly 文件：
+
+<Terminal
+  cmd={[
+    '$ git clone https://github.com/expo/wa-sqlite.git',
+    '$ cd wa-sqlite',
+    '$ make deps',
+    '$ make dist/wa-sqlite.js WASQLITE_EXTRA_DEFINES="-DSQLITE_ENABLE_FTS4=1 -DSQLITE_ENABLE_FTS3_PARENTHESIS=1 -DSQLITE_ENABLE_FTS5=1"',
+  ]}
+  cmdCopy='git clone https://github.com/expo/wa-sqlite.git && cd wa-sqlite && make deps && make dist/wa-sqlite.js WASQLITE_EXTRA_DEFINES="-DSQLITE_ENABLE_FTS4=1 -DSQLITE_ENABLE_FTS3_PARENTHESIS=1 -DSQLITE_ENABLE_FTS5=1"'
+/>
+
+将 **dist/wa-sqlite.wasm** 复制到项目的 **assets/wa-sqlite-fts.wasm**。在打开任何数据库之前将其传给 [`configureWeb()`](#sqliteconfigureweboptions)，例如在根布局中调用：
+
+```tsx app/_layout.tsx
+import * as SQLite from 'expo-sqlite';
+
+if (process.env.EXPO_OS === 'web') {
+  SQLite.configureWeb({ wasmURL: require('../assets/wa-sqlite-fts.wasm') });
+}
+```
+
+> **warning** 请从与 `expo-sqlite` 版本匹配的 `expo/wa-sqlite` 修订版构建。使用其他修订版构建可能无法加载。
 
 ## 使用方式
 
@@ -408,6 +443,8 @@ Promise.all([
 
 [`withExclusiveTransactionAsync()`](#withexclusivetransactionasynctask) 函数可以解决这个问题。只有在传入 `withExclusiveTransactionAsync()` 的作用域函数内运行的查询，才会在实际的 SQL 事务中执行。
 
+> **warning** `withExclusiveTransactionAsync()` 使用新的数据库连接，原连接中的 `PRAGMA foreign_keys = ON` 等配置不会在其中生效。`PRAGMA foreign_keys` 在事务内无效，因此无法通过 `txn` 重新启用。需要强制执行外键约束时，请使用 `withTransactionAsync()`。
+
 ### 执行 PRAGMA 查询
 
 ```js 执行 PRAGMA 查询
@@ -597,6 +634,21 @@ SQL 注入是一类漏洞，攻击者会诱使你的应用将用户输入当作 
 
 ```ts 给数据库添加密码
 const db = await SQLite.openDatabaseAsync('databaseName');
+await db.execAsync(`PRAGMA key = 'password'`);
+```
+
+> **warning** 如果应用二进制文件未包含 SQLCipher，`PRAGMA key` 不会生效，也不会抛出错误。SQLite 会忽略无法识别的 pragma，数据库仍以未加密方式存储。这会发生在 Expo Go、修改 `useSQLCipher` 后未运行 `npx expo prebuild` 并重新构建应用的情况，或当前平台的 `useSQLCipher` 为 `false` 时。
+
+要在设置密码前确认 SQLCipher 可用，请查询 `PRAGMA cipher_version`。只有应用使用 SQLCipher 时，它才会返回一行。
+
+```ts Check for SQLCipher before you add a password
+const db = await SQLite.openDatabaseAsync('databaseName');
+const cipher = await db.getFirstAsync<{ cipher_version: string }>('PRAGMA cipher_version');
+if (cipher == null) {
+  throw new Error(
+    'SQLCipher is not available in this build, so the database would not be encrypted. Set `useSQLCipher` in the expo-sqlite config plugin and rebuild the app.'
+  );
+}
 await db.execAsync(`PRAGMA key = 'password'`);
 ```
 

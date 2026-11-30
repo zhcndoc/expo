@@ -31,35 +31,25 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 `KeyboardAvoidingView` 是一个组件，它会根据键盘高度自动调整视图的高度、位置或底部内边距，以便在键盘显示时保持可见。
 
-Android 和 iOS 对 `behavior` 属性的交互方式不同。在 iOS 上，`padding` 通常效果最好；而在 Android 上，仅使用 `KeyboardAvoidingView` 就能防止输入框被遮挡。这就是下面示例中 Android 使用 `undefined` 的原因。尝试不同的 `behavior` 是个好习惯，因为不同的选项可能更适合你的应用。
+请在两个平台上都设置 `behavior`。在 Android 上，Expo 应用采用边到边布局，键盘弹出时窗口不再调整大小。未设置 `behavior` 的视图会留在键盘下方。在 iOS 上，键盘会盖住应用。`padding` 通常最合适。如果视图位于导航标题栏下方，请把 `expo-router/react-navigation` 的 `useHeaderHeight()` 作为 `keyboardVerticalOffset`，此值包含状态栏高度。
 
 ```tsx home-screen.tsx
 import { KeyboardAvoidingView, TextInput } from 'react-native';
 
 export default function HomeScreen() {
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <TextInput placeholder="在这里输入..." />
-    </KeyboardAvoidingView>;
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <TextInput placeholder="Type here..." />
+    </KeyboardAvoidingView>
   );
 }
 ```
 
-在上面的示例中，`KeyboardAvoidingView` 的高度会根据设备键盘的高度自动调整，从而确保输入框始终可见。
+在上述示例中，`KeyboardAvoidingView` 会添加等于键盘高度的底部内边距，让输入框保持可见。
 
-在 Android 上使用底部标签栏导航器时，你可能会注意到，当聚焦输入框时，底部标签会被推到键盘上方。要解决这个问题，请在 [应用配置](/workflow/configuration/) 中为你的 Android 配置添加 `softwareKeyboardLayoutMode` 属性，并将其设置为 `pan`。
+在 Android 上，使用 `behavior="padding"` 时，请避免将 `softwareKeyboardLayoutMode` 设为 `pan`。窗口平移和视图增加的内边距都会上移输入框，导致其移动两次。
 
-```json app.json
-"expo" {
-  "android": {
-    "softwareKeyboardLayoutMode": "pan"
-  }
-}
-```
-
-添加此属性后，重启开发服务器并重新加载应用以应用更改。
-
-也可以使用 [`tabBarHideOnKeyboard`](https://reactnavigation.org/docs/bottom-tab-navigator/#tabbarhideonkeyboard) 在键盘打开时隐藏底部标签栏。这是底部标签栏导航器的一个选项。如果设置为 `true`，它会在键盘打开时隐藏该栏。
+要在键盘打开时隐藏底部标签栏，请将底部标签页导航器的 [`tabBarHideOnKeyboard`](https://reactnavigation.org/docs/bottom-tab-navigator/#tabbarhideonkeyboard) 选项设为 `true`。
 
 ```tsx src/app/_layout.tsx
 import { Tabs } from 'expo-router';

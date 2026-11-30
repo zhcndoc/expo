@@ -1,0 +1,83 @@
+---
+title: 在 Expo Simulators 上运行 Unity 或混合应用
+sidebar_title: Unity 和混合应用
+description: 为 Android 或 iOS 模拟器构建 Unity 游戏或其他应用，然后在远程 Expo Simulators 会话中安装并控制应用。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+import { Tab, Tabs } from '~/ui/components/Tabs';
+
+Expo Simulators 可以运行 Unity 应用。Unity 会导出原生项目。为模拟器构建该项目，将构建产物发布到 URL，然后将 URL 传给 `eas simulator:start`。同样的步骤也适用于生成模拟器 **.app** 或 **.apk** 的其他应用。
+
+<a id="build-a-unity-app" />
+
+## 构建 Unity 应用
+
+<Tabs>
+
+<Tab label="安卓">
+
+从 Unity 构建 **.apk**，并包含 `x86_64` 目标架构，因为 Android 模拟器使用此架构。在 **Player Settings** 的 **Target Architectures** 下选择 **x86-64**。Unity 6.3 及更高版本的新项目在 Android 上只列出 **ARMv7** 和 **ARM64**，因此请先确认 Unity 版本可以构建 `x86_64` APK，再使用模拟器测试。
+
+</Tab>
+
+<Tab label="iOS">
+
+Unity 会为 iOS 导出 Xcode 项目。导出前，在 iOS Player 设置中将 **Target SDK** 设为 **Simulator SDK**。然后使用模拟器 SDK 构建项目，并压缩构建输出目录中的 **.app**。文件名来自 Unity 产品名称。将 `<YourApp>` 替换为该名称：
+
+<Terminal
+  cmd={[
+    '$ xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphonesimulator -derivedDataPath ./build',
+    '$ tar -czf <YourApp>.app.tar.gz -C ./build/Build/Products/Release-iphonesimulator <YourApp>.app',
+  ]}
+/>
+
+</Tab>
+
+</Tabs>
+
+<a id="start-a-session-with-the-build" />
+
+## 使用构建产物启动会话
+
+将文件上传至能直接返回该文件的存储服务，然后传入文件 URL：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --application-archive-url "https://example.com/<YourApp>.app.tar.gz" --name "Unity build review" --non-interactive',
+  ]}
+/>
+
+有关 EAS CLI 或 REST API 所需的项目设置，请参阅 [原生 Android 和 iOS 应用](/eas/simulators/works-with/native-ios-and-android/#start-a-session-with-the-archive)。
+
+<a id="control-the-app" />
+
+## 控制应用
+
+使用设备级命令，例如 `open`、`screenshot`，以及带坐标的 `press`（`press <x> <y>`）。Unity 应用需要通过 Unity Accessibility 模块提供无障碍树，`snapshot -i` 才能找到可按下的元素。参阅 [使用 agent-device、Argent 或 Appium 控制远程模拟器](/eas/simulators/how-to/drive-the-device/)。
+
+<a id="hybrid-apps" />
+
+## 混合应用
+
+混合应用在原生应用内显示 Web 内容。如果工具链生成了 Android 模拟器的 **.apk** 或 iOS 模拟器的 **.app**，请使用相同的步骤安装。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="哪些 React Native 功能无法在 Unity 应用中使用？">
+
+Fast Refresh、Metro、React DevTools、组件检查和 React 渲染性能分析。参阅 [Expo Simulators 的限制](/eas/simulators/limitations/)。
+
+</Collapsible>
+
+<Collapsible summary="能否录制应用运行的画面？">
+
+可以。使用 agent-device 的 `record start <path>` 和 `record stop`。录屏可能遗漏部分帧，因此无法据此确认或排除短暂掉帧。参阅 [从远程模拟器获取截图、录屏和日志](/eas/simulators/how-to/capture-evidence/)。
+
+</Collapsible>
+
+</FAQ>

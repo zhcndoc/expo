@@ -220,9 +220,25 @@ import Button from 'src/components/Button';
 
 ## 用于项目配置文件的 TypeScript
 
-要在 **metro.config.js** 或 **app.config.js** 等配置文件中使用 TypeScript，需要额外设置。
+### Metro 配置
 
-安装 [`tsx`](https://tsx.is/) 作为开发依赖，并利用其 [`tsx/cjs` require hook](https://tsx.is/dev-api/entry-point#commonjs-mode-only) 在你的 JS 配置文件中导入 TypeScript 文件。这个 hook 允许在保持根文件为 JavaScript 的同时使用 TypeScript 导入。下面的命令会添加 `tsx`，这样在以下子章节示例中 `import 'tsx/cjs'` 就能工作。
+从 SDK 57 开始，Expo CLI 无需额外配置即可加载 **metro.config.ts**。请将 **metro.config.js** 重命名为 **metro.config.ts**，因为两个文件同时存在时，Expo CLI 会使用 **metro.config.js**。
+
+```ts metro.config.ts
+import { getDefaultConfig } from 'expo/metro-config';
+
+const config = getDefaultConfig(import.meta.dirname);
+
+export default config;
+```
+
+<a id="app-config" />
+
+### 应用配置
+
+**app.config.ts** 无需额外配置即可使用，但暂不支持外部 TypeScript 模块或自定义 **tsconfig.json**。
+
+如需更完整的 TypeScript 支持，请将 [`tsx`](https://tsx.is/) 安装为开发依赖项。
 
 <Tabs>
 
@@ -254,24 +270,23 @@ import Button from 'src/components/Button';
 
 </Tabs>
 
-### metro.config.js
+然后在应用配置中使用 [`tsx/cjs` 的 require Hook](https://tsx.is/dev-api/entry-point#commonjs-mode-only)，以启用外部 TypeScript 模块的导入。
 
-更新 **metro.config.js**，使其引用 **metro.config.ts** 文件：
+```ts app.config.ts
+import 'tsx/cjs'; // Add this to import TypeScript files
+import { ExpoConfig } from 'expo/config';
 
-```js metro.config.js
-require('tsx/cjs'); // 添加这一行以导入 TypeScript 文件
-module.exports = require('./metro.config.ts');
+const config: ExpoConfig = {
+  name: 'my-app',
+  slug: 'my-app',
+};
+
+export default config;
 ```
 
-使用项目的 Metro 配置更新 **metro.config.ts** 文件：
+<a id="webpack-config" />
 
-```ts metro.config.ts
-import { getDefaultConfig } from 'expo/metro-config';
-
-const config = getDefaultConfig(__dirname);
-
-module.exports = config;
-```
+### Webpack 配置
 
 <Collapsible summary="已弃用：webpack.config.js">
 
@@ -294,22 +309,6 @@ module.exports = async function (env: Environment, argv: Arguments) {
 ```
 
 </Collapsible>
-
-### app.config.js
-
-默认支持 **app.config.ts**。但是，它不支持外部 TypeScript 模块，也不支持 **tsconfig.json** 自定义。你可以使用以下方法获得更完整的 TypeScript 配置：
-
-```ts app.config.ts
-import 'tsx/cjs'; // 添加这一行以导入 TypeScript 文件
-import { ExpoConfig } from 'expo/config';
-
-const config: ExpoConfig = {
-  name: 'my-app',
-  slug: 'my-app',
-};
-
-export default config;
-```
 
 ## 其他 TypeScript 功能
 

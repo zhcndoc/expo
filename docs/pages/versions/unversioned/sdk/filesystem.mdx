@@ -143,8 +143,10 @@ try {
 import { File } from 'expo-file-system';
 
 try {
-  const file = new File.pickFileAsync();
-  console.log(file.textSync());
+  const result = await File.pickFileAsync();
+  if (!result.canceled) {
+    console.log(result.result.textSync());
+  }
 } catch (error) {
   console.error(error);
 }
@@ -220,19 +222,19 @@ if (await File.canPreview(files)) {
 
 传递多个文件时，`File.preview()` 会拒绝 `title` 或 `mimeType`；`File.canPreview()` 会拒绝 `mimeType`。对于单个文件，`mimeType` 默认使用文件的 `type` 属性。如果文件扩展名未能正确识别类型，请显式传入 `mimeType`，尤其是在 Android 上。
 
-如果文件无效或无法读取，`canPreview()` 会拒绝。当文件不存在或平台无法预览时，它会解析为 `false`。
+如果平台不支持预览，或者检查的文件不存在或类型不受支持，`File.canPreview()` 会返回 `false`。
+遇到无效或不可读取的文件时会拒绝。`File.preview()` 在任何文件无法预览或 `initialIndex` 无效时都会拒绝。
+两个方法都不接受空数组。
 
 `File.canPreview()` 在不支持预览、检查的文件缺失或文件不受支持时解析为 `false`。遇到无效或无法读取的文件时会拒绝。任一文件无法预览或 `initialIndex` 无效时，`File.preview()` 会拒绝。两个方法都会拒绝空数组。
 
 请在查看器关闭前保持文件可用。`File.preview()` 会在预览已展示或已交由其他应用处理后解析完成。
 
-如果你的应用中分享面板很有用，那么在预览失败时，你可以结合使用 [`expo-sharing`](./sharing/)：
-
 ```ts example.ts
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-// 这里可以是之前创建、选择或下载的文件。
+// This can be a file created, picked, or downloaded earlier.
 const file = new File(Paths.cache, 'report.pdf');
 
 try {
@@ -293,11 +295,11 @@ try {
   file.create();
   console.log(file.uri); // '${documentDirectory}/example.txt'
   const copiedFile = new File(Paths.cache, 'example-copy.txt');
-  file.copy(copiedFile);
+  await file.copy(copiedFile); // or `file.copySync(copiedFile);` for synchronous call
   console.log(copiedFile.uri); // '${cacheDirectory}/example-copy.txt'
-  file.move(Paths.cache);
+  await file.move(Paths.cache); // or `file.moveSync(Paths.cache);` for synchronous call
   console.log(file.uri); // '${cacheDirectory}/example.txt'
-  file.move(new Directory(Paths.cache, 'newFolder'));
+  await file.move(new Directory(Paths.cache, 'newFolder'));
   console.log(file.uri); // '${cacheDirectory}/newFolder/example.txt'
 } catch (error) {
   console.error(error);

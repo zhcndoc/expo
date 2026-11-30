@@ -110,6 +110,8 @@ export function AppLayout() {
 - 仅当用户已登录且是管理员时，`/private` 才受保护。
 - `/about` 对任何已登录用户受保护。
 
+<a id="use-the-default-redirect" />
+
 ## 使用默认重定向
 
 如果访问被拒绝，导航器会将用户重定向到其锚点路由或第一个可用屏幕。
@@ -170,6 +172,32 @@ export function AppLayout() {
   );
 }
 ```
+
+当受保护界面嵌套时，最外层未通过的守卫决定重定向目标。如果该守卫未设置 `redirectTo`，路由器会使用[默认重定向](#use-the-default-redirect)，即使内层守卫设置了 `redirectTo`。
+
+```tsx src/app/_layout.tsx
+import { Stack } from 'expo-router';
+
+const isLoggedIn = false;
+const isSubscribed = false;
+
+export default function AppLayout() {
+  return (
+    <Stack>
+      <Stack.Protected guard={isLoggedIn} redirectTo="/login">
+        <Stack.Protected guard={isSubscribed} redirectTo="/upgrade">
+          <Stack.Screen name="premium" />
+        </Stack.Protected>
+      </Stack.Protected>
+
+      <Stack.Screen name="login" />
+      <Stack.Screen name="upgrade" />
+    </Stack>
+  );
+}
+```
+
+此示例中两个守卫均未通过，因此路由器将 **premium** 重定向到 **login**。如果将 `isLoggedIn` 设为 `true`，只有内层守卫未通过，路由器会重定向到 **upgrade**。如果从外层 `Stack.Protected` 移除 `redirectTo`，且两个守卫均未通过，路由器会使用默认重定向并忽略 `/upgrade`。
 
 ## Tabs 和 Drawer
 

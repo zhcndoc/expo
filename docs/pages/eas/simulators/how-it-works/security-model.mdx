@@ -1,0 +1,115 @@
+---
+title: Expo Simulators 安全模型
+sidebar_title: 安全模型
+description: 了解谁能创建、查看和控制 Expo Simulators 会话，会话使用哪些 Secret，以及哪些 URL 需要登录 Expo。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+
+访问 Expo Simulators 会话依赖 Expo 账户角色和会话生成的机密值。账户角色决定谁能创建、读取和停止会话。控制工具令牌和预览令牌等机密值可让程序或浏览器访问运行中的设备。任何持有机密值的人都可访问它所授予的资源，因此应像保管密码一样保管这些值。
+
+本页介绍该模型。有关具体值和限制，参阅 [Expo Simulators 安全性、权限和数据保留](/eas/simulators/reference/security-and-data/)。
+
+<a id="trust-boundaries" />
+
+## 信任边界
+
+| 边界 | 控制访问的机制 | 可以访问的人员 |
+| ------------------------ | ------------------------------------------- | ------------------------------------------------------- |
+| 创建和停止会话 | Expo 账户角色 | Developer 或更高角色 |
+| 读取会话 | Expo 账户角色 | 任何可查看项目的角色，包括 View Only |
+| 控制设备 | 连接详情中的控制工具令牌 | 会话运行期间，任何持有令牌的人 |
+| 打开私有预览 | Expo 账户角色 | 任何可查看项目的角色，包括 View Only |
+| 打开公开预览 | 包含预览令牌的预览 URL | 任何获得 URL 的人员 |
+| 下载产物 | 随机下载 URL | 任何获得 URL 的人员 |
+| 访问 Metro 服务器 | 公开隧道 URL | 隧道运行期间获得 URL 的任何人 |
+| 访问本地网络 | `--egress-allow` 列表 | 仅可访问列表中的目的地 |
+
+<a id="account-permissions" />
+
+## 账户权限
+
+Expo Simulators 会检查你在项目所属账户中的角色：
+
+- 创建、停止或删除会话需要 Developer 或更高角色。
+- 读取会话需要项目查看权限。
+
+读取运行中的会话会返回连接详情，因此可查看项目的人可以获取运行中会话的控制工具令牌。
+
+对于 CI 和服务，请使用拥有 Developer 角色的 [机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)。将其令牌存入机密存储服务。
+
+<a id="controller-tokens" />
+
+## 控制工具令牌
+
+会话启动时，控制工具会创建 URL 和令牌。Expo Simulators 会加密存储这些值。REST API 仅在会话运行时返回它们。会话停止后，`eas simulator:get --json` 的输出仍可能包含已存储的值，此时远程设备和控制工具端点均已销毁。
+
+EAS CLI 将 URL 和令牌写入 **.env.eas-simulator**。避免将该文件写入 Git、CI 日志或产物。会话运行时，expo.dev 的会话页面会显示连接详情，默认遮蔽令牌。任何能查看该页面的人都可以显示或复制令牌。
+
+<a id="the-browser-preview" />
+
+## 浏览器预览
+
+浏览器预览链接可以是私有或公开的：
+
+| 链接 | 格式 | 可以打开链接的人员 |
+| ------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| 私有 | `https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>/preview` | 登录可查看项目的 Expo 账户的人员 |
+| 公开 | 包含预览令牌的预览 URL | 任何获得 URL 的人员，无需登录 Expo |
+
+新会话默认使用私有链接。EAS CLI 会输出私有链接，预览中的 **分享** 按钮也会复制此链接。若要使用公开链接，可向 `eas simulator:start` 传入 `--public-link`，或通过 REST API 创建会话时将 `publicPreview` 设为 `true`。Expo Simulators 会随会话保存此设置。
+
+使用私有链接的会话仍有预览令牌。REST API 会以 `webPreviewToken` 字段将其返回给所有具备会话读取权限的成员。即使会话使用私有链接，也请保密预览令牌。任何获得令牌的人都可以生成公开链接。
+
+使用 `--frame-ancestor` 或 `--cors-origin` 启动会话时，EAS CLI 会输出带预览令牌的预览主机 URL。若通过 `frameAncestors` 或 `corsOrigins` 创建会话，REST API 会将 URL 作为 `previewApiUrl`、令牌作为 `webPreviewToken` 返回。受允许来源的网页使用此令牌显示会话。任何可读取此网页的人都能获取令牌并控制设备。参阅 [在自己的网页上显示 Expo Simulators 会话](/eas/simulators/how-to/embed-a-session/)。
+
+打开公开链接后，页面会从地址栏移除令牌。只向需要操作设备的人员分享公开链接。
+
+<a id="artifact-download-urls" />
+
+## 产物下载 URL
+
+每个产物都有一个包含随机密钥的下载 URL。任何持有该 URL 的人都可下载文件，无需登录 Expo。该 URL 会重定向到一小时后过期的签名存储 URL。账户被停用时，Expo Simulators 会阻止下载。
+
+<a id="metro-tunnels" />
+
+## Metro 隧道
+
+若要实时编辑，可通过公开隧道启动 Metro。随机生成的隧道 URL 很难猜到，访问时无需身份验证。隧道运行期间，任何持有该 URL 的人员都可以获取 JavaScript bundle。会话结束时请停止 Metro。
+
+<a id="network-traffic" />
+
+## 网络流量
+
+默认情况下，远程设备的所有网络流量均从 Expo 基础设施发出。启用本地出站访问后，设备流量会从你的计算机发出，包括 Android 上的所有 TCP 流量和 iOS 上遵从系统代理的流量。本地出站访问客户端拒绝连接网络中的本地地址、私有地址、链路本地地址及组播地址。若需让模拟器访问计算机或网络中的服务器，请通过 `--egress-allow` 逐个列出精确的 `host:port` 目的地。参阅 [Expo Simulators 中的网络流量与本地出站访问](/eas/simulators/how-it-works/network-inspection/)。
+
+<a id="what-expo-simulators-does-when-a-user-is-deleted" />
+
+## 删除用户后的行为
+
+启动会话的用户被删除时，Expo Simulators 会停止会话。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="其他账户能看到我的会话吗？">
+
+会话只对拥有项目访问权限的人，以及持有会话机密 URL 或令牌的人员开放。会话归属于一个 Expo Services 项目，Expo Simulators 会检查项目所属账户中的权限。
+
+</Collapsible>
+
+<Collapsible summary="令牌泄露时该怎么办？">
+
+停止会话。会话停止后，远程设备及其控制工具端点都会销毁，令牌会失去控制能力。启动新会话以获取新令牌。
+
+</Collapsible>
+
+<Collapsible summary="安装的应用是否私有？">
+
+应用仅安装在该会话的远程设备上。会话运行时，任何持有控制工具令牌、预览令牌或公开预览链接的人员都可以使用应用。私有预览链接还需要项目访问权限。任何取得某个产物（如截图）下载 URL 的人员都可以下载该产物。关于保留期限，参阅 [Expo Simulators 安全性、权限和数据保留](/eas/simulators/reference/security-and-data/)。
+
+</Collapsible>
+
+</FAQ>

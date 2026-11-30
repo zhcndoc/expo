@@ -42,7 +42,7 @@ function Post() {
 
 ### 变量如何被加载
 
-Expo CLI 会根据 [标准 .env 文件解析规则](https://github.com/bkeepers/dotenv/blob/c6e583a/README.md#what-other-env-files-can-i-use) 加载 **.env** 文件，然后将代码中对 `process.env.EXPO_PUBLIC_[VARNAME]` 的所有引用替换为 **.env** 文件中设置的对应值。出于安全考虑，**node_modules** 中的代码不会受到影响。
+Expo CLI 根据[标准 **.env** 文件解析规则](#using-multiple-env-files-to-define-separate-environments)加载 **.env** 文件。然后使用文件中对应的值替换代码中对 `process.env.EXPO_PUBLIC_[VARNAME]` 的所有引用。出于安全考虑，**node_modules** 中的代码不受影响。
 
 ### 如何从环境变量中读取
 
@@ -50,9 +50,18 @@ Expo CLI 会根据 [标准 .env 文件解析规则](https://github.com/bkeepers/
 
 - <NoIcon small /> **不支持该表达式的其他形式**。例如，`process.env['EXPO_PUBLIC_KEY']` 或 `const {EXPO_PUBLIC_X} = process.env` 是无效的，并且不会被内联。
 
+<a id="using-multiple-env-files-to-define-separate-environments" />
+
 ### 使用多个 .env 文件定义不同环境
 
-你可以定义任意 [标准 .env 文件](https://github.com/bkeepers/dotenv/blob/c6e583a/README.md#what-other-env-files-can-i-use)，因此可以同时拥有独立的 **.env** 和 **.env.local** 文件，它们会按照标准优先级加载。
+每条 Expo 命令都在开发或生产模式下运行。模式决定会加载哪些 **.env** 文件，表格中靠前的文件具有更高优先级。
+
+| 模式 | 文件 |
+| ----------- | -------------------------------------------------------------------------- |
+| 开发 | **.env.development.local**、**.env.local**、**.env.development**、**.env** |
+| 生产 | **.env.production.local**、**.env.local**、**.env.production**、**.env** |
+
+从 SDK 58 开始，Expo 命令不会加载 **.env.staging**、**.env.test** 等其他 **.env** 文件。
 
 你可以选择提交默认的 **.env** 文件或其他标准配置，但通常 **.env.local** 文件应添加到你的 **.gitignore** 中，因为它们用于指定仅适用于你本机的环境配置（例如，如果你需要向本地服务器发起请求，可能会用到你的网络 IP 地址）。
 
@@ -64,11 +73,21 @@ Expo CLI 会根据 [标准 .env 文件解析规则](https://github.com/bkeepers/
 
 `NODE_ENV` 是标准的 Node.js 变量，用于标识你的代码正在以哪种模式运行（通常是 `development`、`production` 或 `test`）。像模块解析器、打包器和测试运行器这样的工具会读取它，以决定如何构建、安装或运行你的代码。
 
-我们不建议使用 `NODE_ENV` 在不同的 **.env** 文件之间切换（例如 **.env.test** 和 **.env.production**）。虽然从技术上讲这是可行的（`NODE_ENV=test npx expo start` 会加载 **.env.test**）——但它的行为可能并不符合你的预期。例如，`npx expo export` 会始终强制将 `NODE_ENV` 设为 `production`，因此 `NODE_ENV=test npx expo export` 实际上不会以 `test` 作为 `NODE_ENV` 运行该命令。
+从 SDK 58 开始，每条命令都会将 `NODE_ENV` 设为自己的模式，覆盖手动设置的值。例如，`NODE_ENV=production npx expo start` 会以开发模式运行，并加载 **.env.development**。
 
-其他基于 Expo CLI 命令构建的工具也会表现出相同的行为——例如，`eas update` 会调用 `npx expo export`，因此，`NODE_ENV=test eas update` 也不会以 `test` 作为 `NODE_ENV` 运行（它会是 `production`）。`NODE_ENV` 环境变量在不同工具中有不同用途（例如，如果你运行 `NODE_ENV=production npm install`，那么你的 `devDependencies` 将不会被安装），我们发现，对于 React Native 项目，最好不要为了这个用例进一步过度使用它。
+| 命令 | 模式 |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `npx expo start` | 开发。使用 `--no-dev` 时为生产。 |
+| `npx expo export` | 生产。使用 `--dev` 时为开发。 |
+| `npx expo run:android` | `debug` 和 `debugOptimized` 变体为开发，其余变体为生产。 |
+| `npx expo run:ios` | 名称包含 `Debug` 的配置为开发，其余配置为生产。 |
+| `npx expo config`、`npx expo prebuild`、`npx expo-doctor` | 开发。在 Expo Build 上为生产。 |
 
-如果你使用 EAS，建议改用 `eas env:pull`。这会用你选择的环境替换 **.env.local**，而不是依赖 `NODE_ENV`。如果你不使用 EAS，也可以通过编写脚本，用适合目标环境的内容覆盖 **.env.local** 或 **.env**，来实现类似的行为。
+自定义构建配置、变体和产品风味仍然可用，并遵循相同的规则。
+
+使用 Expo CLI 命令的其他工具也遵循相同行为。例如，`eas update` 会调用 `npx expo export`，因此 `NODE_ENV=test eas update` 会将 `NODE_ENV` 设为 `production`，不会使用 `test`。`NODE_ENV` 环境变量被很多工具用于不同目的，例如运行 `NODE_ENV=production npm install` 时不会安装 `devDependencies`。对于 React Native 项目，建议避免用该变量来切换 **.env** 文件。
+
+使用 Expo Services 时，可以用 `eas env:pull` 将选定环境的变量写入 **.env.local**，从而避免依赖 `NODE_ENV`。如果独立使用环境变量，也可以写脚本，将要使用的环境内容覆盖到 **.env.local** 或 **.env**。
 
 ### 禁用环境变量
 
@@ -79,15 +98,15 @@ Expo CLI 中的环境变量有两个部分，并且这两部分都可以被禁�
 
 如果你遇到环境变量相关问题，可以尝试禁用其中一个或两个功能。
 
-## Expo Application Services 中的环境变量
+## Expo Services 中的环境变量
 
-### EAS Build
+### Expo Build
 
-[EAS Build](/build/introduction/) 使用 Metro Bundler 构建嵌入到应用二进制文件中的 JavaScript 包，因此它会使用与你的构建任务一起上传的 **.env** 文件，将 `EXPO_PUBLIC_` 变量内联到你的代码中。EAS Build 还允许你通过 **eas.json** 中的构建配置文件以及 EAS Secrets 来定义环境变量。有关更多信息，请查看 EAS Build 文档中的 [环境变量和构建密钥](/eas/environment-variables)。
+[Expo Build](/build/introduction/) 使用 Metro 打包嵌入应用二进制文件的 JavaScript，因此会使用随构建任务上传的 **.env** 文件，将 `EXPO_PUBLIC_` 变量内联到代码中。Expo Build 还支持在 **eas.json** 的构建配置文件和项目的 [Expo 控制台环境变量页面](https://expo.dev/accounts/[account]/projects/[project]/environment-variables)中定义变量。详情见 Expo Build 文档中的[环境变量与构建机密值](/eas/environment-variables)。
 
-### EAS Update
+### Expo Update
 
-[EAS Update](/eas-update/introduction) 使用本地环境或 CI 中的 Metro Bundler 来构建你的应用包，因此它会使用可用的 **.env** 文件，将 `EXPO_PUBLIC_` 变量内联到你的代码中。有关更多信息，请查看 EAS Update 文档中的 [环境变量](/eas/environment-variables/usage/#using-environment-variables-with-eas-update)。
+[Expo Update](/eas-update/introduction) 使用本地环境或 CI 中的 Metro Bundler 来构建你的应用包，因此它会使用可用的 **.env** 文件，将 `EXPO_PUBLIC_` 变量内联到你的代码中。有关更多信息，请查看 Expo Update 文档中的 [环境变量](/eas/environment-variables/usage/#using-environment-variables-with-expo-update)。
 
 ## 迁移到 Expo 环境变量
 
@@ -100,7 +119,7 @@ Expo CLI 中的环境变量有两个部分，并且这两部分都可以被禁�
 + EXPO_PUBLIC_API_URL=https://myapi.com
 ```
 
-> 如果你有任何非标准的 **.env** 文件（例如 **.env.staging**），你需要将它们迁移到 [标准 .env 文件](https://github.com/bkeepers/dotenv/blob/c6e583a/README.md#what-other-env-files-can-i-use) 之一。
+> 如果使用了 **.env.staging** 等非标准 **.env** 文件，请将其迁移到[标准 **.env** 文件](#using-multiple-env-files-to-define-separate-environments)。
 
 然后更新代码以使用 `process.env.EXPO_PUBLIC_[VARNAME]`：
 

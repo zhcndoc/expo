@@ -146,6 +146,47 @@ export default function App() {
 
 默认情况下，React Navigation 支持安全区域，并将 `react-native-safe-area-context` 作为 peer dependency 使用。有关更多信息，请参阅 [React Navigation 文档](https://reactnavigation.org/docs/handling-safe-area/)。
 
+<a id="usage-with-web" />
+
 ### 与 web 一起使用
 
-如果你的目标平台是 web，请按照[用法部分](#usage)所述设置 `SafeAreaProvider`。如果你正在进行服务端渲染（SSR），请参阅该库文档中的 [Web SSR 部分](https://appandflow.github.io/react-native-safe-area-context/optimizations#web-ssr)。
+在 Web 上，请使用 CSS `env(safe-area-inset-*)` 值设置安全区域间距。浏览器会将这些值应用于客户端渲染、服务端渲染和静态生成。CSS 安全区域间距无需 `react-native-safe-area-context` 库。
+
+使用 Expo Router 时，创建 **src/safe-area.css**，并在现有 [根布局](/router/basics/navigation-layouts/#root-layout) 中导入：
+
+```tsx src/app/_layout.tsx
+import '../safe-area.css';
+```
+
+在 [Web 专用路由](/router/advanced/platform-specific-modules/) 中为元素添加类：
+
+```tsx src/app/index.web.tsx
+export default function HomeScreen() {
+  return <main className="safe-area-content">Content is in the safe area.</main>;
+}
+```
+
+在 **src/safe-area.css** 中定义 `safe-area-content` 类的间距：
+
+```css src/safe-area.css
+.safe-area-content {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+```
+
+浏览器提供 `safe-area-inset-*` 环境变量。这些值指定从视口各边缘到安全区域的距离，以避开凹槽和圆角。使用 `env()` 函数读取这些值。详情请参阅 [CSS `env()` 参考](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/env)。
+
+浏览器无需 React 状态更新即可调整间距。请为 Android 和 iOS 保留使用 `react-native-safe-area-context` 的对应 **src/app/index.tsx** 路由。
+
+静态导出和服务端导出都将样式表包含在初始 HTML 中。
+
+在开发环境中，[异步路由](/router/web/async-routes/) 可能在内容流式传输后才加载布局 CSS，导致布局偏移。要避开这一开发限制，请在 [根 HTML 组件](/router/web/static-rendering/#root-html) 的 `<head>` 中通过 `<style>` 元素渲染这些规则。该组件使用 **src/app/+html.tsx** 文件。**+html.tsx** 无法导入 CSS。
+
+从 SDK 58 起，Expo Router 在 Web 上禁用自动安全区域测量，以便在 hydration 期间保留流式内容。请勿添加另一个 `SafeAreaProvider` 来恢复测量。即使提供 `initialMetrics`，它的更新也可能中断 hydration 并丢弃等待处理的流式内容。
+
+参阅 [safe-area context 参考](/versions/latest/sdk/safe-area-context/#context)，了解其 Hooks 和组件的行为。CSS 值对这些 Hooks 返回的数字无影响。
+
+即使未使用 Expo Router，该库的 Provider 也支持在 Web 上进行测量。如果使用它的组件或 Hooks，请按照 [用法](#usage) 一节配置 `SafeAreaProvider`。在 Web 上仍推荐使用 CSS 设置间距。

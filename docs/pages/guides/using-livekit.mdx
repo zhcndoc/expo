@@ -1,0 +1,398 @@
+---
+title: 使用 LiveKit
+description: 使用 LiveKit 为应用添加实时语音智能体。
+---
+
+import { GithubIcon } from '@expo/styleguide-icons/custom/GithubIcon';
+import { BookOpen02Icon } from '@expo/styleguide-icons/outline/BookOpen02Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
+import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+
+[LiveKit](https://livekit.io/) 是一个用于实时音频和视频的开源平台。通过 [LiveKit Agents](https://docs.livekit.io/agents/)，可以构建加入通话并与用户交谈的 AI 智能体。
+
+本指南使用 [Expo LiveKit 模板](https://github.com/expo/expo-livekit-template) 为 Android 和 iOS 创建语音智能体应用。模板包含一个显示实时音频可视化和流式转录的页面、使用 [API 路由](/router/web/api-routes/) 的令牌端点，以及用 TypeScript 编写的语音智能体。
+
+<Prerequisites>
+  <Requirement title="LiveKit Cloud 项目">
+    注册 [LiveKit Cloud](https://cloud.livekit.io/) 并创建项目。本指南可以使用免费项目。
+  </Requirement>
+  <Requirement title="LiveKit CLI">
+    安装 [LiveKit CLI](https://docs.livekit.io/reference/developer-tools/livekit-cli/)，在本指南中用于登录和写入凭据。
+  </Requirement>
+  <Requirement title="开发构建">
+    应用使用 WebRTC，因此需要在 [开发构建](/develop/development-builds/introduction/) 中运行。
+    本指南使用 [Expo Build](/build/introduction/) 或在计算机上创建开发构建。
+  </Requirement>
+</Prerequisites>
+
+<a id="create-a-voice-agent-app" />
+
+## 创建语音智能体应用
+
+<Step label="1">
+
+<a id="create-a-project-from-the-template" />
+
+### 从模板创建项目
+
+使用 `create-expo-app` 创建新项目：
+
+<Terminal
+  cmd={{
+    npm: [
+      '$ npx create-expo-app@latest my-voice-app --template https://github.com/expo/expo-livekit-template',
+      '$ cd my-voice-app',
+    ],
+    yarn: [
+      '$ yarn create expo-app my-voice-app --template https://github.com/expo/expo-livekit-template',
+      '$ cd my-voice-app',
+    ],
+    pnpm: [
+      '$ pnpm create expo-app my-voice-app --template https://github.com/expo/expo-livekit-template',
+      '$ cd my-voice-app',
+    ],
+    bun: [
+      '$ bun create expo my-voice-app --template https://github.com/expo/expo-livekit-template',
+      '$ cd my-voice-app',
+    ],
+  }}
+/>
+
+语音智能体是 **agent** 目录中的独立 Node.js 项目。安装该项目的依赖：
+
+<Terminal
+  cmd={{
+    npm: ['$ npm --prefix agent install'],
+    yarn: ['$ yarn --cwd agent install'],
+    pnpm: ['$ pnpm --dir agent install'],
+    bun: ['$ bun install --cwd agent'],
+  }}
+/>
+
+</Step>
+
+<Step label="2">
+
+<a id="connect-your-livekit-cloud-project" />
+
+### 连接 LiveKit Cloud 项目
+
+使用 LiveKit CLI 登录，然后将凭据写入 **.env.local**：
+
+<Terminal cmd={['$ lk cloud auth', '$ lk app env -w']} />
+
+`lk cloud auth` 会打开浏览器窗口，将 LiveKit Cloud 项目关联到 CLI。`lk app env -w` 将 `LIVEKIT_URL`、`LIVEKIT_API_KEY` 和 `LIVEKIT_API_SECRET` 写入 **.env.local**，供令牌端点和智能体读取。
+
+</Step>
+
+<Step label="3">
+
+<a id="start-the-agent" />
+
+### 启动智能体
+
+<Terminal cmd={['$ npm run agent']} />
+
+智能体连接到 LiveKit Cloud 并等待通话。它使用来自 [LiveKit Inference](https://docs.livekit.io/agents/models/inference/) 的语音到语音模型，因此无需模型提供商的 API 密钥。请保持此终端打开。
+
+</Step>
+
+<Step label="4">
+
+<a id="run-the-app" />
+
+### 运行应用
+
+应用在开发构建中运行。要在云端创建开发构建，请通过 [EAS CLI](/eas/cli/) 使用 [Expo Build](/build/introduction/)。此方法无需 Android Studio 或 Xcode。在另一个终端中运行：
+
+<Terminal
+  cmd={[
+    '# Build for Android',
+    '$ eas build --platform android --profile development',
+    '',
+    '# Build for iOS',
+    '$ eas build --platform ios --profile development',
+  ]}
+/>
+
+构建完成后，将其安装到设备上，然后启动开发服务器：
+
+<Terminal cmd={['$ npm start']} />
+
+若要在自己的计算机上创建开发构建，需要安装 Android Studio 或 Xcode。参阅 [设置开发环境](/get-started/set-up-your-environment/)。以下命令创建构建并启动开发服务器：
+
+<Terminal cmd={['# Run on Android', '$ npm run android', '', '# Run on iOS', '$ npm run ios']} />
+
+如需比较这两种方法，参阅 [开发构建简介](/develop/development-builds/introduction/#how-would-you-like-to-build-your-development-build)。
+
+点击 **开始对话**，并允许访问麦克风。智能体会向你问好，你说话时会显示转录文字。
+
+> **info** Android 和 iOS 模拟器没有回声消除，因此智能体可能通过计算机的扬声器听到自己的声音。智能体说话时，可在应用内将麦克风静音，或使用耳机。
+
+</Step>
+
+<BoxLink
+  title="Expo LiveKit 模板"
+  description="模板源代码，以及有关如何更改智能体、可视化组件和配色的说明。"
+  href="https://github.com/expo/expo-livekit-template"
+  Icon={GithubIcon}
+/>
+
+<a id="how-the-template-works" />
+
+## 模板的工作原理
+
+模板包含三个部分，即令牌端点、封装 LiveKit 会话代码的 Hook，以及语音智能体。
+
+<a id="token-endpoint" />
+
+### 令牌端点
+
+应用需要令牌才能加入 LiveKit 房间。**src/app/token+api.ts** 是一个 [API 路由](/router/web/api-routes/)，用于为新房间创建令牌，并将智能体分配到该房间。路由在服务端运行，因此 API Secret 不会发送到应用。
+
+```ts src/app/token+api.ts
+import { AccessToken, RoomAgentDispatch, RoomConfiguration } from 'livekit-server-sdk';
+
+// Must match `agentName` in agent/agent.ts.
+const AGENT_NAME = 'expo-livekit-agent';
+
+export async function POST() {
+  const url = process.env.LIVEKIT_URL;
+  const apiKey = process.env.LIVEKIT_API_KEY;
+  const apiSecret = process.env.LIVEKIT_API_SECRET;
+  if (!url || !apiKey || !apiSecret) {
+    return Response.json(
+      { error: 'Set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET in .env.local.' },
+      { status: 500 }
+    );
+  }
+
+  const room = `room-${crypto.randomUUID()}`;
+  const token = new AccessToken(apiKey, apiSecret, {
+    identity: `user-${crypto.randomUUID()}`,
+    ttl: '10m',
+  });
+  token.addGrant({ room, roomJoin: true });
+  token.roomConfig = new RoomConfiguration({
+    agents: [new RoomAgentDispatch({ agentName: AGENT_NAME })],
+  });
+
+  return Response.json(
+    { server_url: url, participant_token: await token.toJwt() },
+    { status: 201 }
+  );
+}
+```
+
+API 路由要求在 **app.json** 中将 `web.output` 设为 `server`。模板已包含此设置。开发期间，Expo 开发服务器会运行该路由。
+
+<a id="voice-session-hook" />
+
+### 语音会话 Hook
+
+所有 LiveKit 会话代码都位于 **src/hooks/use-voice-session.ts**。`useVoiceSession` Hook 使用 `@livekit/components-react` 中的 `useSession`，以令牌端点作为令牌来源。它会先请求麦克风权限，再建立连接，使智能体在权限对话框关闭后才向用户问好。
+
+该 Hook 返回对话状态及控制对话的函数。你可以在此基础上构建自己的页面：
+
+```tsx src/app/index.tsx
+import { Button, Text, View } from 'react-native';
+
+import { useVoiceSession } from '@/hooks/use-voice-session';
+
+export default function VoiceScreen() {
+  const voice = useVoiceSession();
+
+  return (
+    <View>
+      <Text>{voice.error ?? voice.state}</Text>
+      {voice.messages.map(message => (
+        <Text key={message.id}>
+          {message.fromUser ? 'You' : 'Agent'}: {message.text}
+        </Text>
+      ))}
+      {voice.active ? (
+        <>
+          <Button title={voice.muted ? 'Unmute' : 'Mute'} onPress={voice.toggleMute} />
+          <Button title="End conversation" onPress={voice.end} />
+        </>
+      ) : (
+        <Button title="Start conversation" onPress={voice.start} />
+      )}
+    </View>
+  );
+}
+```
+
+模板页面还显示了 [LiveKit Agents UI](https://livekit.com/products/agents-ui) 的音频可视化组件。这些组件是用于 Web 的 React 组件，可在 [DOM 组件](/guides/dom-components/) 中运行。
+
+<a id="voice-agent" />
+
+### 语音智能体
+
+**agent/agent.ts** 是语音智能体。它会加入房间，使用实时模型启动会话，并向用户问好：
+
+```ts agent/agent.ts
+import { Agent, AgentSession, ServerOptions, cli, defineAgent, inference } from '@livekit/agents';
+import { BackgroundVoiceCancellation } from '@livekit/noise-cancellation-node';
+import { fileURLToPath } from 'node:url';
+
+export default defineAgent({
+  entry: async ctx => {
+    await ctx.connect();
+
+    const session = new AgentSession({
+      // A speech-to-speech model from LiveKit Inference. It needs no extra API key.
+      llm: new inference.RealtimeModel({ model: 'openai/gpt-realtime-2.1', voice: 'marin' }),
+    });
+
+    await session.start({
+      room: ctx.room,
+      // Removes background voices and noise, so nearby talk does not reach the model as a user turn.
+      inputOptions: { noiseCancellation: BackgroundVoiceCancellation() },
+      agent: new Agent({
+        instructions: 'You are a friendly voice assistant. Keep your replies brief and natural.',
+      }),
+    });
+
+    session.generateReply({
+      instructions: 'Greet the user briefly and ask what they would like to talk about.',
+    });
+  },
+});
+
+cli.runApp(
+  new ServerOptions({
+    agent: fileURLToPath(import.meta.url),
+    agentName: 'expo-livekit-agent', // Must match AGENT_NAME in src/app/token+api.ts.
+    port: 8082, // The default port, 8081, belongs to Metro.
+  })
+);
+```
+
+要改变智能体行为，请在此文件中编辑其指令、语音和模型。`agentName` 必须与令牌端点中的 `AGENT_NAME` 匹配。
+
+<BoxLink
+  title="LiveKit Agents 文档"
+  description="了解如何添加工具、更改模型及设计语音智能体的对话。"
+  href="https://docs.livekit.io/agents/"
+  Icon={BookOpen02Icon}
+/>
+
+<a id="deploy-to-production" />
+
+## 部署到生产环境
+
+在开发期间，应用从 Expo 开发服务器取得令牌，智能体在你的计算机上运行。发布之前，先保护并部署令牌端点，再部署智能体。
+
+<Step label="1">
+
+<a id="protect-the-token-endpoint" />
+
+### 保护令牌端点
+
+模板中的令牌端点会向任何调用者发放令牌。部署前，请在 **src/app/token+api.ts** 中检查请求是否来自已登录用户。参阅 [身份验证](/develop/authentication/) 了解可用方案。
+
+</Step>
+
+<Step label="2">
+
+<a id="deploy-the-token-endpoint" />
+
+### 部署令牌端点
+
+导出服务端，然后使用 [EAS CLI](/eas/cli/) 将其部署到 [Expo Hosting](/eas/hosting/get-started/)：
+
+<Terminal cmd={['$ npx expo export --platform web', '$ eas deploy --prod']} />
+
+`eas deploy` 会在部署时上传 **.env.local** 中的 LiveKit 凭据。有关其他提供凭据的方式，请参阅 [Expo Hosting 环境变量](/eas/environment-variables/usage/#using-environment-variables-with-expo-hosting)。
+
+</Step>
+
+<Step label="3">
+
+<a id="set-the-origin" />
+
+### 设置 origin
+
+生产构建需要明确配置令牌端点的地址。在 **app.json** 中，将部署后的 URL 设置为 `expo-router` 配置插件的 `origin`，然后创建新的构建：
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-router",
+        {
+          /* @info The URL of your Expo Hosting deployment. */
+          "origin": "https://my-voice-app.expo.app"
+          /* @end */
+        }
+      ]
+    ]
+  }
+}
+```
+
+有关原生应用 API 路由的更多信息，请参阅 [原生部署](/router/web/api-routes/#native-deployment)。
+
+</Step>
+
+<Step label="4">
+
+<a id="deploy-the-agent" />
+
+### 部署智能体
+
+使用 LiveKit CLI 将 **agent** 目录中的智能体部署到 LiveKit Cloud：
+
+<Terminal cmd={['$ cd agent', '$ lk agent create']} />
+
+`lk agent create` 会在 LiveKit Cloud 注册、构建并部署智能体。以后若要部署新版本，请运行 `lk agent deploy`。
+
+</Step>
+
+<BoxLink
+  title="LiveKit 智能体部署快速入门"
+  description="了解 LiveKit Cloud 如何构建和运行智能体，以及如何检查状态与日志。"
+  href="https://docs.livekit.io/deploy/agents/quickstart/"
+  Icon={BookOpen02Icon}
+/>
+
+<a id="troubleshooting" />
+
+## 故障排查
+
+<a id="the-app-does-not-open-in-expo-go" />
+
+### 应用无法在 Expo Go 中打开
+
+LiveKit 使用 WebRTC，需要在 [开发构建](/develop/development-builds/introduction/) 中运行相应的原生代码。参阅 [运行应用](#run-the-app)。
+
+<a id="the-app-stays-on-connecting" />
+
+### 应用一直显示“Connecting”
+
+应用在等待智能体加入房间。请检查 `npm run agent` 是否仍在运行，并确认它和应用使用同一个 LiveKit Cloud 项目。还要检查 **agent/agent.ts** 中的 `agentName` 是否与 **src/app/token+api.ts** 中的 `AGENT_NAME` 匹配。
+
+<a id="the-agent-does-not-hear-you-on-an-android-emulator" />
+
+### 智能体在 Android 模拟器上听不到你的声音
+
+Android 模拟器默认关闭计算机的麦克风输入。请在模拟器启动后开启麦克风输入：
+
+<Terminal cmd={['$ adb emu avd hostmicon']} />
+
+<a id="a-production-build-shows-no-token-server" />
+
+### 生产构建显示“No token server”
+
+应用缺少令牌端点的 `origin`。参阅 [设置 origin](#set-the-origin)。
+
+<a id="a-production-build-fails-with-requirenativecomponent-is-not-a-function" />
+
+### 生产构建因“requireNativeComponent is not a function”失败
+
+Expo 导出令牌端点时会在 Node.js 中加载根布局，LiveKit 原生模块在此环境中无法加载。模板为此提供了 **src/app/\_layout.web.tsx**。请保留该文件，并仅在存在 Web 版本的布局文件中导入 `@livekit/react-native`。

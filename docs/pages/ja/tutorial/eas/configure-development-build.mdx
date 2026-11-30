@@ -1,7 +1,7 @@
 ---
 title: 在云端配置开发构建
 sidebar_title: 配置开发构建
-description: 了解如何使用 EAS Build 配置项目的开发构建
+description: 了解如何使用 Expo Build 配置项目的开发构建
 hasVideoLink: true
 ---
 
@@ -13,12 +13,12 @@ import { Step } from '~/ui/components/Step';
 import { CODE } from '~/ui/components/Text';
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-本章将为示例应用设置并配置使用 EAS 的开发构建。
+在本章中，我们将用 Expo Build 为示例应用设置并配置开发构建。
 
 <VideoBoxLink
   videoId="uQCE9zl3dXU"
   title="观看：如何设置开发构建"
-  description="了解如何安装 expo-dev-client、在 eas.json 中设置构建配置文件，以及如何通过 EAS Build 创建第一个开发构建。"
+  description="了解如何安装 expo-dev-client、在 eas.json 中设置构建配置文件，以及如何通过 Expo Build 创建第一个开发构建。"
 />
 
 ---
@@ -69,11 +69,11 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
   }}
 />
 
-此命令会启动 Metro 打包器。终端窗口中会显示 QR 码，随后是 `Metro waiting on...` 和清单 URL。
+此命令会启动 Metro 打包器。终端窗口中会显示 QR 码，随后是 `Metro:` 和清单 URL。
 
 <ContentSpotlight
-  alt="运行开发服务器"
-  src="/static/images/tutorial/eas/development-server.webp"
+  alt="正在运行的开发服务器"
+  src="/static/images/tutorial/eas/configure-development-build-development-server.webp"
   className="max-w-[600px]"
 />
 
@@ -113,39 +113,43 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 此命令会要求你输入 Expo 账户的电子邮件地址或用户名和密码，以完成登录。
 
-### 初始化项目并链接到 EAS
+<a id="プロジェクトを初期化して-expo-services-にリンクする" />
 
-对于新项目，首先需要进行初始化并将其链接到 EAS 服务器。请运行以下命令。
+### 初始化项目并关联 Expo Services
+
+对于任何新项目，第一步都是初始化并将其链接到 Expo 服务器。运行以下命令：
 
 <Terminal cmd={['$ eas init']} />
 
 运行后，此命令会执行以下操作：
 
-- 要求你输入 Expo 账户凭据以确认账户所有者，并询问是否要创建新的 EAS 项目。
+- 如果有多个账号，会询问哪个账号拥有项目，并确认是否要创建 Expo Services 项目。
 
 <Terminal
   cmd={[
     '# Output after running eas init',
-    '✔ Which account should own this project? > your-username',
+    '✔ Which account should own this project? › your-username',
     '✔ Would you like to create a project for @your-username/sticker-smash? … yes',
     '✔ Created @your-username/sticker-smash',
     '✔ Project successfully linked (ID: XXXX-XX-XX-XXXX) (modified app.json)',
+    '✔ Set the project icon from icon in your app config',
   ]}
 />
 
-- 创建 EAS 项目，并显示可在 EAS 控制面板中打开的链接。
+- 创建 Expo Services 项目，并提供该项目的链接，我们可以在 Expo 仪表板中打开它：
 
 <ContentSpotlight
-  alt="EAS 控制面板中的新项目"
-  src="/static/images/tutorial/eas/new-project.png"
+  alt="Expo 控制台中的新项目"
+  src="/static/images/tutorial/eas/configure-development-build-new-project.webp"
 />
 
-- 生成唯一的 `projectId`，并将此 EAS 项目链接到开发计算机上的示例应用。
-- 修改 **app.json**，添加 [`extra.eas.projectId`](/versions/latest/sdk/constants/#easconfig)，并将生成的唯一 ID 设置为其值。
+- 生成一个唯一的 `projectId`，并将该 Expo Services 项目链接到我们开发机器上的示例应用。
+- 修改 **app.json**，写入包含新建唯一 ID 的 [`extra.eas.projectId`](/versions/latest/sdk/constants/#easconfig)，以及包含项目所属账号名称的 [`owner`](/versions/latest/config/app/#owner)。
+- 如果 Expo 控制台中的项目还没有图标，会上传 **app.json** 中的 `icon` 作为项目图标。
 
 <Collapsible summary={<>app.json 中的 <CODE>projectId</CODE> 是什么？</>}>
 
-运行 `eas init` 后，项目的唯一标识符会关联到 **app.json** 中的 `extra.eas.projectId`。此属性的值用于在 EAS 服务器上识别项目。
+当 `eas init` 运行时，它会在 **app.json** 的 `extra.eas.projectId` 下为我们的项目关联一个唯一标识符。这个属性的值用于在 Expo 服务器上标识我们的项目。
 
 ```json
 {
@@ -163,9 +167,9 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 <Step label="3">
 
-## 为 EAS Build 配置项目
+## 为 Expo Build 配置项目
 
-要为 EAS Build 设置项目，请运行以下命令。
+要为 Expo Build 设置项目，请运行以下命令。
 
 <Terminal cmd={['$ eas build:configure']} />
 
@@ -177,7 +181,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 ```json eas.json
 {
   "cli": {
-    "version": ">= 16.18.0",
+    "version": ">= 24.12.1",
     "appVersionSource": "remote"
   },
   "build": {
@@ -223,9 +227,9 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 <ProgressTracker
   name="EAS_TUTORIAL"
   currentChapterSlug="/tutorial/eas/configure-development-build"
-  chapterTitle="第 1 章：在云端设置开发构建"
-  summary="我们使用 EAS CLI 初始化并配置了项目，将其链接到 EAS 服务器，并为开发构建做好了准备。"
-  nextChapterDescription="下一章将创建 Android 开发构建，将其安装到实体设备和模拟器上，连接到开发服务器并运行。"
-  nextChapterTitle="创建并运行 Android 云端构建"
+  chapterTitle="第 1 章：在云端配置开发构建"
+  summary="使用 EAS CLI 初始化并配置了项目，将其关联到 Expo 服务器，并做好了执行开发构建的准备。"
+  nextChapterDescription="下一章将创建 Android 开发构建，将其安装到真机和模拟器上，再连接开发服务器运行。"
+  nextChapterTitle="创建并运行 Android 云构建"
   nextChapterLink="/ja/tutorial/eas/android-development-build/"
 />

@@ -1,0 +1,166 @@
+---
+title: 在 Devin 中使用 Expo
+sidebar_title: Devin
+description: 使用 Devin 构建、升级、调试和部署 Expo 与 React Native 项目。
+---
+
+import { Button } from '@expo/styleguide';
+import { Star06Icon } from '@expo/styleguide-icons/outline/Star06Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
+import { DevinLogoIcon } from '~/ui/components/CustomIcons/AIProviderIcons';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+import { Tabs, Tab } from '~/ui/components/Tabs';
+
+Devin 是 Cognition 的 AI 软件工程师。它支持 Devin 网页应用中的云会话、终端中的 Devin CLI，以及 Devin Desktop。使用 `create-expo-app` 创建的 Expo 项目包含 Devin 可以直接读取的 **AGENTS.md**。Devin 也可以查看 Expo Services 和 Expo CLI 日志，通过 Expo Model Context Protocol（MCP）服务器获取文档，使用 Expo Skills 遵循最佳实践，以及管理 Expo Services 部署工作流。
+
+## 快速开始
+
+<Step label="1">
+
+<a id="set-up-devin" />
+
+### 设置 Devin
+
+登录 [Devin 网页应用](https://app.devin.ai)即可使用云会话。要在终端中使用 Devin，请安装 Devin CLI 并登录 Devin 账号。其他安装方式见 [Devin CLI 文档](https://docs.devin.ai/cli/index)。
+
+<Terminal cmd={['$ curl -fsSL https://cli.devin.ai/install.sh | bash', '', '$ devin auth login']} />
+
+</Step>
+
+<Step label="2">
+
+### 创建一个新的 Expo 项目
+
+运行以下命令创建项目。如果已有项目，请确认它安装了最新版 Expo 软件包。
+
+<Terminal
+  cmd={{
+    npm: ['$ npx create-expo-app@latest'],
+    yarn: ['$ yarn create expo-app'],
+    pnpm: ['$ pnpm create expo-app'],
+    bun: ['$ bun create expo'],
+  }}
+/>
+
+</Step>
+
+<Step label="3">
+
+### 安装 Expo 插件
+
+安装官方 Expo 插件，让 Devin 了解 Expo 约定并能使用你的 Expo Services 项目。插件会安装 Expo Skills 并注册 Expo MCP Server。Devin CLI 会将插件安装到你的个人作用域，网页应用会将插件安装到正在查看的作用域。个人安装适用于云会话、Devin CLI 和 Devin Desktop。
+
+<Tabs>
+
+<Tab label="Devin 网页应用">
+
+{/* vale off */}
+
+点击下方按钮在 Devin 网页应用的 **Customize** 页面打开 Expo 插件，然后选择 **Install for me**。
+
+{/* vale on */}
+
+<Button
+  theme="secondary"
+  href="https://app.devin.ai/customize?details=https://github.com/expo/skills%23plugins/expo"
+  openInNewTab
+  className="mb-4"
+  leftSlot={<DevinLogoIcon className="icon-md text-button-secondary-icon" />}>
+  {'将 Expo 插件添加到 Devin'}
+</Button>
+
+也可以手动添加插件。在 **Plugins** 选项卡中，选择 **Add plugin** > **From repository**，输入 `expo/skills`，并将子目录设置为 `plugins/expo`。
+
+安装后，插件页面会显示 **Connect your expo account**。选择 **Sign in with expo**，通过你的 Expo 账号授予 Devin 访问权限。
+
+</Tab>
+
+<Tab label="Devin CLI">
+
+运行以下命令，从 `expo/skills` 仓库安装插件。
+
+<Terminal cmd={["$ devin plugins install 'expo/skills#plugins/expo'"]} />
+
+命令请求确认时输入 `y`，然后登录 Expo 账号。
+
+<Terminal cmd={['$ devin mcp login expo']} />
+
+Devin 网页应用使用独立的连接。通过 CLI 登录后，网页应用的插件页面可能仍显示 **Connect your expo account**。请在该页面也选择 **Sign in with expo**。
+
+</Tab>
+
+</Tabs>
+
+下列指南介绍可用的技能以及 MCP 服务器提供的更多功能。
+
+<BoxLink
+  title="Expo Skills"
+  description="浏览插件提供的完整技能列表，并查看其他智能体的安装方式。"
+  href="/skills/#install-expo-skills"
+  Icon={Star06Icon}
+/>
+
+<BoxLink
+  title="Expo MCP Server"
+  description="连接远程 Expo MCP Server，让智能体实时访问 Expo 文档和 Expo Services。"
+  href="/mcp/#installation-and-setup"
+  Icon={Star06Icon}
+/>
+
+</Step>
+
+<Step label="4">
+
+### 打开你的项目并开始提问
+
+在项目根目录运行 Devin CLI，然后描述你要完成的任务。插件变更适用于新会话，请在安装后启动新会话。
+
+<Terminal cmd={['$ cd my-app', '', '$ devin']} />
+
+要使用云会话，请在 Devin 网页应用中选择 **New session** 并描述你的任务。
+
+</Step>
+
+<Step label="5">
+
+### 验证设置
+
+将以下提示词粘贴到 Devin 会话中，确认它可以读取项目。
+
+```text Example prompt
+Open package.json and tell me which Expo SDK version this project targets.
+```
+
+如果智能体回复了 **package.json** 里的 SDK 版本，就说明它可以正确读取项目。
+
+</Step>
+
+<a id="how-devin-reads-your-expo-project" />
+
+## Devin 如何读取 Expo 项目
+
+在项目中启动 Devin 时，它会读取项目模板生成的 **AGENTS.md**。该文件会指向与你的 Expo SDK 版本相匹配的文档，也可以保存你添加的项目级说明。
+
+将 **AGENTS.md** 提交到项目后，每位开发者的 Devin 会话都会使用相同的初始上下文。
+
+Expo 插件提供的技能还可以通过 `/expo:<skill>` 命令调用，例如 `/expo:expo-router`。
+
+## 示例提示词
+
+完成设置后，可以用自然语言描述 Expo 任务。以下是一些示例。
+
+| 任务 | 示例提示词 |
+| ----------------- | --------------------------------------------------------------------------------- |
+| 升级 SDK | 将这个项目升级到最新 Expo SDK，并处理所有破坏性变更。 |
+| 添加导航 | 用 Expo Router 添加选项卡导航和一个新的设置页面。 |
+| 自动构建 | 使用 Expo Workflows 创建工作流，在每次拉取请求时构建应用。 |
+| 调试构建 | 最近一次 iOS 构建失败了。请读取 Expo Build 日志并说明原因。 |
+| 添加通知 | 配置 expo-notifications，并在应用启动时显示本地通知。 |
+| 设置 CI/CD | 创建 CI/CD 工作流，在每次拉取请求时构建应用。 |
+| 添加原生界面 | 给我的 Expo 应用添加一个 SwiftUI 选择器组件。 |
+| 查看反馈 | 显示我的应用收到的 TestFlight 反馈。 |
+| 验证界面 | 截图并验证蓝色圆形视图。 |
+
+更多示例见 [Expo Skills](/skills/#example-prompts) 和 [Expo MCP Server](/mcp/#what-does-expo-mcp-server-do) 中的示例提示词。

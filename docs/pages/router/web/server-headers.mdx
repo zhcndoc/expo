@@ -1,6 +1,6 @@
 ---
 title: 服务器标头
-description: 了解如何为 Expo Router 中的所有服务器路由响应设置自定义 HTTP 标头。
+description: 了解如何在 Expo Router 中设置全局 HTTP 响应头和特定路径的 HTTP 响应头。
 ---
 
 import { RouterLogo } from '@expo/styleguide';
@@ -12,7 +12,7 @@ import { Step } from '~/ui/components/Step';
 
 > **重要** 服务器头信息在 SDK 54 及更高版本中可用，并且需要 [`expo-server`](/versions/latest/sdk/server/) 来提供已导出的应用。
 
-Expo Router 中的服务器头信息允许你为路由响应设置自定义 HTTP 头，用于安全、缓存、Cookie 和自定义元数据。头信息**仅**适用于 HTML 和 API 路由响应，不适用于静态资源，例如图片、字体或 JavaScript 包。
+Expo Router 的服务端响应头可为路由响应设置安全性、缓存、Cookie 和自定义元数据等 HTTP 响应头。全局 `headers` 适用于 HTML、API 路由和数据加载器响应。从 SDK 58 开始，可使用 `pageHeaders` 为特定 HTML 页面配置响应头。这些选项不适用于图片、字体或 JavaScript 包等静态资源。
 
 ## 设置
 
@@ -52,7 +52,7 @@ Expo Router 中的服务器头信息允许你为路由响应设置自定义 HTTP
   }}
 />
 
-头信息会自动应用于所有 HTML 和 API 路由响应。
+服务器会自动将这些响应头应用到 HTML、API 路由和数据加载器响应。
 
 </Step>
 
@@ -78,6 +78,43 @@ Expo Router 中的服务器头信息允许你为路由响应设置自定义 HTTP
   }
 }
 ```
+
+<a id="path-specific-headers" />
+
+### 特定路径的响应头
+
+从 SDK 58 开始，可以在 `expo-router` 配置插件中使用 `pageHeaders`，为匹配的 HTML 页面应用响应头。
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "headers": {
+            "X-Frame-Options": "DENY"
+          },
+          "pageHeaders": [
+            {
+              "source": "/blog/[slug]",
+              "headers": { "Cache-Control": "public, max-age=60" }
+            },
+            {
+              "source": "/account/[...path]",
+              "headers": { "Cache-Control": "no-store" }
+            }
+          ]
+        }
+      ]
+    ]
+  }
+}
+```
+
+`source` 使用 Expo Router 路径语法。`/blog/[slug]` 匹配单个路由段，`/account/[...path]` 匹配嵌套路径。`/about` 等精确路径仅匹配对应页面。
+
+`pageHeaders` 不适用于 API 路由。可以使用全局 `headers`，或直接在 API 路由响应中设置响应头。
 
 ## 示例
 
@@ -184,19 +221,27 @@ Expo Router 中的服务器头信息允许你为路由响应设置自定义 HTTP
 
 服务器头信息适用于在你的 app config 中配置的两种输出模式：
 
-- **`static`**：在使用 [`expo-server`](/versions/latest/sdk/server/) 提供预渲染 HTML 文件时应用头信息
-- **`server`**：将头信息应用于动态渲染的响应
+- **`static`** 模式下，[`expo-server`](/versions/latest/sdk/server/) 在提供预渲染 HTML 和加载器数据文件时应用响应头
+- **`server`** 模式下，服务器将响应头应用到动态渲染的 HTML、API 路由和数据加载器响应
+
+开发服务器和 `npx expo serve` 支持全局响应头和特定路径的响应头。在生产部署中，可使用 `expo-server` 或 Expo Hosting 应用这些响应头。其他静态托管服务需要自行配置。加载器的默认缓存设置和开发行为见[数据加载器的默认缓存设置](/router/web/data-loaders/#cache-defaults)。
 
 ### 头信息优先级
 
-在 `expo-router` 插件中定义的头信息会全局应用，但不会覆盖 API 路由设置的头信息。如果某个 API 路由返回的响应中包含一个同时也在插件配置中定义的头信息，则该路由特定的头信息优先。
+对于值为字符串的响应头，优先顺序如下，从高到低排列。
 
-例如，如果你全局配置了 `Cache-Control: public, max-age=3600`，但某个返回实时数据的 API 路由设置了 `Cache-Control: no-store`，则该 API 路由的头信息优先。
+1. 路由响应设置的响应头。
+2. HTML 页面匹配的 `pageHeaders` 规则。
+3. 全局 `headers`。
+
+多个 `pageHeaders` 规则匹配时，后面的规则覆盖前面对同一响应头的设置。响应头名称不区分大小写。服务器会追加数组值，以支持 `Set-Cookie` 等响应头具有多个值。
+
+例如，全局 `headers` 设为 `Cache-Control: public, max-age=3600` 时，匹配的 `pageHeaders` 规则可以用 `private, max-age=60` 覆盖它。页面响应设置 `no-store` 时，该值优先于前两项设置。
 
 ## 已知限制
 
 - **重定向**：头信息不适用于重定向响应
-- **静态资源**：头信息仅应用于 HTML 和 API 路由响应，不适用于图片、字体或 JavaScript 包等静态资源
+- **静态资源**。这些选项不适用于图片、字体或 JavaScript 包
 
 ## 相关内容
 

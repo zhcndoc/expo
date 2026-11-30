@@ -1,12 +1,15 @@
 ---
-title: 配置 EAS Observe
+title: 配置 Expo Observe
 sidebar_title: 配置
-description: 控制 EAS Observe 如何收集和分发指标，包括环境设置、开发模式、自定义端点和数据摄取
+description: 控制 Expo Observe 如何收集和分发指标，包括环境设置、开发模式、自定义端点和数据摄取
 ---
 
+import { Collapsible } from '~/ui/components/Collapsible';
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 
-Configure EAS Observe at runtime to fit your app's build setup, environment, and data routing. This page covers enabling metrics in development, sampling, using a custom endpoint, separating data by environment, and turning off data ingestion from the dashboard. For the runtime methods themselves, see the [`configure()`](/versions/latest/sdk/observe/#configureconfig) and [`dispatchEvents()`](/versions/latest/sdk/observe/#dispatchevents) API references.
+可在运行时配置 Expo Observe，使其适配应用的构建设置、环境和数据路由。本页介绍如何在开发中启用指标、设置采样、忽略指定指标和事件、使用自定义端点、按环境区分数据、请求用户同意，以及在控制台关闭数据接收。运行时方法见 [`configure()`](/versions/latest/sdk/observe/#configureconfig) 和 [`dispatchEvents()`](/versions/latest/sdk/observe/#dispatchevents) API 参考。
+
+<a id="sampling" />
 
 ## 抽样
 
@@ -29,9 +32,44 @@ Observe.configure({
 - 样本外的设备会丢弃待处理指标，而不是累积这些指标。之后降低抽样率不会追溯发送之前的会话
 - 抽样取决于 [`dispatchingEnabled`](/versions/latest/sdk/observe/#observeconfig)。如果 `dispatchingEnabled` 为 `false`，无论 `sampleRate` 的值如何，都不会分发任何内容
 
+<a id="sample-errors-separately" />
+
+### 单独采样错误
+
+要保留更多错误事件，可设置 `errorSampleRate`。错误包括未处理的 JavaScript 错误、来自 `reportError` 和 `ObserveErrorBoundary` 的错误，以及原生崩溃报告。其他所有事件都遵循 `sampleRate`。
+
+```tsx
+import { Observe } from 'expo-observe';
+
+// Dispatch metrics from ~3% of installations, and errors from all installations.
+Observe.configure({
+  sampleRate: 0.03,
+  errorSampleRate: 1,
+});
+```
+
+`errorSampleRate` 是下限。已被 `sampleRate` 纳入样本的安装实例始终会发送错误。设置更低的值无效，`configure()` 会输出警告。未设置 `sampleRate` 时按 `1` 处理。
+
+<a id="ignore-metrics-and-events" />
+
+## 忽略指标和事件
+
+如果用不到某些指标或事件，可以通过 `ignoredMetrics` 和 `ignoredEvents` 跳过它们，减少发送的数据量。
+
+```tsx
+import { Observe } from 'expo-observe';
+
+Observe.configure({
+  ignoredMetrics: ['expo.app_startup.tti'],
+  ignoredEvents: ['reanimated.warning', 'checkout.completed'],
+});
+```
+
+`ignoredMetrics` 匹配 `expo.app_startup.tti` 等指标名称。`ignoredEvents` 匹配事件名称，包括传给 [`Observe.logEvent`](/eas/observe/events/) 的自定义名称。忽略的数据仍会记录在设备上，且不会发送。
+
 ## 开发中启用指标
 
-默认情况下，从调试构建中收集的指标不会被分发。不过，如果你想仍然分发它们（例如，在测试 EAS Observe 集成时），请在调用 `configure()` 时将 `dispatchInDebug` 设置为 `true`：
+默认情况下，从调试构建中收集的指标不会被分发。不过，如果你想仍然分发它们（例如，在测试 Expo Observe 集成时），请在调用 `configure()` 时将 `dispatchInDebug` 设置为 `true`：
 
 ```tsx
 import { Observe } from 'expo-observe';
@@ -43,13 +81,15 @@ Observe.configure({
 
 如果原生应用是调试构建，或者 JS bundle 是开发包（`__DEV__` 为 `true`），则会将构建视为调试构建。此检测与 `environment` 值无关（参见 [环境](#environments)）。
 
-`dispatchInDebug` 对发布构建没有影响，发布构建始终会分发（受 [`dispatchingEnabled`](/versions/latest/sdk/observe/#observeconfig) 和 [`sampleRate`](#sampling) 的限制）。如果 `dispatchingEnabled` 为 `false` 或此安装处于样本外，则无论 `dispatchInDebug` 如何设置，都不会分发任何内容
+`dispatchInDebug` 对发布构建无效。发布构建始终根据 [`dispatchingEnabled`](/versions/latest/sdk/observe/#observeconfig) 和 [`sampleRate`](#sampling) 发送数据。如果 `dispatchingEnabled` 为 `false`，无论 `dispatchInDebug` 如何设置都不会发送数据。`sampleRate` 和 `errorSampleRate` 也适用于调试构建。
 
-> **警告** 仅在测试 EAS Observe 集成时启用此项。开发/调试环境的性能与生产环境差异很大，因此收集开发/调试指标可能会扭曲仪表板中显示的结果。
+> **警告** 仅在测试 Expo Observe 集成时启用此项。开发/调试环境的性能与生产环境差异很大，因此收集开发/调试指标可能会扭曲仪表板中显示的结果。
+
+<a id="custom-endpoint" />
 
 ## 自定义端点
 
-EAS Observe 使用 OpenTelemetry Protocol（OTLP）通过 HTTP 发送带有 JSON 负载的数据。它会将指标发送到 `<endpointUrl>/<project-id>/v1/metrics`，并将日志发送到 `<endpointUrl>/<project-id>/v1/logs`，其中 `<project-id>` 是你的 EAS 项目 ID。这意味着你可以将 `endpointUrl` 设置为兼容 OpenTelemetry 的后端或 OpenTelemetry Collector，以便将可观测性数据路由到那里。
+Expo Observe 通过 HTTP 发送采用 JSON 负载的 OpenTelemetry 协议（OTLP）数据。指标发送到 `<endpointUrl>/<project-id>/v1/metrics`，日志发送到 `<endpointUrl>/<project-id>/v1/logs`，[追踪跨度](/eas/observe/traces/)发送到 `<endpointUrl>/<project-id>/v1/traces`，其中 `<project-id>` 是你的 Expo Services 项目 ID。可以将 `endpointUrl` 设为兼容 OpenTelemetry 的后端或 OpenTelemetry Collector，将可观测性数据发送到此处。
 
 要更改端点，请在你的 **app config** 中设置 `endpointUrl` 的值：
 
@@ -69,7 +109,7 @@ EAS Observe 使用 OpenTelemetry Protocol（OTLP）通过 HTTP 发送带有 JSON
 
 端点 URL 会在构建时被写入应用的原生层，因此更改它需要重新生成原生代码。更新应用配置后，请运行 `npx expo prebuild` 并创建一个新构建以应用更改。
 
-路径中会在标准的 `/v1/metrics` 和 `/v1/logs` OTLP 路径之前包含你的项目 ID。如果你的后端期望的是不带该前缀的标准 OTLP 路径，请将数据发送到一个 OpenTelemetry Collector，由它接收数据并重新导出到你的后端。
+路径在标准 OTLP 路径 `/v1/metrics`、`/v1/logs` 和 `/v1/traces` 之前包含项目 ID。如果后端要求没有此前缀的标准 OTLP 路径，请使用 OpenTelemetry Collector 接收数据并转发给后端。
 
 ## 环境
 
@@ -77,11 +117,13 @@ EAS Observe 使用 OpenTelemetry Protocol（OTLP）通过 HTTP 发送带有 JSON
 
 环境是附加到每个指标的元数据标签，与 bundle 的构建方式无关。要控制是否分发调试构建的指标，请参见[开发中启用指标](#enable-metrics-in-development)。要全局禁用所有分发，请使用 `configure({ dispatchingEnabled: false })`。
 
+<a id="network-traces" />
+
 ## 网络追踪
 
 > **提示** 网络追踪需要 SDK 58 或更高版本
 
-已完成的网络请求可以记录为 trace span。默认情况下不会记录，因为每个 span 都会计入你的事件配额。使用以下方式启用：
+已完成的网络请求可以记录为追踪跨度。此功能默认关闭，因为每个跨度都计入事件配额。有关查看跨度和度量自定义操作的信息，请参阅[追踪](/eas/observe/traces/)。可以按以下方式开启记录。
 
 ```ts
 import { Observe } from 'expo-observe';
@@ -105,17 +147,91 @@ Observe.configure({
 
 URL 会在存储之前进行脱敏。URL 中的用户名和密码会被替换为 `REDACTED`，查询参数 `AWSAccessKeyId`、`Signature`、`sig`、`X-Amz-Signature`、`X-Amz-Credential`、`X-Amz-Security-Token` 和 `X-Goog-Signature` 也会被替换为 `REDACTED`。其他查询参数中的机密信息会按原样存储。
 
+<a id="ask-for-user-consent" />
+
+## 请求用户同意
+
+> **info** 用户同意功能需要 `expo-observe` 58.1.0 或更高版本。
+
+默认情况下，Expo Observe 从首次启动时就开始收集数据。如果应用必须在收集数据前征得用户同意，请在用户同意前停用 Expo Observe。
+
+在[**应用配置**](/workflow/configuration/)中，将 `expo-observe` 配置插件的 `consent` 选项设置为 `'not-granted'`。
+
+```json app.json
+{
+  "expo": {
+    "plugins": [["expo-observe", { "consent": "not-granted" }]]
+  }
+}
+```
+
+该选项接受 `'granted'` 和 `'not-granted'`，默认为 `'granted'`。任何其他值都会导致配置插件在计算应用配置时抛出错误。Prebuild 将该值写入原生项目，因此变更后需要重新构建。Expo Update 发布的更新无法修改它。
+
+用户做出选择时，在 Android 或 iOS 上调用 `Observe.setConsent()`。
+
+```tsx
+import { Observe } from 'expo-observe';
+
+await Observe.setConsent(userAccepted ? 'granted' : 'not-granted');
+```
+
+传入 `'granted'` 表示同意，传入 `'not-granted'` 表示撤回同意。设备会保存该值。在之后的启动中，已保存的值优先于配置插件的值。在 Android 上，设备无法保存该值时，Promise 会被拒绝。此时授予同意不会改变状态，撤回同意仍会停止当前启动中的数据收集。
+
+<a id="while-consent-is-not-granted" />
+
+### 未获得同意时
+
+- Expo Observe 不会在设备上写入数据或设置，也不会发送数据。仅保存 `setConsent()` 接收到的同意值和客户端 ID。
+- 在未获得同意的情况下启动时，会删除以前启动时保存的 Expo Observe 数据和设置。
+- `Observe.clientId` 返回[客户端 ID](/eas/observe/reference/client-id/)。设备会保存该 ID，但 Expo Observe 此时不会使用它。
+- 本次启动的启动指标保留在内存中。如果在本次启动中获得同意，则会保存这些指标。
+- Expo Observe 在每次启动中最多开启一次收集。撤回同意后，如果在本次启动中重新同意，只会保存同意值。收集将在下次启动时开启。
+
+<a id="consent-and-dispatchingenabled" />
+
+### 用户同意与 `dispatchingEnabled`
+
+`configure({ dispatchingEnabled: false })` 仅停止上传，Expo Observe 仍会收集数据并存储在设备上。`not-granted` 还会停止收集和存储，撤回同意时会删除已存储的数据。如果必须征得用户同意才能让 Expo Observe 收集数据，请使用用户同意功能。
+
+<Collapsible summary="手动设置">
+
+如果应用未使用 [Expo Prebuild](/more/glossary-of-terms/#prebuild)，请自行将设置加入原生项目。它与配置插件的值一样，在 `setConsent()` 保存值之前生效。如果既无原生设置也无已保存的值，Expo Observe 会收集数据。
+
+在 Android 上，将 `meta-data` 元素添加到主 `application` 元素。
+
+```xml android/app/src/main/AndroidManifest.xml
+<application>
+  <meta-data android:name="expo.modules.observe.CONSENT" android:value="not-granted"/>
+</application>
+```
+
+在 iOS 上，将包含 `consent` 键的 `ExpoObserve` 字典添加到 **Info.plist**。
+
+```xml ios/YourApp/Info.plist
+<key>ExpoObserve</key>
+<dict>
+  <key>consent</key>
+  <string>not-granted</string>
+</dict>
+```
+
+原生值为 `granted` 或 `not-granted`。其他值会使 Expo Observe 保持停用并记录警告。在 iOS 上，如果 `ExpoObserve` 的值不是字典，结果相同。
+
+</Collapsible>
+
+<a id="turn-off-data-ingestion" />
+
 ## 关闭数据接收
 
-上述选项控制你的应用发送的内容。你还可以使用 EAS 仪表板中的 **Observe data ingestion** 开关，在不发布应用更新的情况下，停止 EAS Observe 在服务器端接收数据：
+上述选项控制你的应用发送的内容。你还可以使用 Expo 仪表板中的 **Observe data ingestion** 开关，在不发布应用更新的情况下，停止 Expo Observe 在服务器端接收数据：
 
 - **账户级别**：打开[账户设置](https://expo.dev/accounts/[account]/settings)，然后关闭 **Observe data ingestion**。这会暂停该账户中所有项目的数据接收
 - **项目级别**：打开[项目设置](https://expo.dev/accounts/[account]/projects/[project]/settings)，然后关闭 **Observe data ingestion**。这只会暂停该项目的数据接收
 
 <ContentSpotlight
-  alt="The Observe data ingestion toggle in the EAS dashboard account settings."
+  alt="Expo 控制台账号设置中的 Observe 数据接收开关。"
   src="/static/images/expo-observe/observe-data-ingestion-light.webp"
   darkSrc="/static/images/expo-observe/observe-data-ingestion-dark.webp"
 />
 
-在数据接收暂停期间，EAS Observe 不会接受你的应用发送的事件、指标或日志。已经接收的数据仍可在仪表板和 CLI 中使用。重新打开该开关即可恢复数据接收。
+在数据接收暂停期间，Expo Observe 不会接受你的应用发送的事件、指标或日志。已经接收的数据仍可在仪表板和 CLI 中使用。重新打开该开关即可恢复数据接收。

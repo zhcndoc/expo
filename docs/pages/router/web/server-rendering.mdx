@@ -115,6 +115,8 @@ export default function Page() {
 
 在上面的示例中，当应用用户访问 `/blog/my-post` 时，该页面会在服务器上渲染，且 `id` 被设置为 `"my-post"`。
 
+<a id="root-html" />
+
 ## 根 HTML
 
 你可以通过创建 **src/app/+html.tsx** 文件来自定义根 HTML 文档。此组件会包裹所有路由，并且只在服务器上运行。
@@ -171,8 +173,11 @@ export default function Root({ children }: { children: ReactNode }) {
 - 它不会在客户端重新 hydration，并且只能使用 [`useServerDocumentContext`](/versions/latest/sdk/router/#useserverdocumentcontext) React hook
 - 你不能在 `+html.tsx` 中导入全局 CSS（请使用 [Root Layout](/router/basics/navigation-layouts/#root-layout) 来处理样式）
 - 你不能在 `+html.tsx` 中调用 `window` 或 `document` 等浏览器 API
+- `pathname` 和 `params` 属性包含正在渲染的路由的路径名和 URL 参数。适用于 **SDK 58 及更高版本**。
 
 所有 `+html.tsx` 组件都应在其 JSX 内容中渲染它们接收到的 `children` 属性。
+
+<a id="metadata" />
 
 ## 元数据
 
@@ -219,32 +224,24 @@ export default function BlogPost() {
 ### 支持的平台
 
 | 平台                                  | 适配器                        |
-| ------------------------------------- | ----------------------------- |
-| [EAS Hosting](/eas/hosting/introduction/) | 内置                         |
+| ------------------------------------------ | ----------------------------- |
+| [Expo Hosting](/eas/hosting/introduction/) | 内置                         |
 | Node.js/Express                       | `expo-server/adapter/express` |
 | Cloudflare Workers                    | `expo-server/adapter/workerd` |
 | Vercel Edge Functions                 | `expo-server/adapter/vercel`  |
 | Netlify Edge Functions                | `expo-server/adapter/netlify` |
 | Bun                                   | `expo-server/adapter/bun`     |
 
-<Collapsible summary="示例：使用 EAS Hosting 部署">
+<Collapsible summary="示例：使用 Expo Hosting 部署">
 
-EAS Hosting 开箱即支持服务器渲染。导出你的应用并使用以下命令部署：
+Expo Hosting 开箱即支持服务器渲染。导出你的应用并使用以下命令部署：
 
 <Terminal
   cmd={{
-    npm: ['$ npx expo export --platform web', '', '$ npx eas-cli@latest hosting:deploy dist'],
-    yarn: [
-      '$ yarn expo export --platform web',
-      '',
-      '$ yarn dlx eas-cli@latest hosting:deploy dist',
-    ],
-    pnpm: [
-      '$ pnpm expo export --platform web',
-      '',
-      '$ pnpm dlx eas-cli@latest hosting:deploy dist',
-    ],
-    bun: ['$ bun expo export --platform web', '', '$ bunx eas-cli@latest hosting:deploy dist'],
+    npm: ['$ npx expo export --platform web', '', '$ npx eas-cli@latest deploy'],
+    yarn: ['$ yarn expo export --platform web', '', '$ yarn dlx eas-cli@latest deploy'],
+    pnpm: ['$ pnpm expo export --platform web', '', '$ pnpm dlx eas-cli@latest deploy'],
+    bun: ['$ bun expo export --platform web', '', '$ bunx eas-cli@latest deploy'],
   }}
 />
 
@@ -258,7 +255,7 @@ EAS Hosting 开箱即支持服务器渲染。导出你的应用并使用以下�
 | HTML 交付          |     | 完整文档                                                                              | 逐步流式传输          |
 | 配置               |     | `web.output: 'static'`                                                                | `web.output: 'server'`          |
 | 动态路由           |     | 需要 [`generateStaticParams`](/router/web/static-rendering/#generatestaticparams) | 自动运行             |
-| 元数据             |     | [`<Head>`](#using-head-with-server-rendering) 组件                               | [`generateMetadata`](#metadata) |
+| 元数据 | | [`generateMetadata`](/router/web/static-rendering/#meta-tags) | [`generateMetadata`](#metadata) |
 | 需要服务器         |     | <NoIcon />                                                                            | <YesIcon />                     |
 | 首字节时间         |     | 最快（已缓存）                                                                      | 较慢（每次请求时渲染）   |
 | 托管               |     | 任意静态托管服务                                                                       | 需要服务器运行时         |

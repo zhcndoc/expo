@@ -1,0 +1,85 @@
+---
+title: 在远程 Android 或 iOS 模拟器上运行 Flutter 应用
+sidebar_title: Flutter
+description: 为 Android 或 iOS 模拟器构建 Flutter 应用，然后通过归档 URL 在 Expo Simulators 上安装和控制应用。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+import { Tab, Tabs } from '~/ui/components/Tabs';
+
+Expo Simulators 可以运行面向 Android 或 iOS 模拟器构建的 Flutter 应用。使用 Flutter CLI 为模拟器构建应用，将构建产物发布到 URL，并将 URL 传给 `eas simulator:start`。可通过获取快照、按下控件和截屏等设备级命令控制应用。
+
+## 构建应用
+
+<Tabs>
+
+<Tab label="安卓">
+
+<Terminal cmd={['$ flutter build apk --debug']} />
+
+请使用命令生成的 **.apk**。安装 **.aab** 会失败。
+
+</Tab>
+
+<Tab label="iOS">
+
+<Terminal
+  cmd={[
+    '$ flutter build ios --simulator',
+    '$ tar -czf Runner.app.tar.gz -C build/ios/iphonesimulator Runner.app',
+  ]}
+/>
+
+第二条命令会将 **Runner.app** 压缩为 **Runner.app.tar.gz**。
+
+</Tab>
+
+</Tabs>
+
+<a id="start-a-session-with-the-build" />
+
+## 使用构建产物启动会话
+
+将文件上传至能直接返回该文件的存储服务，然后传入文件 URL：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --application-archive-url "https://example.com/Runner.app.tar.gz" --name "Flutter build review" --non-interactive',
+  ]}
+/>
+
+EAS CLI 要求当前目录包含 **package.json**，以及包含 Expo Services 项目 ID 的应用配置。也可以使用 REST API，只需提供项目 ID。关于两种方式的配置，请参阅 [原生 Android 和 iOS 应用](/eas/simulators/works-with/native-ios-and-android/#start-a-session-with-the-archive)。
+
+<a id="control-the-app" />
+
+## 控制应用
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest open <application-id> --platform ios',
+    '$ eas simulator:exec npx agent-device@latest snapshot -i',
+    '$ eas simulator:exec npx agent-device@latest screenshot ./artifacts/home.png',
+  ]}
+/>
+
+将 `<application-id>` 替换为 Flutter 应用的 bundle identifier 或包名。使用完毕后停止会话：
+
+<Terminal cmd={['$ eas simulator:stop']} />
+
+## 限制
+
+Flutter 应用支持设备级控制。控制工具面向 React Native 的功能和 Metro Fast Refresh 仅适用于 React Native 应用。参阅 [Expo Simulators 的限制](/eas/simulators/limitations/)。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="Expo Simulators 是否支持 Flutter 热重载？">
+
+要在 Expo Simulators 中查看改动，请重新构建应用，并使用新的构建产物启动会话。
+
+</Collapsible>
+
+</FAQ>

@@ -8,7 +8,7 @@ import { Collapsible } from '~/ui/components/Collapsible';
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { Terminal } from '~/ui/components/Snippet';
 
-EAS Update 的工作方式是将 _分支_ 关联到 _渠道_。渠道在构建时指定，并存在于构建的原生代码中。分支是一个按顺序排列的更新列表，类似于 Git 分支，而 Git 分支是一个按顺序排列的提交列表。借助 EAS Update，我们可以将任意渠道链接到任意分支，从而让不同的构建获取不同的更新。
+Expo Update 的工作方式是将 _分支_ 关联到 _渠道_。渠道在构建时指定，并存在于构建的原生代码中。分支是一个按顺序排列的更新列表，类似于 Git 分支，而 Git 分支是一个按顺序排列的提交列表。借助 Expo Update，我们可以将任意渠道链接到任意分支，从而让不同的构建获取不同的更新。
 
 <ContentSpotlight
   alt='渠道 "production" 链接到分支 "version-1.0"'
@@ -131,7 +131,7 @@ EAS Update 的工作方式是将 _分支_ 关联到 _渠道_。渠道在构建�
 
 ### 暂停渠道上的更新
 
-暂停渠道会阻止 EAS Update 向在该渠道上检查更新的构建提供更新。
+暂停渠道会阻止 Expo Update 向在该渠道上检查更新的构建提供更新。
 
 暂停操作可以撤销。取消暂停渠道后，该渠道的更新和任何正在进行的[分阶段发布](/eas-update/rollouts/)都会恢复。
 
@@ -144,7 +144,7 @@ EAS Update 的工作方式是将 _分支_ 关联到 _渠道_。渠道在构建�
 
 <Collapsible summary="渠道暂停期间会发生什么？">
 
-- 暂停渠道上的每个客户端仍会检查更新，但不会收到新更新。对于已暂停的渠道，EAS 通常会以不带响应正文的 HTTP 204 响应，因此这些检查几乎不会占用带宽。
+- 暂停渠道中的每个客户端仍会检查更新，但收不到新的更新。对于已暂停的渠道，Expo Update 通常返回无响应体的 HTTP 204，因此这些检查只占用很少的带宽。
 - 每个客户端都会继续运行其已有的最新更新。如果客户端从未收到较新的更新，这可能是随构建一起发布的代码。用户看到的应用运行状态不会发生变化。
 - 由于没有客户端下载更新，因此渠道暂停期间，[月活跃用户](/eas-update/introduction/#how-are-monthly-active-users-counted-for)的数量不会增加。这可以防止[计费用户](/billing/usage-based-pricing/)数量增长。
 - `eas channel:view [channel-name]` 和 `eas channel:list` 会将渠道状态显示为**已暂停**。
@@ -160,7 +160,7 @@ EAS Update 的工作方式是将 _分支_ 关联到 _渠道_。渠道在构建�
 
 - `eas update:rollback` 和 `eas update:republish` 会再次发布之前的更新，使其成为分支上的最新更新。客户端会下载并运行该更新。请参阅[回滚](/eas-update/rollbacks/)。
 - 带有嵌入式选项的 `eas update:rollback`（也可通过 `eas update:roll-back-to-embedded` 使用）会发布一条指令，告知客户端停止使用已下载的更新，改为运行构建中嵌入的更新。
-- `eas channel:pause` 不会发布任何内容，而是指示 EAS 不要为指定渠道发送更新。该渠道上的客户端会继续运行当前已有的最新更新，且在渠道取消暂停之前不会收到新更新。
+- `eas channel:pause` 会指示 Expo Update 停止向指定渠道发送更新。此命令本身不会发布内容。该渠道的客户端会继续运行已下载的最新更新，直到取消暂停才会收到新更新。
 
 </Collapsible>
 
@@ -172,3 +172,19 @@ EAS Update 的工作方式是将 _分支_ 关联到 _渠道_。渠道在构建�
 />
 
 通过恢复渠道来取消暂停。该渠道将开始提供与其关联的分支中的更新。该渠道上的任何分阶段发布也会恢复。用户打开应用并检查更新时，会像往常一样收到最新的兼容更新。
+
+<a id="protect-a-channel" />
+
+### 保护渠道
+
+<Terminal
+  cmd={[
+    '$ eas channel:protect [channel-name]',
+    '',
+    '# Example',
+    '$ eas channel:protect production',
+  ]}
+  cmdCopy="eas channel:protect [channel-name]"
+/>
+
+只有拥有 Release Manager、Admin 或 Owner 角色的成员才能向受保护渠道发布更新或修改该渠道。要解除保护，运行 `eas channel:unprotect [channel-name]`。完整的限制列表见[受保护的渠道](/eas/protected-resources/#protected-channels)。

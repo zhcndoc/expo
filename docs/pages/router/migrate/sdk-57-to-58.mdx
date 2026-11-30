@@ -11,13 +11,25 @@ SDK 58 更改了 Expo Router 构建导航状态以及与导航器集成的方式
 使用以下清单，找到适用于你应用的部分：
 
 - 对于常见的应用迁移，优先使用 [`useRouter`](#prefer-userouter-in-components)，将嵌套导航替换为 [href](#navigate-with-complete-hrefs)，并将 [`initialRouteName` 移至 `unstable_settings`](#move-initialroutename-to-unstable_settings)。
-- 对于 Web 应用，检查[异步路由默认设置](#review-async-route-defaults)；如果使用 `web.output: "server"`，还需检查[服务器渲染更改](#review-server-rendering-behavior)。
+- Web 应用需要移除 [已弃用的服务端标志](#remove-deprecated-server-flags)，检查 [异步路由的默认设置](#review-async-route-defaults)，并 [将导航 Hook 移出根 HTML](#move-navigation-hooks-out-of-the-root-html)。若使用 `web.output: "static"`，请检查 [静态页面元数据迁移](#migrate-static-page-metadata)。若使用 `web.output: "server"`，请检查 [服务端渲染行为变更](#review-server-rendering-behavior)。
+- 如果 Web 应用使用 `SafeAreaView` 或安全区域 Hook 设置间距，请 [迁移到 CSS 安全区域边距](#use-css-for-web-safe-area-spacing)。
+- 使用 `Stack` 的 iOS 应用需要检查 [iOS 26 及更高版本的原生标题栏外观](#review-the-ios-header-appearance)。
+- 如果 iOS 应用使用带搜索标签页的 `NativeTabs`，请检查 [搜索标签页激活行为](#review-native-tabs-search-activation-on-ios)。
+- 如果应用包含 Router 测试，请 [更新测试依赖并等待测试辅助函数](#update-router-tests)。
 - 对于高级集成，请更新[分发操作](#update-navigationdispatch)、[读取或持久化导航状态](#read-navigation-state)的代码，以及实现[自定义路由器](#update-custom-routers)和[自定义导航器](#update-custom-navigators)的代码。
 - 如果应用从 `expo-router/react-navigation` 入口点导入内容，请检查[已移除的 `expo-router/react-navigation` API](#review-removed-expo-routerreact-navigation-exports)。
 
 > **info** 本指南涵盖最可能需要更新应用的更改。有关 SDK 58 更改的完整列表，请参阅 [`expo-router` 更新日志](https://github.com/expo/expo/blob/main/packages/expo-router/CHANGELOG.md#5800--2026-09-10)。
 
 ## 常见迁移
+
+<a id="use-css-for-web-safe-area-spacing" />
+
+### 使用 CSS 设置 Web 安全区域间距
+
+将 Web 上基于 `SafeAreaView` 或 `useSafeAreaInsets()` 的间距设为 CSS 样式。按照 [安全区域指南中的 Web 说明](/develop/user-interface/safe-areas/#usage-with-web) 配置，并了解 SDK 58 的行为变更。
+
+<a id="review-server-rendering-behavior" />
 
 ### 检查服务器渲染行为
 
@@ -38,6 +50,78 @@ SDK 58 更改了 Expo Router 构建导航状态以及与导航器集成的方式
 
 这会将预渲染的 HTML 与 API 路由结合使用，并且仍需要[已部署的服务器](/router/web/api-routes/#deployment)。若要在每次请求时渲染 HTML，请保留 `web.output: "server"`，并遵循[服务器渲染指南](/router/web/server-rendering/)。
 
+<a id="migrate-static-page-metadata" />
+
+### 迁移静态页面元数据
+
+在 SDK 58 中，使用 `web.output: "static"` 且未启用 React Server Components 的应用会使用流式渲染器生成 HTML。初始静态 HTML 已省略通过 `expo-router/head` 渲染的标签。JavaScript 加载后，`Head` 组件仍可更新元数据。
+
+将必须包含在导出 HTML 中的元数据移到各路由导出的 `generateMetadata()` 中：
+
+<DiffBlock
+  raw={`diff --git a/src/app/about.tsx b/src/app/about.tsx
+--- a/src/app/about.tsx
++++ b/src/app/about.tsx
+@@ -1,14 +1,13 @@
+-import Head from 'expo-router/head';
++import type { Metadata } from 'expo-router/server';
+ import { Text } from 'react-native';
+ 
++export function generateMetadata(): Metadata {
++  return {
++    title: 'About',
++    description: 'About our app',
++  };
++}
++
+ export default function About() {
+-  return (
+-    <>
+-      <Head>
+-        <title>About</title>
+-        <meta name="description" content="About our app" />
+-      </Head>
+-      <Text>About</Text>
+-    </>
+-  );
++  return <Text>About</Text>;
+ }`}
+/>
+
+`generateMetadata()` 可以是异步函数。静态渲染时，第一个参数为 `undefined`，第二个参数包含路由参数。开发期间也采用此行为。使用 `web.output: "server"` 进行服务端渲染时，仍会传入请求。
+
+元数据来自匹配的路由。如果布局之前通过 `Head` 提供共享元数据，请将其移至各路由的 `generateMetadata()`，或直接将共享标签添加到 **src/app/+html.tsx** 的 `<head>` 中。
+
+在 [根 HTML 组件](/router/web/static-rendering/#root-html) 中，将之前通过 `Head` 设置的 `<html>` 或 `<body>` 属性移到相应元素上。例如，在 **src/app/+html.tsx** 中为 `<html>` 设置 `lang`。
+
+参阅 [静态渲染：元标签](/router/web/static-rendering/#meta-tags) 了解当前的元数据 API。
+
+<a id="update-custom-root-html-components" />
+
+### 更新自定义根 HTML 组件
+
+如果应用使用 `web.output: "static"` 或 `"server"` 且包含 **src/app/+html.tsx**，请确认该文件调用了 `expo-router/html` 中的 `useServerDocumentContext()`。将 `htmlAttributes` 和 `bodyAttributes` 分别展开到对应元素上，将 `headNodes` 渲染在 `<head>` 中，并将 `bodyNodes` 渲染在 `<body>` 中的 `children` 之后。
+
+生成的元数据、样式、字体和 JavaScript bundle 通过这些节点进入渲染后的 HTML。参阅 [静态渲染](/router/web/static-rendering/#root-html) 和 [服务端渲染](/router/web/server-rendering/#root-html) 示例。
+
+> **warning** 在 SDK 58 中，`bodyNodes` 包含 hydration 所需的 JavaScript bundle。省略此节点会导致应用无法交互。
+
+根 HTML 组件还会收到所渲染路由的 `pathname` 和 `params` 属性。通过这些属性可根据路由路径名和 URL 参数自定义 HTML，无需使用导航 Hook。
+
+<a id="remove-deprecated-server-flags" />
+
+### 移除已弃用的服务端标志
+
+从应用配置中的 `expo-router` 配置插件移除以下选项。在 SDK 58 中，它们已失效，只要存在就会发出弃用警告，包括设为 `false` 时：
+
+| 已弃用的选项 | SDK 58 行为 |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `unstable_useServerRendering` | 当 `web.output` 为 `"server"` 时执行 [服务端渲染](/router/web/server-rendering/)。 |
+| `unstable_useServerDataLoaders` | 使用 `web.output: "static"` 或 `"server"` 时可直接使用 [数据加载器](/router/web/data-loaders/)。 |
+| `unstable_useServerMiddleware` | [服务端中间件](/router/web/middleware/) 已可直接使用。 |
+
+将这些标志设置为 `false` 时，对应功能仍会启用。要保留带 API 路由的预渲染 HTML，请遵循 [检查服务端渲染行为](#review-server-rendering-behavior) 中的说明。
+
 ### 检查异步路由默认设置
 
 在 SDK 58 中，Web 上的异步路由在开发和生产环境中均默认启用。原生平台的默认设置不变，原生生产构建仍会同步加载路由。
@@ -55,6 +139,43 @@ SDK 58 更改了 Expo Router 构建导航状态以及与导航器集成的方式
 这会恢复同步路由加载，并支持在 Web 上使用自定义加载回退界面。现有的显式 `asyncRoutes` 设置仍优先于默认设置。有关配置选项和限制，请参阅[异步路由](/router/web/async-routes/)。
 
 升级或更改 `asyncRoutes` 后，请使用 `expo start --clear` 或 `expo export --clear` 清除 Metro 缓存。
+
+<a id="move-navigation-hooks-out-of-the-root-html" />
+
+### 将导航 Hook 移出根 HTML
+
+在 SDK 58 中，`usePathname`、`useSegments`、`useLocalSearchParams` 和 `useRouter` 等导航 Hook 已无法在 **app/+html.tsx** 的 [根 HTML](/router/web/static-rendering/#root-html) 组件中使用。请移至 **app/\_layout.tsx** 中的 [根布局](/router/basics/navigation-layouts/#root-layout)。
+
+<a id="update-router-tests" />
+
+### 更新 Router 测试
+
+在 SDK 58 中，`expo-router/testing-library` 需要 `@testing-library/react-native` 14 或更高版本。升级应用时请更新此依赖。
+
+`renderRouter` 现在返回 Promise。在渲染和调用 `testRouter` 的 `navigate`、`push`、`replace`、`back`、`setParams` 及 `dismissAll` 方法前添加 `await`，确保断言在更新完成后运行：
+
+<DiffBlock
+  raw={`diff --git a/app.test.tsx b/app.test.tsx
+--- a/app.test.tsx
++++ b/app.test.tsx
+@@ -1,9 +1,9 @@
+ import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
+ 
+-it('navigates to the profile', () => {
+-  renderRouter(['index', 'profile']);
++it('navigates to the profile', async () => {
++  await renderRouter(['index', 'profile']);
+ 
+-  testRouter.push('/profile');
++  await testRouter.push('/profile');
+ 
+   expect(screen).toHavePathname('/profile');
+ });`}
+/>
+
+将 `renderRouterAsync` 的导入和调用替换为 `renderRouter`，并保留 `await`。将已移除的 `RenderRouterAsyncOptions` 类型替换为 `RenderRouterOptions`。`testRouter.canGoBack()` 仍为同步方法。
+
+参阅 [使用 Expo Router 进行测试](/router/reference/testing/) 了解测试辅助函数，参阅 [使用 Jest 进行单元测试](/develop/unit-testing/) 了解设置步骤。
 
 ### 在组件中优先使用 `useRouter`
 
@@ -288,6 +409,73 @@ export default function EditProfile() {
 
 > **warning** 调用 `disablePrevention()` 时，请务必更新传递给 `usePreventRemove` 的布尔值。如果该值仍为 `true`，Hook 会发出警告，并且在布尔值发生变化之前不会重新启用阻止。
 
+<a id="review-the-ios-header-appearance" />
+
+### 检查 iOS 标题栏外观
+
+在 SDK 58 中，iOS 26 及更高版本上的 `Stack` 标题栏默认采用系统栏外观。标题栏采用透明的 Liquid Glass，屏幕内容延伸到标题栏下方。`headerTransparent` 的默认值为 `{ ios: true, android: false, web: false }`。在 iOS 上，该默认值仅在 Liquid Glass 可用，且屏幕未设置 `headerStyle.backgroundColor` 或 `headerBackground` 时生效。较早的 iOS 版本以及关闭 Liquid Glass 的应用均保留不透明标题栏。Android 标题栏沿用原有外观。
+
+如果内容被标题栏遮挡，请为屏幕的根 `ScrollView`、`FlatList` 或 `SectionList` 添加 `contentInsetAdjustmentBehavior="automatic"`：
+
+```tsx app/index.tsx
+import { ScrollView, Text } from 'react-native';
+
+export default function Home() {
+  return (
+    <ScrollView contentInsetAdjustmentBehavior="automatic">
+      <Text>Home</Text>
+    </ScrollView>
+  );
+}
+```
+
+如果屏幕没有滚动视图，请在选项中设置 `headerTransparent: false`。标题栏会变为不透明，屏幕内容从标题栏下方开始。请避免通过 `react-native-safe-area-context` 中的 `SafeAreaView` 将内容移至标题栏下方。它只会应用状态栏边距。标题栏透明时，内容仍在标题栏下方。标题栏不透明时，`SafeAreaView` 会添加第二层顶部边距。
+
+在 iOS 26 及更高版本上，标题栏现在使用系统字体。要保留自定义字体，请在 `headerTitleStyle`、`headerBackTitleStyle` 或 `headerLargeTitleStyle` 中设置 `fontFamily`。
+
+要在 iOS 26 及更高版本上为所有屏幕恢复以前的标题栏外观，请在根布局的顶层调用 `enableLegacyHeaderAppearance()`：
+
+```tsx app/_layout.tsx
+import { enableLegacyHeaderAppearance, Stack } from 'expo-router';
+
+enableLegacyHeaderAppearance();
+
+export default function RootLayout() {
+  return <Stack />;
+}
+```
+
+`enableLegacyHeaderAppearance()` 已弃用。未来版本将仅保留原生 iOS 标题栏外观，并移除此函数。
+
+<a id="review-native-tabs-search-activation-on-ios" />
+
+### 检查 iOS 原生标签栏的搜索激活行为
+
+在 SDK 58 中，iOS 26.1 及更高版本上设置了 `role="search"` 的 `NativeTabs.Trigger` 是原生搜索标签页。如果屏幕包含搜索栏，选择该标签页会激活其嵌套堆栈的搜索栏并弹出键盘。参阅 [标签栏搜索输入](/router/advanced/native-tabs/#tabbar-search-input) 了解设置步骤。
+
+要在选择标签页后保持搜索字段处于非激活状态，请在布局的触发器上设置 `disableAutomaticSearchActivation`：
+
+```tsx app/_layout.tsx
+import { NativeTabs } from 'expo-router/native-tabs';
+
+export default function TabLayout() {
+  return (
+    <NativeTabs>
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="search" role="search" disableAutomaticSearchActivation>
+        <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}
+```
+
+在 iOS 27 上，此属性也会取消搜索标签页的独立位置。
+
+> **warning** 如果标签页渲染期间更改 `role`，且更改之前或之后的值为 `"search"`，Expo Router 会重新挂载标签页并重置其本地状态。
+
 ## 高级迁移
 
 ### 更新 `navigation.dispatch`
@@ -319,6 +507,8 @@ export default function EditProfile() {
 />
 
 读取和延迟分发不是原子操作。如果二者之间不能发生其他导航操作，请有意识地使用 `dispatchSync(action)`。
+
+`CommonActions.reset` 所需的状态必须包含 `stale: false` 和导航器当前的 `routeNames`。参阅 [在完整状态中包含 `routeKeySeq`](#include-routekeyseq-in-complete-state)。
 
 ### 替换 `navigationKey`
 
@@ -386,6 +576,8 @@ for (const routeName of state.routeNames) {
 
 `DrawerNavigationState.default` 已移除。在组件中，请使用来自 `expo-router/drawer` 的 `useDrawerStatus` 读取抽屉是打开还是关闭。`getDrawerStatusFromState` 已弃用，现在要求将路由器的默认状态作为第二个参数。
 
+<a id="include-routekeyseq-in-complete-state" />
+
 #### 在完整状态中包含 `routeKeySeq`
 
 持久化的初始状态必须完整。每个嵌套状态都需要包含状态键、路由键、`routeKeySeq`、`routeNames`、`index` 和 `stale: false`。Expo Router 收到不完整的持久化初始状态时会抛出错误。
@@ -434,7 +626,25 @@ for (const routeName of state.routeNames) {
 +};`}
 />
 
-请将 `affectedRouteKey` 设置为此操作选中或更改的路由；它不一定是焦点路由。路由器无法处理某个操作时，请返回 `null`。
+将 `affectedRouteKey` 设为该操作选择或更改的路由，可以是未聚焦的路由。当路由器无法处理某项操作时，返回 `RouterActionHandling.Unhandled`。返回 `null` 的做法已弃用。
+
+<a id="check-handled-actions-with-isactionhandled" />
+
+#### 用 `isActionHandled` 检查已处理的操作
+
+内置路由器和通过 `extendRouter` 或 `extendRouterActions` 创建的路由器现在会在无法处理操作时返回 `RouterActionHandling.Unhandled`。旧版在此情况下返回 `null`。请将检查 `getStateForAction` 结果是否为 `null` 的代码改为调用 `isActionHandled`：
+
+<DiffBlock
+  raw={`diff --git a/custom-router.ts b/custom-router.ts
+--- a/custom-router.ts
++++ b/custom-router.ts
+@@ -1,4 +1,4 @@
+ const result = baseRouter.getStateForAction(state, action);
+-if (result === null) {
++if (!isActionHandled(result)) {
+   return result;
+ }`}
+/>
 
 #### 扩展内置路由器
 
@@ -444,6 +654,7 @@ for (const routeName of state.routeNames) {
 import {
   attachRouteState,
   extendRouter,
+  RouterActionHandling,
   StackRouter,
   type CommonNavigationAction,
   type StackActionType,
@@ -454,15 +665,11 @@ type CustomAction = {
   payload: { name: string; params?: object };
 };
 
-const CustomStackRouter = extendRouter(StackRouter, ({ baseRouter, nextKey }) => ({
-  getStateForAction(
-    state,
-    action: CommonNavigationAction | StackActionType | CustomAction,
-    config
-  ) {
+const CustomStackRouter = extendRouter(StackRouter, ({ nextKey }) => ({
+  getStateForAction(state, action: CommonNavigationAction | StackActionType | CustomAction) {
     if (action.type === 'CUSTOM-ACTION') {
       if (!state.routeNames.includes(action.payload.name)) {
-        return null;
+        return RouterActionHandling.Unhandled;
       }
 
       const route = attachRouteState(
@@ -486,12 +693,12 @@ const CustomStackRouter = extendRouter(StackRouter, ({ baseRouter, nextKey }) =>
       };
     }
 
-    return baseRouter.getStateForAction(state, action, config);
+    return RouterActionHandling.Delegate;
   },
 }));
 ```
 
-如果只需自定义 `getStateForAction`，请使用 `extendRouterActions`。其 reducer 返回 `undefined` 时会委托处理该操作。使用 `extendRouter` 覆盖 `getStateForAction` 时，请像上面一样将未处理的操作委托给 `baseRouter`。
+仅需自定义 `getStateForAction` 时，请使用 `extendRouterActions`。其 reducer 返回相同的值。用 `null` 或 `undefined` 代替 `RouterActionHandling` 值的做法已弃用，并会在开发时记录警告。
 
 #### 在适当时将路由器类型设为可选
 
@@ -534,6 +741,8 @@ const CustomStackRouter = extendRouter(StackRouter, ({ baseRouter, nextKey }) =>
 从 `expo-router` 导入基础和原生堆栈辅助函数。从对应的 `expo-router/js-stack`、`expo-router/js-tabs`、`expo-router/js-top-tabs` 或 `expo-router/native-tabs` 入口点导入特定导航器的辅助函数。
 
 对于尚无活动状态路由的声明路由，`descriptor.route` 上的 `key` 可能为 `undefined`。请更新自定义导航器代码以处理这种情况。
+
+使用 `TabRouter` 的自定义导航器需要在内容组件中调用 `unstable_useReconcileTabHistory`，以在导航状态中保存返回历史。请参阅 [标签页返回历史](/router/advanced/custom-navigators/#tab-back-history)。
 
 有关标准导航器概念，请参阅[自定义导航器](/router/advanced/custom-navigators/)。
 

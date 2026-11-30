@@ -1,0 +1,283 @@
+---
+title: MediaSession
+description: 为应用中的媒体库统一管理音频焦点、音频会话和正在播放控件的库。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-media-session'
+packageName: 'expo-media-session'
+platforms: ['android', 'ios', 'web']
+isNew: true
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { Tabs, Tab } from '~/ui/components/Tabs';
+import {
+  ConfigPluginExample,
+  ConfigPluginProperties,
+  ConfigReactNative,
+} from '~/ui/components/ConfigSection';
+
+`expo-media-session` 统一管理 Android 上的音频焦点和 iOS 上的应用音频会话，也负责两个平台上的锁屏和通知媒体控件。使用此模块的媒体库可以声明自身需求，由模块统一配置系统。同一应用中的多个媒体库由此可以共享会话。
+
+> **info** `expo-audio` 和 `expo-video` 尚未使用此模块。它们仍自行配置音频会话、音频焦点和锁屏控件。包含这些库的应用中，此模块的音频策略与保留令牌不会影响它们的播放方式。增加保留令牌会使同一会话多一个写入方。
+
+可使用 JavaScript API 设置应用级音频策略、在不同音频之间保持会话活动，并监听中断和路由变更。库作者可以使用 [原生 API](#for-library-authors)。
+
+## 安装
+
+<APIInstallSection />
+
+<a id="configuration-in-app-config" />
+
+## 在应用配置中设置
+
+如果项目使用配置插件（[持续原生生成（CNG）](/workflow/continuous-native-generation/)），可以通过内置的 [配置插件](/config-plugins/introduction/) 配置 `expo-media-session`。该插件用于设置运行时不可更改的属性，这些属性需要重新构建应用二进制文件才能生效。未采用 CNG 的应用需手动配置该库。
+
+该库在 Android 上声明了媒体播放服务，所以即使不使用插件，正在播放控件也可以工作。若要在后台继续播放音频，请添加插件。
+
+<ConfigPluginExample>
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-media-session",
+        {
+          "supportsBackgroundPlayback": true
+        }
+      ]
+    ]
+  }
+}
+```
+
+</ConfigPluginExample>
+
+<ConfigPluginProperties
+  properties={[
+    {
+      name: 'supportsBackgroundPlayback',
+      description:
+        'A boolean that determines whether audio can keep playing in the background. On Android, `true` adds the `mediaPlayback` foreground service type to the media playback service and adds the `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` permissions. On iOS, `true` adds the `audio` background mode. With `false`, Android still shows the media notification while a player owns it. It does not start a foreground service, so the system can stop playback in the background.',
+      default: 'false',
+    },
+  ]}
+/>
+
+<ConfigReactNative>
+
+在 Android 上，该库声明了媒体播放服务。若需后台播放，请在 **AndroidManifest.xml** 中添加前台服务类型和权限。清单合并器会将此条目与库的条目合并，因此请将 `android:exported` 保持为 `false`：
+
+```xml android/app/src/main/AndroidManifest.xml
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+<application>
+  <service
+    android:name="expo.modules.mediasession.service.MediaPlaybackService"
+    android:exported="false"
+    android:foregroundServiceType="mediaPlayback" />
+</application>
+```
+
+该服务读取自身声明的 `foregroundServiceType`，以确定能否在前台运行。低于 Android 10（API 级别 29）的版本没有服务类型，因此会使用应用的 `FOREGROUND_SERVICE_MEDIA_PLAYBACK` 权限。
+
+在 iOS 上，如果应用会在后台播放音频，请在 **Info.plist** 中添加 `audio` 后台模式：
+
+```xml ios/[app]/Info.plist
+<key>UIBackgroundModes</key>
+<array>
+  <string>audio</string>
+</array>
+```
+
+</ConfigReactNative>
+
+## 用法
+
+<a id="set-the-audio-policy" />
+
+### 设置音频策略
+
+音频策略作用于使用此模块的所有媒体库。省略的字段保留当前值。
+
+```tsx
+import { setAudioPolicyAsync } from 'expo-media-session';
+
+await setAudioPolicyAsync({ interruptionMode: 'doNotMix' });
+```
+
+在 iOS 上，合并后的策略无效时，Promise 会被拒绝，例如同时设置 `interruptionMode: 'duckOthers'` 和 `playsInSilentMode: false`。错误消息会指出需更改的字段。
+
+<a id="keep-the-session-active-between-sounds" />
+
+### 在不同音频之间保持会话活动
+
+最后一个库停止使用后，模块会在 1 秒后停用会话。在 iOS 的 `mixWithOthers` 模式下，会话不会自动停用。若要让会话保持活动更久，请用一个键保留会话，并用同一个键释放。例如，可以在游戏关卡的音频片段之间保留会话：
+
+```tsx
+import { holdSession, releaseSession } from 'expo-media-session';
+
+holdSession('level');
+// ...
+releaseSession('level');
+```
+
+JavaScript 运行时重新加载时，模块会释放所有保留令牌。
+
+<a id="listen-for-interruptions" />
+
+### 监听中断
+
+```tsx
+import { useEffect } from 'react';
+import { addInterruptionListener } from 'expo-media-session';
+
+export function useInterruptionLog() {
+  useEffect(() => {
+    const subscription = addInterruptionListener(event => {
+      if (event.type === 'began') {
+        console.log('Interrupted:', event.reason);
+      } else {
+        console.log('Interruption ended, can resume:', event.shouldResume);
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+}
+```
+
+事件因平台而异：
+
+- 在 Android 上，模块通过音频焦点获知中断。默认的 `mixWithOthers` 中断模式无需请求焦点。仅在其他模式下，且媒体库或保留令牌正在使用该会话时，才会调用中断监听器。原因始终为 `default`。
+- 在 Android 上，模块仅在输出设备断开连接时以 `oldDeviceUnavailable` 调用路由变更监听器。设备接入时没有通知。
+- 在 iOS 上，即使没有媒体库在使用会话，模块也可能以 `began` 调用中断监听器。
+- Web 平台不会调用这些监听器。
+
+`InterruptionReason` 和 `RouteChangeReason` 可能出现新值，因此请用默认分支处理未知值。
+
+### Web
+
+在 Web 上，`setAudioPolicyAsync` 只保存策略，保持浏览器音频行为。保留令牌没有作用。模块不会调用中断、路由变更或激活错误监听器。
+
+<a id="for-library-authors" />
+
+## 面向库作者
+
+媒体库使用 Swift 和 Kotlin API 获取会话并显示正在播放控件。只有此模块负责写入系统状态，包括 `AVAudioSession` 的类别与激活状态、Android 音频焦点、`MPNowPlayingInfoCenter`、`MPRemoteCommandCenter` 的目标，以及 Media3 会话服务。媒体库直接写入这些状态会使应用中的其他库无法正常运行。
+
+<a id="uses-and-holds" />
+
+### 使用与保留会话
+
+播放器启动时开始使用会话。调用会立即返回，模块会在后台激活会话或请求音频焦点。请在播放期间保留令牌。
+
+<Tabs>
+
+<Tab label="Kotlin">
+
+```kotlin
+val use = MediaSessionManager.get(context).beginUse("my-player", SessionRequirements(mixing = MixingRequirement.DO_NOT_MIX))
+use.awaitActivation() // A suspend function. Call it from a coroutine.
+// ...
+use.close()
+```
+
+</Tab>
+
+<Tab label="Swift">
+
+```swift
+import ExpoMediaSession
+
+let use = MediaSessionManager.shared.beginUse(client: "my-player", requirements: SessionRequirements(mixing: .doNotMix))
+try await use.activated()
+// ...
+use.end()
+```
+
+</Tab>
+
+</Tabs>
+
+- 在 Android 上，调用 `close()` 结束 `SessionUse` 或 `SessionHold`。在 iOS 上，它们在析构时结束。
+- `awaitActivation()`（Android）和 `activated()`（iOS）会等待首次激活。写入暂停时，以及 Android 延迟授予焦点期间，它们保持等待。如果激活失败或使用先结束，它们会抛出异常。
+- 使用要求只能使策略更严格。从严到宽的混音顺序为 `doNotMixPersistent`、`doNotMix`、`duckOthers` 和 `mixWithOthers`。
+- 与 JavaScript 的 `holdSession` 类似，`hold(client:)` 可以在不指定要求的情况下让会话保持活动。
+
+<a id="getting-the-session-back" />
+
+### 恢复会话
+
+- `beginUse` 和 `hold` 会激活会话并请求焦点。模块恢复写入、iOS 媒体服务重置后，以及 iOS 中断结束且可恢复播放时，也会执行这些操作。在 iOS 上，模块会先激活会话，再发送 `mediaSessionInterruptionEnded(shouldResume: true)`。
+- 在 iOS 上，应用返回前台且会话仍在使用时，模块会再次激活会话。应用挂起期间，系统可能停用会话。中断开始后，模块要等到能够重新激活会话时才会执行此操作，例如有新的使用或保留请求，或中断以 `shouldResume` 结束时。
+- 在 iOS 上，如果某项使用更改了类别，例如录制完成后，最后一项使用结束时模块会恢复策略配置。没有活动的使用时，模块仅执行这次写入和延迟停用。
+- `update` 和 `setPolicy` 会重新配置会话。在 Android 上，为正在使用的会话重新配置时，会使用新属性再次请求焦点。暂时失去焦点时，请求会等待系统恢复焦点。
+- 永久失去焦点后，只有 `beginUse` 和 `hold` 可以恢复会话。结束当前使用并开始新的使用，例如在用户按下播放按钮时。
+
+<a id="observers" />
+
+### 观察者
+
+使用 `addObserver` 添加观察者，并保留返回的 `ObserverRegistration`。每个观察者方法都有默认实现，只需实现需要处理的事件。
+
+- 观察者方法在协调器线程（Android）或协调器队列（iOS）上运行。访问 UI 或播放器状态前，请切换到自己的隔离环境。
+- `mediaSessionDucked` 和 `mediaSessionFocusLost` 仅在 Android 上触发。Swift 协议也声明了这两个方法。`mediaSessionServicesReset()` 仅适用于 iOS。
+- 每次 `mediaSessionDucked(true)` 都会恰好对应一次 `mediaSessionDucked(false)`。Swift 方法为 `mediaSessionDucked(_:)`，Kotlin 方法为 `mediaSessionDucked(isDucked)`。
+- 从一次 `mediaSessionInterruptionBegan(reason:)` 到下一次 `mediaSessionInterruptionBegan(reason:)` 之间，最多会收到一次 `mediaSessionInterruptionEnded(shouldResume:)`。永久失去焦点（`mediaSessionFocusLost(transient: false)` 和 `mediaSessionInterruptionBegan(reason:)`）可能始终收不到 `mediaSessionInterruptionEnded(shouldResume:)`。
+- 仅在仍有活动的使用且模块重新持有会话或焦点，或策略不再需要焦点（`mixWithOthers`）时，模块才会发送 `mediaSessionInterruptionEnded(shouldResume: true)`。
+- `mediaSessionSilentModeChanged(isSilent:)` 仅适用于 Android，报告原始铃声状态。请自行应用 `playsInSilentMode`。
+
+<a id="suspended-writes" />
+
+### 暂停写入
+
+`suspendWrites(reason:)` 会停止对会话的所有写入，直到调用对应的 `resumeWrites()`。暂停写入期间：
+
+- Android 不会发送焦点事件。在 `mediaSessionDidResumeWrites()` 之后，会报告一次合并后的变更。媒体服务或前台启动失败时，仍可发送 `mediaSessionDidFail(error, client)`，因为服务操作不属于会话写入。
+- iOS 仍会发送 `mediaSessionInterruptionBegan(reason:)`、`mediaSessionRouteChanged(reason:)` 和 `mediaSessionServicesReset()`。`mediaSessionInterruptionEnded(shouldResume:)` 会推迟到写入恢复时发送。由于没有写入，也不会发送 `mediaSession(didFail:client:)`。
+- 维护中断状态副本的库需要根据 `mediaSessionDidResumeWrites()` 之后的事件重建该状态。
+
+<a id="platform-differences" />
+
+### 平台差异
+
+- Android 仅在有活动的使用时发送 `mediaSessionInterruptionBegan(reason:)`。iOS 在没有活动的使用时也可能发送。
+- 在 Android 上，暂时失去焦点期间开始使用会话时，会再次请求焦点。如果系统授予焦点，中断会结束。如果延迟授予焦点，`awaitActivation()` 会等待。如果拒绝请求，模块会发送 `mediaSessionDidFail(error, client)`。在 iOS 上，该使用不会收到中断通知。
+- iOS 不会报告“应用已挂起”这一中断原因。
+
+<a id="now-playing" />
+
+### 正在播放
+
+先开始使用会话，再提供正在播放控件。收到控件提供请求时，模块会读取当前使用要求，以决定是否暂停上一持有方。在 iOS 上，系统只会为不与其他音频混音的会话显示锁屏控件。如果策略是默认的 `mixWithOthers`，请在开始使用时设置 `mixing: .doNotMix`。
+
+```swift
+let claim = MediaSessionManager.shared.offerNowPlaying(
+  player,
+  info: NowPlayingInfo(title: "Episode 12", duration: 1800, elapsedTime: 0, playbackRate: 1),
+  commands: [.play, .pause, .togglePlayPause, .seek]
+)
+// On every play, pause, seek, rate, or metadata change:
+claim.update(NowPlayingInfo(title: "Episode 12", duration: 1800, elapsedTime: 42, playbackRate: 0))
+// When the player stops:
+claim.withdraw()
+```
+
+- 播放中的请求会立即接管控件。若当前持有方已暂停，暂停中的请求也会立即接管。若当前持有方正在播放，暂停中的请求会在它下方等待，开始播放时再接管。栈中位置更低的持有方开始播放时，也会接管。暂停会保留所有权。撤回会从栈中的任意位置移除该持有方。
+- 除非生效的中断模式为 `mixWithOthers`，接管会暂停上一持有方。新持有方撤回时，只有因接管暂停的上一持有方才会恢复播放。发生中断时，要等到中断以 `shouldResume: true` 结束才恢复。如果用户在接管期间播放后又暂停该持有方，它会保持暂停。请在 `pauseForTakeover` 中调用 `update`，让模块获知暂停。
+- `pauseForTakeover` 和 `resumeAfterTakeover` 的默认实现处理 `pause` 和 `play` 命令。
+- 命令仅发送到栈顶持有方，且只发送它提供的命令类型。仅可为支持跳转的内容提供 `seek`。直播流始终不显示 `seek`。
+- 同时提供跳过和曲目命令时，iOS 会显示上一曲和下一曲。iOS 会始终对命令返回成功。
+- 模块可以随时写入正在播放状态，例如在另一持有方撤回时。请让 `isPlaying` 与最近一次更新的 `elapsedTime` 和 `playbackRate` 保持一致。
+- 持有方的回调会在协调器队列或线程上运行。在 iOS 上，模块会切换到主线程按顺序写入系统状态。
+- 在 Android 上，通过调用 `close()` 撤回 `NowPlayingClaim`。在 iOS 上，它在析构时撤回。
+- 在 Android 上，发送的 `NowPlayingInfo` 用于驱动持有方。实现 `MediaPlayerOwner` 的持有方会直接公开其 Media3 `Player`。
+
+## 接口
+
+```ts
+import * as MediaSession from 'expo-media-session';
+```
+
+<APISection packageName="expo-media-session" apiName="MediaSession" />

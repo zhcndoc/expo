@@ -1,0 +1,127 @@
+---
+title: Expo Simulators 简介
+sidebar_title: 简介
+description: 通过 CLI、REST API、AI 智能体或浏览器，在 Expo 基础设施上运行和控制远程 Android 和 iOS 模拟器。
+searchRank: 10
+---
+
+import { Cloud01Icon } from '@expo/styleguide-icons/outline/Cloud01Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
+import { NoIcon, YesIcon } from '~/ui/components/DocIcons';
+import { RelatedSkills } from '~/ui/components/RelatedSkills';
+
+**Expo Simulators** 在 Expo 基础设施上运行远程 Android 或 iOS 模拟器。你可以安装应用、查看用户界面并进行交互。无需在本地运行设备，你还可以收集截图和录屏，或分享浏览器预览。
+
+Expo Simulators 面向智能体开发，为编码智能体提供能够验证所编写代码的真实设备运行环境。智能体可修复观察到的问题，并从运行中的应用返回证据。
+
+Expo Simulators 尤其适合以下场景：
+
+- 后台或云端编码代理需要访问其沙盒中不可用的设备
+- AI 代理需要在运行中的应用中验证更改，而不只是检查源代码
+- 你需要临时且可分享的浏览器预览
+- 你需要卸载模拟器计算任务，或在远程平台上进行测试
+
+> **info** 如果你使用 Linux 或 Windows，可以通过 Expo Simulators 使用 iOS 模拟器。当计算机资源有限时也适用，因为设备运行在 Expo 基础设施上。
+
+如果本地已有所需的设备运行环境，可以继续使用 Xcode 或 Android Studio 工作流。在需要远程访问或分享访问时使用 Expo Simulators。
+
+<a id="use-expo-simulators-with-a-coding-agent" />
+
+## 通过编码智能体使用 Expo Simulators
+
+开展智能体开发时，先使用官方 Expo Simulators 技能。让编码智能体使用该技能来执行 EAS CLI 和控制工具命令。该技能涵盖访问权限检查、构建准备、会话命名和限制、远程会话、控制工具工作流、证据收集和清理。
+
+<RelatedSkills names={['eas-simulator']} />
+
+然后，代理即可完成运行时循环：
+
+1. 实现或修复代码。
+2. 检查 Expo Simulators 访问权限并准备兼容的应用构建产物。
+3. 启动远程设备，并通过 agent-device 或 Argent 驱动应用。
+4. 检查结果，如有需要则进行迭代。
+5. 返回屏幕截图、录制内容、日志或其他证据，并停止会话。
+
+### 典型设置：Cursor 云代理
+
+一种常见配置是在云端检出的项目中运行 [Cursor 云端智能体](https://cursor.com/cloud) 或其他后台编码智能体。此环境可以编辑和构建项目。要运行 iOS 模拟器，智能体可借助 Expo Simulators 技能在 Expo 基础设施上启动远程设备，并通过 agent-device 或 Argent 控制它。随后，智能体将结果返回到任务或拉取请求，你的计算机无需运行模拟器。
+
+## 工作原理
+
+Expo Simulators 工作流分为四个阶段：
+
+1. **启动会话**，可使用 EAS CLI、[REST API](/eas/simulators/reference/rest-api/) 或经过身份验证的 [会话创建链接](/eas/simulators/how-to/hand-off-a-session/#start-a-session-from-a-link)。为会话指定描述性名称，选择远程设备和会话类型，也可设置自动停止时长或空闲时限。
+2. **安装应用。** 向启动命令传入 Expo Build 构建产物、构建指纹、应用归档 URL 或 Expo Go。会话启动后，也可以通过控制工具安装本地构建产物。未指定应用来源时，会话会启动一台空白设备。
+3. **操作设备。** 使用 [agent-device](/agents/agent-device/)、[Argent](/agents/argent/) 或 [Appium](https://appium.io/docs/en/) 进行程序化控制。每个会话也提供浏览器预览。
+4. **停止会话。** 完成后显式停止会话。无人值守的非交互式会话会继续消耗用量，直到停止或达到配置的限制。
+
+EAS CLI 管理会话生命周期和连接配置。使用 REST API 可通过你自己的 HTTP 客户端管理会话。控制器提供设备操作，例如打开应用、按下按钮、输入文本、检查无障碍树以及截取屏幕截图。
+
+## 可用平台
+
+| 功能                                                           | 可用性       |
+| -------------------------------------------------------------- | ---------------------------------------------------- |
+| 远程 Android Emulator                                          | <YesIcon />  |
+| 远程 iOS Simulator                                             | <YesIcon />  |
+| 使用 agent-device 进行程序化控制                               | <YesIcon />  |
+| 使用 Argent 进行程序化控制                                     | <YesIcon />  |
+| 使用 [Appium](https://appium.io/docs/en/) 进行程序化控制       | <YesIcon />  |
+| Android 实时浏览器预览 | <YesIcon /> 从会话页面在新标签页打开 |
+| iOS 实时浏览器预览 | <YesIcon /> 从会话页面在新标签页打开 |
+| 物理设备访问                                                   | <NoIcon />   |
+| 使用 Expo Go 或开发构建，通过 Metro 实现快速刷新               | <YesIcon />  |
+
+使用 [Expo Build](/build/introduction/) 创建可安装的构建产物，使用本地设备工具操作实体设备。
+
+<a id="next-steps" />
+
+## 下一步
+
+<BoxLink
+  title="开始使用 Expo Simulators"
+  description="检查访问权限，启动第一个会话并打开仪表盘和浏览器预览。"
+  href="/eas/simulators/get-started/"
+  Icon={Cloud01Icon}
+/>
+
+<BoxLink
+  title="在远程 Android 或 iOS 模拟器上安装应用"
+  description="安装 Expo Build 构建产物、与指纹匹配的构建产物、归档文件、Expo Go 或本地构建产物。"
+  href="/eas/simulators/how-to/install-your-app/"
+  Icon={Cloud01Icon}
+/>
+
+<BoxLink
+  title="让 AI 编码智能体在远程模拟器上验证改动"
+  description="为编码智能体提供远程设备，使它能够测试改动并返回证据。"
+  href="/eas/simulators/how-to/verify-a-change-with-an-agent/"
+  Icon={Cloud01Icon}
+/>
+
+<BoxLink
+  title="Expo Simulators 支持哪些应用和框架"
+  description="将 Expo Simulators 与 Expo、React Native、原生应用、Flutter、Unity、Appium 和 Maestro 搭配使用。"
+  href="/eas/simulators/works-with/overview/"
+  Icon={Cloud01Icon}
+/>
+
+<BoxLink
+  title="Expo Simulators CLI 参考"
+  description="查看模拟器命令、标志、输出和托管的环境文件。"
+  href="/eas/simulators/reference/cli/"
+  Icon={Cloud01Icon}
+/>
+
+<BoxLink
+  title="Expo Simulators REST API"
+  description="通过 CI 或自己的 HTTP 客户端创建、查看、连接和停止会话。"
+  href="/eas/simulators/reference/rest-api/"
+  Icon={Cloud01Icon}
+/>
+
+<BoxLink
+  title="排查 Expo Simulators 问题"
+  description="解决账户不可用、会话过期、隧道断开和构建产物不正确的问题。"
+  href="/eas/simulators/troubleshooting/"
+  Icon={Cloud01Icon}
+/>

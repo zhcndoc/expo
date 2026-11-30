@@ -1,0 +1,110 @@
+---
+title: 在 CI 中运行 Expo Simulators 会话
+sidebar_title: 在 CI 中运行
+description: 使用 Expo 访问令牌，在 GitHub Actions、Expo Workflows 或其他 CI 系统中启动、使用 Expo Simulators 会话，并在完成后停止会话。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+
+CI 作业可以启动 Expo Simulators 会话、安装构建、在远程设备上运行检查并停止会话。作业使用 Expo 访问令牌进行身份验证，再使用 EAS CLI 或 REST API。CI 计算机无需 macOS 或本地模拟器。
+
+<a id="set-up-authentication" />
+
+## 设置身份验证
+
+在项目所属账户创建 [机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)。为它授予 [Developer 角色](/accounts/account-types/#manage-access) 或更高角色。Developer 是可以创建和停止会话的最低角色。将机器人的访问令牌以 `EXPO_TOKEN` 的名称存入 CI 系统的机密存储服务。
+
+CI 作业无法使用 `eas login`。EAS CLI 会从环境中读取 `EXPO_TOKEN`。
+
+<a id="write-the-job" />
+
+## 编写作业
+
+CI 作业执行以下步骤：
+
+1. 通过 `eas simulator:availability --json` 检查权限。如果 `available` 为 `false`，停止作业。
+2. 查找或创建 Android APK 或 iOS 模拟器构建产物。
+3. 使用构建产物启动会话并设置最长运行时长。
+4. 通过 `eas simulator:exec` 运行检查。
+5. 在单独的步骤中停止会话。即使先前步骤失败，该步骤也要运行。
+
+本例展示 shell 步骤的命令。按 CI 系统的作业格式添加命令。权限检查需要 `jq`：
+
+<Terminal
+  cmd={[
+    "$ npx --yes eas-cli@latest simulator:availability --json | jq -e '.available'",
+    '$ npx --yes eas-cli@latest simulator:start --platform ios --type agent-device \\',
+    '    --build-fingerprint <fingerprint-hash> \\',
+    '    --name "PR 1234 smoke test" --tag ci --tag pr-1234 \\',
+    '    --max-duration-minutes 30 --non-interactive',
+    '$ npx --yes eas-cli@latest simulator:exec npx agent-device@latest open com.example.app --platform ios',
+    '$ npx --yes eas-cli@latest simulator:exec npx agent-device@latest screenshot ./artifacts/home.png',
+  ]}
+/>
+
+即使账户无法使用 Expo Simulators，`simulator:availability` 也会以代码 0 退出。`available` 为 `false` 时，`jq -e` 会以非零代码退出，使作业在启动会话前停止。
+
+然后添加始终运行的清理步骤：
+
+<Terminal cmd={['$ npx --yes eas-cli@latest simulator:stop']} />
+
+启动命令需要包含应用配置的项目目录，并且配置须包含 Expo Services 项目 ID。运行命令前，请检出仓库。
+
+> **warning** CI 作业结束后会话仍会运行。如果未执行清理步骤，会话会持续到最长运行时长。请在 CI 中始终设置 `--max-duration-minutes`。
+
+<a id="use-the-rest-api" />
+
+## 使用 REST API
+
+CI 作业没有 Node.js 或项目源代码时，可配合 `curl` 或其他 HTTP 客户端使用 REST API：
+
+1. 调用 `POST /v2/device-run-sessions`，传入 `appId`、`platform`、`type`、应用来源及 `maxDurationMinutes`。
+2. 每五秒轮询 `GET /v2/device-run-sessions/:id`，直到 `data.status` 为 `in-progress` 且 `data.remoteConfig` 不为 `null`。请设置超时。
+3. 使用 `data.remoteConfig` 中的值连接控制工具。
+4. 在清理处理程序中调用 `POST /v2/device-run-sessions/:id/stop`，出错或超时后也要执行。
+
+参阅 [Expo Simulators REST API](/eas/simulators/reference/rest-api/)。
+
+<a id="get-a-build-in-expo-workflows" />
+
+## 在 Expo Workflows 中获取构建产物
+
+在 [Expo Workflows](/eas/workflows/introduction/) 中，预置的 `get-build` 作业可以查找符合筛选条件的已有 iOS 模拟器构建，`build` 作业可以创建构建。将构建产物传给之后启动会话的步骤。参阅 [预置作业](/eas/workflows/pre-packaged-jobs/)。
+
+关于通过智能体测试拉取请求的示例，参阅 Callstack 的 [agent-device Expo Workflows 模板](https://github.com/callstackincubator/eas-agent-device/blob/main/.eas/workflows/agent-qa-mobile.yml)。此模板在 Expo Workflows 作业中运行自身启动的模拟器。
+
+<a id="run-end-to-end-tests" />
+
+## 运行端到端测试
+
+- 要在 Expo Simulators 上运行 [e2e](/guides/using-e2e/#run-e2e-on-expo-simulators) 测试，请使用 `@e2e-dev/eas` 集成。它会为每个 e2e 工作器启动一个会话，并在运行结束时停止各会话。
+- 要运行现有 Appium 测试套件，请启动 `appium` 会话。参阅 [在远程 Android 或 iOS 模拟器上运行 Appium 测试](/eas/simulators/works-with/appium/)。
+- 要运行 Maestro 流程，参阅 [在 Expo Simulators 中使用 Maestro 流程](/eas/simulators/works-with/maestro/)。
+
+<a id="keep-secrets-out-of-ci-logs" />
+
+## 避免在 CI 日志中输出机密信息
+
+启动命令会将控制工具令牌写入 **.env.eas-simulator**，`--json` 输出也包含连接详情。避免输出该文件或将其作为 CI 产物上传。参阅 [Expo Simulators 安全性、权限和数据保留](/eas/simulators/reference/security-and-data/)。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="CI 中的会话是否需要排队？">
+
+会话可能需要等待空闲并发额度。EAS CLI 会显示会话是否在排队，排队时间不计入 15 分钟启动超时。参阅 [Expo Simulators 用量、限制和计费](/eas/simulators/reference/usage-and-billing/)。
+
+</Collapsible>
+
+<Collapsible summary="可以并行运行会话吗？">
+
+可以。为每个会话指定各自的名称和标签。`simulator:exec` 会将 shell 环境传给命令。如果项目目录的 **.env.eas-simulator** 文件包含 `EAS_SIMULATOR_SESSION_ID`，其中的值会替换已导出的连接变量。此文件仅保存一个会话，因此请为每个并行会话使用单独的项目目录副本。`simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs` 和 `simulator:control` 也接受 `--id <session-id>`。
+
+使用 `--out-config-type env` 时，启动命令会输出 shell 导出语句，并跳过写入 **.env.eas-simulator**。运行控制工具命令之前，请在作业 shell 中运行输出的 `export` 语句。导出值省略会话 ID，因此请为 `get`、`stop`、`events`、`logs` 和 `control` 传入 `--id`。项目目录中残留的 **.env.eas-simulator** 会覆盖这些导出值。请删除该文件，或在单独目录运行作业。参阅 [并行运行会话](/eas/simulators/how-it-works/agent-targeting/#run-parallel-sessions)。
+
+</Collapsible>
+
+</FAQ>

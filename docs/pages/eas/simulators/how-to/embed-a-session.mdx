@@ -1,0 +1,159 @@
+---
+title: 在自己的网页上显示 Expo Simulators 会话
+sidebar_title: 嵌入会话
+description: 在 iframe 中嵌入 Expo Simulators 会话的浏览器预览，或使用 @expo/hub-client 在自己的 React 应用中渲染设备画面。
+---
+
+import { Terminal } from '~/ui/components/Snippet';
+
+你可以在自己拥有的网页上显示运行中的 Expo Simulators 会话，例如内部工具、仪表盘或产品演示。共有两种方式：
+
+| 方法 | 网页显示的内容 | `eas simulator:start` 标志 |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------- |
+| [在 iframe 中嵌入预览](#embed-the-preview-in-an-iframe) | 预览主机提供的完整预览页面 | `--frame-ancestor <origin>` |
+| [使用 `@expo/hub-client` 渲染画面](#render-the-screen-with-expohub-client) | 在自己的 React 布局中仅显示设备屏幕 | `--cors-origin <origin>` |
+
+默认情况下，只有 expo.dev 能嵌入预览或调用预览主机的 API。两个标志都将你的网页来源添加到某个会话的允许列表。[Expo Simulators 嵌入示例](https://github.com/expo/eas-simulator-embed-example) 是展示两种方式的小型 Expo Web 应用，运行在 [simulator-embed-example.expo.app](https://simulator-embed-example.expo.app)。
+
+> **warning** 网页需要会话的预览令牌。任何可以读取网页或其网络流量的人都可以取得令牌，并用它查看和控制模拟器。请仅向有权操作设备的人员显示嵌入的会话，并为会话设置最长运行时长。
+
+<a id="choose-the-origins" />
+
+## 选择来源
+
+传入每个显示会话的网页来源。来源包括 URL 的 scheme、主机和端口，省略路径。例如，`https://tools.example.com/qa/run` 的来源是 `https://tools.example.com`。
+
+- 使用 `https`。仅对 `localhost`、`127.0.0.1` 和 `[::1]` 接受明文 `http`，以便通过本地开发服务器测试。
+- 要允许域名的所有子域，请使用通配符，例如 `https://*.example.com`。星号后至少要有两级标签，因此 Expo 会拒绝 `https://*.com`。
+- 每次传入标志只能指定一个来源。要允许更多来源，可重复传入标志，最多 10 次。
+
+EAS CLI 在创建会话前会拒绝非来源格式的值。例如，`--frame-ancestor https://tools.example.com/qa` 会返回错误，提示正确值为 `https://tools.example.com`。
+
+请在启动会话时设置来源。
+
+<a id="get-the-preview-host-url-and-token" />
+
+## 获取预览主机 URL 和令牌
+
+传入 `--frame-ancestor` 或 `--cors-origin` 时，EAS CLI 会输出带预览令牌的预览主机 URL，即使会话使用 [私有链接](/eas/simulators/how-it-works/security-model/#the-browser-preview)。在 `--json` 输出中，该值为 `remoteConfig.previewApiUrl`：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --frame-ancestor https://tools.example.com --max-duration-minutes 30 --json',
+  ]}
+/>
+
+该值使用以下格式：
+
+```text
+https://<preview-host>/?token=<preview-token>
+```
+
+对于使用私有链接的会话，`eas simulator:get` 不提供此值。请保存启动命令的输出，或通过 REST API 获取。
+
+通过 [REST API](/eas/simulators/reference/rest-api/) 创建会话时，在请求中设置 `frameAncestors` 或 `corsOrigins`。会话处于 `in-progress` 时，从 `remoteConfig` 读取 `previewApiUrl` 和 `webPreviewToken`。
+
+<a id="embed-the-preview-in-an-iframe" />
+
+## 在 iframe 中嵌入预览
+
+启动会话时，将 `--frame-ancestor` 设为你的网页来源。然后在 iframe 中加载预览主机 URL，并包含 `token` 查询参数：
+
+```html
+<iframe
+  src="https://<preview-host>/?token=<preview-token>"
+  title="Expo Simulators preview"
+  referrerpolicy="no-referrer"
+  allow="clipboard-read; clipboard-write; fullscreen"
+  style="width: 100%; height: 80vh; border: 0"></iframe>
+```
+
+首次加载时，预览主机会将 URL 中的令牌交换为 Cookie。
+
+其他网站只能嵌入预览主机 URL。将 `webPreviewUrl` 或 expo.dev 私有链接用于嵌入时会失败。
+
+<a id="render-the-screen-with-expohub-client" />
+
+## 使用 `@expo/hub-client` 渲染画面
+
+[`@expo/hub-client`](https://www.npmjs.com/package/@expo/hub-client) 提供 React 组件，可将设备画面串流到网页，并将触摸与键盘输入发回设备。在 iOS 上，还支持鼠标滚轮或触控板的滚动操作。如果只想在自己的布局中显示设备画面，可以使用此包。
+
+启动会话时，将 `--cors-origin` 设为你的网页来源：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --cors-origin https://tools.example.com --max-duration-minutes 30 --json',
+  ]}
+/>
+
+在 Web 应用中安装该包：
+
+<Terminal
+  cmd={{
+    npm: ['$ npm install @expo/hub-client'],
+    yarn: ['$ yarn add @expo/hub-client'],
+    pnpm: ['$ pnpm add @expo/hub-client'],
+    bun: ['$ bun add @expo/hub-client'],
+  }}
+/>
+
+为 `DeviceClientProvider` 提供去掉 `token` 查询参数的预览主机 URL，并单独传入令牌：
+
+```tsx
+import {
+  DeviceClientProvider,
+  DeviceScreen,
+  displayScreen,
+  useDeviceScreenClient,
+  type DevicePlatform,
+} from '@expo/hub-client';
+
+function Screen() {
+  const client = useDeviceScreenClient();
+  const screen = displayScreen(client.screen);
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: 390,
+        aspectRatio: screen ? `${screen.width} / ${screen.height}` : '9 / 19.5',
+      }}>
+      <DeviceScreen client={client} />
+    </div>
+  );
+}
+
+export function SimulatorScreen({
+  previewHostUrl,
+  token,
+  platform,
+}: {
+  previewHostUrl: string;
+  token: string;
+  platform: DevicePlatform;
+}) {
+  const baseUrl =
+    platform === 'android'
+      ? `${previewHostUrl.replace(/\/+$/, '')}/vendor/serve-emu`
+      : previewHostUrl;
+
+  return (
+    <DeviceClientProvider platform={platform} options={{ baseUrl, token, streamMode: 'webrtc' }}>
+      <Screen />
+    </DeviceClientProvider>
+  );
+}
+```
+
+- `client.status` 表示连接状态。如果一直显示 `connecting`，请检查 URL、令牌和 `--cors-origin` 值。状态为 `error` 时，说明视频流失败。错误消息位于 `client.error`。
+- `DeviceScreen` 仅在获得焦点时发送键盘输入。可点击画面或按 <kbd>Tab</kbd> 聚焦。点击也会在设备上执行一次轻点。
+- 对于 Android 会话，请按上例在预览主机 URL 中添加 `/vendor/serve-emu`。
+
+`@expo/hub-client` 使用 DOM 元素，因此仅可在 Web 上运行。
+
+<a id="use-both-methods-in-one-session" />
+
+## 在一个会话中使用两种方法
+
+可以在同一命令中传入 `--frame-ancestor` 和 `--cors-origin`。每个标志对应一种浏览器检查，请按网页使用会话的方式设置。iframe 只需要 `--frame-ancestor`，使用 `@expo/hub-client` 的网页只需要 `--cors-origin`。

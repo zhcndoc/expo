@@ -1,0 +1,104 @@
+---
+title: EAS CLI 和智能体如何选择 Expo Simulators 会话
+sidebar_title: 智能体选择会话
+description: 了解模拟器命令如何通过 .env.eas-simulator 找到活动会话，如何并行运行多个会话，以及如何确认智能体正在控制远程设备。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+
+每条 Expo Simulators 命令都需要确定要使用的会话。默认从项目目录中的 **.env.eas-simulator** 读取。此文件一次只保存一个会话。只运行一个会话时，无需传入 ID。运行多个会话时，请显式选择各会话，因为启动第二个会话会替换此文件。
+
+<a id="how-a-command-selects-its-session" />
+
+## 命令如何选择会话
+
+| 命令 | 会话选择方式 |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs` | 依次查找 `--id <session-id>`、**.env.eas-simulator** 中的 ID，以及 shell 环境中的 `EAS_SIMULATOR_SESSION_ID` |
+| `simulator:control` | ID 查找方式与 `simulator:get` 一致 |
+| `simulator:exec` | 仅使用环境中的连接详情，无需传入 ID。 |
+| `simulator:egress` | 使用 **.env.eas-simulator**。指定 `--config-type env` 时，使用 shell 环境。 |
+| agent-device 等控制工具命令 | 使用 `simulator:exec` 加载的变量 |
+
+`simulator:exec` 按以下顺序加载值：
+
+1. 加载项目的环境文件。
+2. 如果 **.env.eas-simulator** 中包含会话 ID，文件中的值会覆盖 shell 中的同名变量。`simulator:exec` 还会移除文件中未包含的连接变量，防止旧会话的值混入当前会话。
+3. 文件中没有会话 ID 时，使用你在 shell 中导出的变量。
+
+<a id="run-parallel-sessions" />
+
+## 并行运行会话
+
+同一目录中的并行会话会共享 **.env.eas-simulator**。再次运行 `simulator:start` 时会替换此文件。第一个会话仍会运行，此时 `simulator:exec` 会连接到第二个会话。
+
+要并行运行多个会话，可使用以下方法之一：
+
+- **每个会话使用独立目录。** 从项目的不同检出目录运行各会话。
+- **每个会话使用独立的 shell 变量。** 使用 `--out-config-type env` 启动各会话。命令只会输出 shell 导出语句。为每个会话在独立 shell 中导出相应的值，并确认项目中的 **.env.eas-simulator** 没有会话 ID。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --name "Checkout run A" --out-config-type env --non-interactive',
+  ]}
+/>
+
+输出的导出语句省略 `EAS_SIMULATOR_SESSION_ID`。针对每个会话运行 `simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs` 和 `simulator:control` 时，请使用 `--id`。
+
+<a id="confirm-that-the-agent-controls-the-remote-device" />
+
+## 确认智能体控制的是远程设备
+
+环境中没有远程连接详情时，agent-device 会直接使用本地模拟器，无需报告错误。截图可能看起来正常，但来自本地设备。
+
+按以下步骤确认当前设备为远程设备：
+
+1. 运行 `eas simulator:get --json`，检查 ID 是否与启动命令输出的 ID 匹配。
+2. 确认状态是 `IN_PROGRESS`。
+3. 运行 `eas simulator:exec npx agent-device@latest open <app>`，检查 **Session state** 路径在 Android 上是否以 **/home/expo/** 开头，或在 iOS 上是否以 **/Users/expo/** 开头。如果路径位于自己的主目录，说明智能体控制的是本地设备。`agent-device session state-dir` 会输出本地路径，因此请通过前面的命令确认。
+
+<a id="control-more-than-one-simulator-in-one-session" />
+
+## 在一个会话中控制多台模拟器
+
+一个 iOS 会话可以启动多台 iOS 模拟器。会话开始时会启动一台设备，默认的 agent-device 会话已绑定到该设备，因此在默认会话中使用 `--device` 会返回 `INVALID_ARGS`。要启动和控制另一台设备，请使用单独命名的 agent-device 会话。启动设备时传入 `--session <name>` 和 `--device "<name>"`，随后向用于该设备的每条命令传入 `--session <name>`。agent-device 的 `--device` 标志只接受设备名称。要通过唯一设备标识符（UDID）选择设备，请使用 `--udid <UDID>`。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest devices --platform ios',
+    '$ eas simulator:exec npx agent-device@latest boot --platform ios --session ipad --device "iPad mini (A17 Pro)"',
+    '$ eas simulator:exec npx agent-device@latest open com.apple.Preferences --platform ios --session ipad --device "iPad mini (A17 Pro)"',
+  ]}
+/>
+
+<a id="agent-identifiers" />
+
+## 智能体标识符
+
+智能体创建会话时，Expo Simulators 可以记录请求来源和智能体 ID。请求可能来自网站、EAS CLI 或 Expo Model Context Protocol（MCP）服务器。Expo Simulators 仅将这些值用于分析。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="如何确认截图来自远程设备？">
+
+运行 `eas simulator:get --json`，确认返回的会话 ID 与启动命令的输出一致，且状态为 `IN_PROGRESS`。**.env.eas-simulator** 没有连接详情时，agent-device 会自动使用本地模拟器。参阅 [确认智能体控制的是远程设备](#confirm-that-the-agent-controls-the-remote-device)。
+
+</Collapsible>
+
+<Collapsible summary="为什么新会话会显示先前的会话 ID？">
+
+**.env.eas-simulator** 包含先前的会话。EAS CLI 会输出 `Overwriting previous simulator session`，并附上停止该会话的命令。替换文件后，先前的会话仍会继续运行。
+
+</Collapsible>
+
+<Collapsible summary="两个智能体能否共享一个会话？">
+
+可以。两个智能体都可以使用相同的连接详情。同一个会话中的状态变更命令应按顺序执行，因为同时运行两个控制工具可能发生冲突。
+
+</Collapsible>
+
+</FAQ>

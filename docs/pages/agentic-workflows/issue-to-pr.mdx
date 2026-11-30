@@ -1,0 +1,440 @@
+---
+title: 使用 AI 智能体根据议题实现功能
+sidebar_title: 从问题到拉取请求
+description: 添加智能体工作流，让编码智能体实现 GitHub 议题中的需求，并发起由 Agentic CI 测试的拉取请求。
+---
+
+import { Cloud01Icon } from '@expo/styleguide-icons/outline/Cloud01Icon';
+import { Star06Icon } from '@expo/styleguide-icons/outline/Star06Icon';
+
+import { AgentPrompt } from '~/ui/components/AgentPrompt';
+import { BoxLink } from '~/ui/components/BoxLink';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+
+import { IssueToPrDiagram } from '~/scenes/eas/agentic-workflows/AgenticWorkflowDiagram';
+
+Issue to PR 是一种自动化工作流，编码智能体会根据 GitHub 议题修改代码并发起拉取请求（PR）。然后，[Agentic CI](/agentic-workflows/agentic-ci/) 会在远程 Android 或 iOS 模拟器上测试 PR。你可以在审阅 PR 时查看测试结论和证据。
+
+<a id="how-issue-to-pr-works" />
+
+## Issue to PR 的运行方式
+
+有人给议题添加 `agent` 标签时，会运行以下步骤。高亮步骤在 Expo Workflows 和 Expo Simulators 上运行：
+
+<IssueToPrDiagram />
+
+1. GitHub Action 在 Expo Workflows 上启动 Issue to PR 工作流。
+2. 编码智能体阅读议题及其评论并修改代码。
+3. 工作流将改动推送到 `agent/issue-<number>` 分支，并发起关闭该议题的 PR。
+4. Agentic CI 在 Expo Simulators 会话中测试 PR，并在 PR 上发布结论。
+
+只有能为议题添加标签的人才能启动智能体。请先阅读议题再添加标签，因为智能体会遵循议题中的文字。
+
+<AgentPrompt
+  title="使用 AI 智能体添加 Issue to PR"
+  description="将此提示粘贴到 Claude、Cursor、Codex 或其他智能体中。">
+
+```text wrap
+Add the Issue to PR workflow to my Expo project. Use https://docs.expo.dev/agentic-workflows/issue-to-pr.md as the source for each step and each file.
+
+1. Check each step on https://docs.expo.dev/agentic-workflows/setup.md, and check that the Agentic CI workflow from https://docs.expo.dev/agentic-workflows/agentic-ci.md is in the project. Do each step that is not done. Use the version of .eas/agents/run-agent.sh for the agent that I name.
+2. Create each file that the page shows, at the same path and with the same content.
+3. When a step needs a token, an account, or a choice, stop and ask me. Do not print or save a token.
+4. Run `eas workflow:validate .eas/workflows/issue-to-pr.yml`.
+5. Commit the files, but do not push them. Tell me which files you added and which commands I must run.
+```
+
+</AgentPrompt>
+
+## 设置你的项目
+
+按照 [为智能体工作流设置项目](/agentic-workflows/setup/) 的步骤完成一次项目设置，包括 [向 Expo Services 添加 GitHub 令牌](/agentic-workflows/setup/#add-a-github-token-to-expo-services)。参阅 [智能体可以做什么](/agentic-workflows/setup/#what-the-agent-can-do)，了解适用于智能体的限制。
+
+Issue to PR 需要 [Agentic CI](/agentic-workflows/agentic-ci/)，以便测试智能体发起的每个 PR。请先添加 Agentic CI。
+
+<a id="add-the-issue-to-pr-workflow" />
+
+## 添加 Issue to PR 工作流
+
+<Step label="1">
+
+<a id="add-the-github-helper" />
+
+### 添加 GitHub 辅助文件
+
+作业脚本使用此文件读取议题、发起 PR 并添加评论：
+
+```js .eas/agents/github.mjs
+import { readFile } from 'node:fs/promises';
+
+const repository = process.env.GITHUB_REPOSITORY;
+const token = process.env.GITHUB_TOKEN;
+
+if (!repository || !token) {
+  console.error(
+    'GITHUB_REPOSITORY or GITHUB_TOKEN is not set. Add both to the preview environment of the Expo Services project.'
+  );
+  process.exit(1);
+}
+
+async function request(method, path, body) {
+  const response = await fetch(`https://api.github.com${path}`, {
+    method,
+    headers: {
+      accept: 'application/vnd.github+json',
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+      'x-github-api-version': '2022-11-28',
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) {
+    throw new Error(
+      `GitHub returned ${response.status} for ${method} ${path}: ${await response.text()}\nCheck that GITHUB_TOKEN can read and write contents, issues, and pull requests in ${repository}.`
+    );
+  }
+  return response.json();
+}
+
+const repo = `/repos/${repository}`;
+const [command, ...args] = process.argv.slice(2);
+
+switch (command) {
+  case 'issue': {
+    const issue = await request('GET', `${repo}/issues/${args[0]}`);
+    const comments = await request('GET', `${repo}/issues/${args[0]}/comments?per_page=50`);
+    console.log(
+      JSON.stringify(
+        {
+          title: issue.title,
+          body: issue.body,
+          comments: comments
+            .filter(comment =>
+              ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(comment.author_association)
+            )
+            .map(comment => comment.body),
+        },
+        null,
+        2
+      )
+    );
+    break;
+  }
+  case 'comment': {
+    await request('POST', `${repo}/issues/${args[0]}/comments`, {
+      body: await readFile(args[1], 'utf8'),
+    });
+    break;
+  }
+  case 'open-pull-request': {
+    const [branch, title, bodyFile] = args;
+    const owner = repository.split('/')[0];
+    const open = await request('GET', `${repo}/pulls?state=open&head=${owner}:${branch}`);
+    if (open.length > 0) {
+      console.log(open[0].html_url);
+      break;
+    }
+    const { default_branch: base } = await request('GET', repo);
+    const pullRequest = await request('POST', `${repo}/pulls`, {
+      head: branch,
+      base,
+      title,
+      body: await readFile(bodyFile, 'utf8'),
+    });
+    console.log(pullRequest.html_url);
+    break;
+  }
+  case 'author-email': {
+    const user = await request('GET', '/user');
+    console.log(`${user.id}+${user.login}@users.noreply.github.com`);
+    break;
+  }
+  default:
+    console.error(
+      `Unknown command "${command}". Use issue, comment, open-pull-request, or author-email.`
+    );
+    process.exit(1);
+}
+```
+
+</Step>
+
+<Step label="2">
+
+<a id="add-the-job-script" />
+
+### 添加作业脚本
+
+```sh .eas/agents/make-change.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${ISSUE_NUMBER:?No issue number. Pass -F issue_number=<number>.}"
+: "${GITHUB_TOKEN:?GITHUB_TOKEN is not set. Add it to the preview environment.}"
+: "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set. Add it to the preview environment.}"
+
+PROJECT_DIR=$(pwd)
+REPO_DIR=$(git rev-parse --show-toplevel)
+APP_PATH=$(git rev-parse --show-prefix)
+WORK_DIR=/tmp/agent-change
+APP_DIR="$WORK_DIR/$APP_PATH"
+BRANCH="agent/issue-$ISSUE_NUMBER"
+GITHUB_HELPER="$PROJECT_DIR/.eas/agents/github.mjs"
+PUSH_URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+git clone --depth 1 "$PUSH_URL" "$WORK_DIR"
+git -C "$WORK_DIR" remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+ln -s "$REPO_DIR/node_modules" "$WORK_DIR/node_modules"
+printf 'node_modules\nagent-output/\n' >> "$WORK_DIR/.git/info/exclude"
+mkdir -p "$APP_DIR/agent-output"
+
+{
+  cat .eas/agents/make-change.md
+  printf '\n## Issue #%s\n\n' "$ISSUE_NUMBER"
+  node "$GITHUB_HELPER" issue "$ISSUE_NUMBER"
+} > "$APP_DIR/agent-output/prompt.md"
+
+cd "$APP_DIR"
+env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+  timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md change || true
+
+if [ -n "$(git -C "$WORK_DIR" status --porcelain -- "${APP_PATH}.eas" .github)" ]; then
+  echo "The agent changed files in .eas or .github. The job does not open a pull request." >&2
+  exit 1
+fi
+
+if [ -z "$(git status --porcelain)" ]; then
+  {
+    printf '## Issue to PR\n\nThe agent did not change any file.\n\n'
+    cat agent-output/summary.md 2> /dev/null || true
+  } > /tmp/comment.md
+  node "$GITHUB_HELPER" comment "$ISSUE_NUMBER" /tmp/comment.md
+  exit 1
+fi
+
+TITLE=$(head -n 1 agent-output/summary.md 2> /dev/null || true)
+TITLE=${TITLE:-"Change for issue #$ISSUE_NUMBER"}
+{
+  tail -n +2 agent-output/summary.md 2> /dev/null || true
+  printf '\n\nCloses #%s\n' "$ISSUE_NUMBER"
+} > /tmp/pull-request.md
+
+AUTHOR_EMAIL=$(node "$GITHUB_HELPER" author-email)
+git checkout -b "$BRANCH"
+git add -A
+git -c user.name="Expo agent" -c user.email="$AUTHOR_EMAIL" commit -m "$TITLE"
+git push --force "$PUSH_URL" "HEAD:refs/heads/$BRANCH"
+PR_URL=$(node "$GITHUB_HELPER" open-pull-request "$BRANCH" "$TITLE" /tmp/pull-request.md)
+
+printf '## Issue to PR\n\nThe agent opened %s.\n' "$PR_URL" > /tmp/comment.md
+node "$GITHUB_HELPER" comment "$ISSUE_NUMBER" /tmp/comment.md
+```
+
+脚本按以下顺序执行任务：
+
+1. 克隆默认分支，并从克隆仓库的远程 URL 中移除 GitHub 令牌。
+2. 读取议题和仓库所有者、成员及协作者的评论，然后为智能体编写提示。
+3. 从环境中移除 Expo 和 GitHub 令牌，然后在克隆仓库的应用目录中以 `change` 模式运行智能体。
+4. 如果智能体修改了 **.eas** 或 **.github** 中的文件，脚本会在发起 PR 前停止。
+5. 如果智能体未修改文件，脚本会在议题中添加说明原因的评论，然后停止。
+6. 提交改动，推送分支并发起 PR。然后在议题中添加带有 PR 链接的评论。
+
+</Step>
+
+<Step label="3">
+
+<a id="add-the-prompt" />
+
+### 添加提示
+
+作业脚本会将议题及其评论添加到此提示末尾：
+
+```md .eas/agents/make-change.md|wrap
+You make one change in this Expo project. The issue at the end of this prompt describes the change.
+
+1. Read the issue and its comments.
+2. Make the smallest change that does what the issue asks. Use the style of the code around the change.
+3. Do not add dependencies. Do not change files in .eas, .github, or node_modules.
+4. If the project has a tsconfig.json file, run `npx tsc --noEmit`. Fix each error that your change causes. Do not fix errors that were there before your change.
+5. Write the file agent-output/summary.md. Line 1 is a pull request title. Then describe the change in two to five sentences. Tell what a user sees, because Agentic CI tests that.
+
+If you cannot make the change, do not change any file. Then write line 1 of agent-output/summary.md as "No change: <reason>".
+```
+
+PR 说明来自智能体总结。Agentic CI 会测试说明中描述的内容。
+
+</Step>
+
+<Step label="4">
+
+### 添加工作流
+
+```yaml .eas/workflows/issue-to-pr.yml
+name: Issue to PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: The number of the issue that the agent works on
+        type: string
+        required: true
+
+jobs:
+  change:
+    environment: preview
+    env:
+      ISSUE_NUMBER: ${{ inputs.issue_number }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Make the change and open a pull request
+        run: bash .eas/agents/make-change.sh
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: issue-to-pr-log
+          path: /tmp/agent-change/agent-output/**/*
+```
+
+</Step>
+
+<Step label="5">
+
+<a id="add-the-github-action" />
+
+### 添加 GitHub Action
+
+议题事件需要通过 GitHub Action 触发 Expo Workflows。有人给议题添加 `agent` 标签时，此 GitHub Action 会启动 Issue to PR 工作流：
+
+```yaml .github/workflows/agent-label.yml
+name: Start the agent
+
+on:
+  issues:
+    types: [labeled]
+
+jobs:
+  start:
+    if: github.event.label.name == 'agent'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx --yes eas-cli@latest workflow:run .eas/workflows/issue-to-pr.yml --ref ${{ github.sha }} -F issue_number=${{ github.event.issue.number }} --non-interactive
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+```
+
+Action 使用 `npm ci` 安装依赖，因为 EAS CLI 会读取应用配置。如果项目使用其他包管理器，请更改此命令。例如，如果使用 Bun，可将 `npm ci` 步骤替换为以下步骤：
+
+```yaml
+- uses: oven-sh/setup-bun@v2
+- run: bun install --frozen-lockfile
+```
+
+使用 `--ref` 时，Expo Workflows 会运行 GitHub 上默认分支最新提交中的工作流，EAS CLI 无需上传项目。
+
+</Step>
+
+<Step label="6">
+
+<a id="add-the-secret-and-the-label" />
+
+### 添加 Secret 和标签
+
+GitHub Action 需要 Expo 令牌。为设置过程中创建的机器人用户再创建一个令牌，并将它添加为仓库 Secret。命令会提示输入该值：
+
+<Terminal cmd={['$ gh secret set EXPO_TOKEN']} />
+
+然后创建 `agent` 标签：
+
+<Terminal cmd={['$ gh label create agent --description "Start the coding agent"']} />
+
+</Step>
+
+<Step label="7">
+
+<a id="push-the-workflow" />
+
+### 推送工作流
+
+<Terminal
+  cmd={[
+    '$ git add .eas/agents/github.mjs .eas/agents/make-change.sh .eas/agents/make-change.md .eas/workflows/issue-to-pr.yml .github/workflows/agent-label.yml',
+    '$ git commit -m "Add Issue to PR"',
+    '$ git push',
+  ]}
+/>
+
+</Step>
+
+<a id="start-the-agent-on-an-issue" />
+
+## 启动智能体处理议题
+
+创建一个只要求实现一项小功能的议题。告诉智能体功能应放在哪里，以及用户会看到什么：
+
+<Terminal
+  cmd={[
+    '$ gh issue create --title "Add a reset button to the counter" --body "On the home screen, add a Reset button next to the counter. A tap sets the count to 0."',
+  ]}
+/>
+
+命令输出议题地址，地址末尾是议题编号。给议题添加 `agent` 标签：
+
+<Terminal cmd={['$ gh issue edit <number> --add-label agent']} />
+
+GitHub Action 会在 Expo Workflows 上启动 Issue to PR 工作流。
+
+<a id="read-the-result" />
+
+## 查看结果
+
+智能体完成后，议题会收到一条带有 PR 链接的 **Issue to PR** 评论：
+
+- PR 分支为 `agent/issue-<number>`。
+- PR 说明来自智能体总结，以 `Closes #<number>` 结尾。
+
+然后，Agentic CI 会测试 PR，并发布包含测试结论的 **Agentic CI** 评论。如果想亲自试用该功能，请在评论中选择 **在浏览器中试用此构建产物**。
+
+智能体未修改任何文件时，议题会收到说明原因的评论。如果智能体修改了 **.eas** 或 **.github** 中的文件，作业会失败，议题也不会收到评论。智能体日志可以在 Issue to PR 工作流运行中查看。Claude Code 运行器将日志保存在产物中，其他运行器将其输出到作业日志。
+
+要请求另一个版本，请修改议题内容。然后移除标签，再重新添加：
+
+<Terminal
+  cmd={[
+    '$ gh issue edit <number> --remove-label agent',
+    '$ gh issue edit <number> --add-label agent',
+  ]}
+/>
+
+<a id="next-steps" />
+
+## 下一步
+
+<BoxLink
+  title="使用 AI 智能体分诊缺陷报告"
+  description="Bug triage：编码智能体会在远程 Android 或 iOS 模拟器上复现 GitHub 议题或 TestFlight 反馈中的缺陷。"
+  href="/agentic-workflows/bug-triage/"
+  Icon={Star06Icon}
+/>
+
+<BoxLink
+  title="使用 AI 智能体测试拉取请求"
+  description="Agentic CI：编码智能体在远程 Android 或 iOS 模拟器上测试每个拉取请求，并发布测试结论和证据。"
+  href="/agentic-workflows/agentic-ci/"
+  Icon={Star06Icon}
+/>
+
+<BoxLink
+  title="在 CI 中运行 Expo Simulators 会话"
+  description="从 GitHub Actions、Expo Workflows 或其他 CI 系统启动和使用会话，结束时务必停止会话。"
+  href="/eas/simulators/how-to/run-in-ci/"
+  Icon={Cloud01Icon}
+/>

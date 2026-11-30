@@ -1,15 +1,35 @@
 ---
-title: 开始使用 EAS Workflows
+title: 开始使用 Expo Workflows
 sidebar_title: 开始使用
-description: 了解如何使用 EAS Workflows 自动化你的 React Native CI/CD 开发和发布流程。
+description: 了解如何使用 Expo Workflows 自动化你的 React Native CI/CD 开发和发布流程。
 searchRank: 10
 ---
 
+import { AgentPrompt } from '~/ui/components/AgentPrompt';
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 
-本页面将引导你创建第一个 EAS 工作流：为 Android 模拟器、iOS 模拟器、实体设备以及应用商店构建你应用的开发构建版本和生产构建版本。
+<AgentPrompt
+  title="使用 AI 智能体运行第一个工作流"
+  description="将此提示粘贴到 Claude、Cursor、Codex 或其他智能体中。">
+
+```text wrap
+Create and run my first workflow with Expo Workflows. The workflow creates development builds for Android and iOS. Use https://docs.expo.dev/eas/workflows/get-started.md as the source for each command.
+
+1. Check that EAS CLI is installed and up to date. If it is not, run `npm install -g eas-cli`.
+2. Check that I am logged in with `eas whoami`. If I am not, stop and ask me to run `eas login` or to set `EXPO_TOKEN`. Do not print a token.
+3. If .eas/workflows/build.yml does not exist, ask me to run `eas workflow:create --template build` in my terminal, because the command asks questions. Continue when the file exists.
+4. Ask me if I want to install the iOS development build on a physical device. If I do, ask me to run `eas credentials:configure-build -p ios -e development` in my terminal, because it asks me to sign in to my Apple Developer account and to register my device. Do not ask for my Apple ID or password. If I do not, remove the `ios_device_development_build` job from .eas/workflows/build.yml, because that job fails when the project has no iOS credentials.
+5. Run `eas workflow:run .eas/workflows/build.yml --non-interactive --wait --json`.
+6. If the run fails, find the failed job in the JSON output, run `eas workflow:logs <job ID> --non-interactive`, and tell me which job failed and why. Do not change credentials or eas.json without asking me.
+7. Give me the workflow run link from the command output. Tell me which commands you ran.
+8. Give me the commands from the page to install the builds on an Android Emulator or iOS Simulator, and to start the development server.
+```
+
+</AgentPrompt>
+
+本页带你通过 Expo Workflows 创建首个工作流，为 Android 和 iOS 模拟器及实体设备创建开发构建，并为应用商店创建生产构建。
 
 ## 开始使用
 
@@ -44,7 +64,7 @@ import { Step } from '~/ui/components/Step';
 
 <Terminal cmd={['$ eas workflow:create --template build']} />
 
-然后按提示操作，并在出现 `[Action requested]` 步骤时继续执行。该命令会在 **.eas/workflows/build.yml** 处生成一个工作流文件，并为你在 EAS 上构建项目进行设置。
+然后按照提示操作，并完成出现的 `[Action requested]` 步骤。命令会在 **.eas/workflows/build.yml** 生成工作流文件，并设置项目以使用 Expo Build 构建。
 
 </Step>
 
@@ -55,6 +75,8 @@ import { Step } from '~/ui/components/Step';
 <Terminal cmd={['$ eas workflow:run .eas/workflows/build.yml']} />
 
 完成后，你可以在项目的[工作流页面](https://expo.dev/accounts/[account]/projects/[projectName]/workflows)上查看工作流的运行情况。
+
+如果作业失败，可以 [从失败的作业重新运行工作流](/eas/workflows/manage-workflow-runs/#re-run-from-failed-jobs)，已成功的作业会被复用。
 
 </Step>
 
@@ -78,7 +100,7 @@ import { Step } from '~/ui/components/Step';
 
 <Terminal cmd={['$ eas workflow:create --template deploy']} />
 
-这会为自动化部署配置你的项目：它会配置 EAS Build 和 EAS Update，并设置你的应用标识符，然后将一个完整的发布工作流写入 **.eas/workflows/deploy.yml**。
+这会为自动化部署配置你的项目：它会配置 Expo Build 和 Expo Update，并设置你的应用标识符，然后将一个完整的发布工作流写入 **.eas/workflows/deploy.yml**。
 
 运行它时，工作流会为你的项目生成指纹，然后在存在原生更改时构建并提交一个新的生产构建，以便它们可供提交；或者在已存在匹配构建时发布一个空中更新，这将会立即发送给你的用户。
 
@@ -114,9 +136,11 @@ jobs:
 
 ## 更多
 
+<a id="automate-workflows-with-github-events" />
+
 ### 使用 GitHub 事件自动化工作流
 
-你可以通过向 GitHub 仓库推送提交来触发工作流。你可以按以下步骤将 GitHub 仓库连接到你的 EAS 项目：
+你可以通过向 GitHub 仓库推送提交来触发工作流。你可以按以下步骤将 GitHub 仓库连接到你的 Expo Services 项目：
 
 - 进入项目的[GitHub 设置](https://expo.dev/accounts/%5Baccount%5D/projects/%5BprojectName%5D/github)。
 - 按照界面提示安装 GitHub 应用。
@@ -146,13 +170,15 @@ jobs:
       profile: production
 ```
 
+<a id="trigger-workflows-from-app-store-connect-events" />
+
 ### 从 App Store Connect 事件触发工作流
 
 你也可以使用[`on.app_store_connect`](/eas/workflows/syntax/#onapp_store_connect)从 App Store Connect 事件触发工作流。
 
-在使用 App Store Connect 触发器之前，请先在 EAS 仪表板中配置你的 App Store Connect 连接：
+在使用 App Store Connect 触发器之前，请先在 Expo 仪表板中配置你的 App Store Connect 连接：
 
-- 打开 EAS 仪表板并选择你的项目。
+- 打开 Expo 仪表板并选择你的项目。
 - 进入**[项目设置 > 常规 > 连接](https://expo.dev/accounts/[account]/projects/[project]/settings)**。
 - 连接你的 App Store Connect 应用。
 

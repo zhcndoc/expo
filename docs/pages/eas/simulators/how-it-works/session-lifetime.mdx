@@ -1,0 +1,86 @@
+---
+title: Expo Simulators 会话的运行时长
+sidebar_title: 会话生命周期
+description: 了解 Expo Simulators 会话的最长运行时长、空闲超时、延长会话的活动以及会话停止的各种情形。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+
+Expo Simulators 会话会一直运行，直到你停止它或达到限制。**最长运行时长** 是强制停止的时间上限。可选的 **空闲超时** 会在会话持续无活动时将其停止。请为无人值守的会话设置限制，避免运行超出所需时间。
+
+<a id="maximum-duration" />
+
+## 最长运行时长
+
+Expo Simulators 仅适用于 [付费套餐](/eas/simulators/reference/usage-and-billing/#access)。会话最多运行 115 分钟。未设置时长时，会话会使用此上限。要设置更短的时长，请在 EAS CLI 中传入 `--max-duration-minutes`，或在 REST API 中传入 `maxDurationMinutes`。设置为超过 115 分钟的值会失败。
+
+会话就绪后开始计时。运行会话的作业有强制时限，为会话最长运行时长加五分钟。
+
+<a id="idle-timeout" />
+
+## 空闲超时
+
+传入 `--max-idle-time-minutes`，使会话在指定分钟数内无活动时停止。省略此标志时，会话可一直保持空闲，直至达到其他限制。
+
+| 规则 | 详情 |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 会重置计时器的活动 | agent-device、Argent 或 Appium 的控制活动。在 iOS 上，浏览器输入和某些 `simulator:control` 操作（例如启动应用和截图）也会重置计时器。 |
+| 不会重置计时器的活动 | 观看预览，或在 Android 上通过浏览器输入 |
+| `web-preview-only` 会话 | iOS 支持空闲超时。Android 上指定空闲超时会导致 Expo Simulators 拒绝创建会话。 |
+| 允许的值 | 正数，最高为会话的最长运行时长，即 `--max-duration-minutes` 的值，未设置时为 115 分钟。 |
+
+对于通过浏览器预览使用的会话，请使用最长运行时长设限。人员仅观看预览或在 Android 上操作设备时，会话可能因空闲超时而停止。
+
+<a id="ways-that-a-session-stops" />
+
+## 会话停止的情形
+
+| 事件 | 结果 |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 运行 `eas simulator:stop` 或调用 REST 停止端点 | 会话停止。停止已停止的会话也会成功。 |
+| 在保持连接的 `simulator:start` 中按 <kbd>Ctrl</kbd> + <kbd>C</kbd> | 会话停止，EAS CLI 重置 **.env.eas-simulator**。 |
+| 按会话页面上的 **停止会话** | 会话停止。 |
+| 交互式 `simulator:start` 中的出站访问客户端因错误退出 | EAS CLI 停止会话。 |
+| 会话达到最长运行时长 | 会话停止。 |
+| 会话达到空闲超时 | 会话停止。 |
+| EAS CLI 启动超时 | EAS CLI 停止会话。 |
+| 启动会话的用户被删除 | Expo Simulators 停止会话。 |
+| 作业失败 | 会话进入错误状态。 |
+
+发生以下事件时，会话 **仍会继续运行**：
+
+- 带 `--non-interactive` 或 `--json` 的启动命令返回。
+- CI 作业、HTTP 请求或智能体任务结束。
+- 第二次运行 `simulator:start` 替换了 **.env.eas-simulator**。
+- 本地出站访问客户端断开连接。代理请求会失败，会话则继续运行。
+
+<a id="dropped-controller-connections" />
+
+## 控制工具连接断开
+
+如果会话空闲后，控制工具命令返回 `ERR_NGROK_3200` 或 `Remote daemon is unavailable`，说明控制工具连接已断开。连接丢失也会清除已安装应用的状态和快照引用。请停止此会话并启动新会话，然后立即安装和操作应用。请在启动会话前创建好构建产物。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="如何让会话保持运行以便审阅？">
+
+启动会话时，将 `--max-duration-minutes` 设为审阅时间，并省略空闲超时。告知审阅人员会话何时停止。参阅 [分享正在运行的 Expo Simulators 会话或从链接启动会话](/eas/simulators/how-to/hand-off-a-session/)。
+
+</Collapsible>
+
+<Collapsible summary="能否延长正在运行的会话？">
+
+正在运行的会话时长固定。若需继续使用，请通过 EAS CLI 或 REST API 启动新会话。
+
+</Collapsible>
+
+<Collapsible summary="排队时间是否计入会话时长？">
+
+最长运行时长从会话就绪时开始计算，因此不计入排队时间。EAS CLI 的 15 分钟启动超时也不计入排队时间。有关用量，请参阅 [Expo Simulators 用量、限制和计费](/eas/simulators/reference/usage-and-billing/)。
+
+</Collapsible>
+
+</FAQ>

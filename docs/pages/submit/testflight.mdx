@@ -30,7 +30,7 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
     `submit` 配置文件中设置 `ascAppId`，以跳过创建应用记录。
   </Requirement>
   <Requirement title="生产版本">
-    TestFlight 只接受在 **eas.json** 中设置了 `"distribution": "store"` 的构建版本，该设置是 [EAS Build](/build/introduction/) `production` 配置文件的默认值。有关操作说明，请参阅[构建生产应用](/submit/ios/#build-a-production-app)。
+    TestFlight 只接受在 **eas.json** 中设置了 `"distribution": "store"` 的构建版本，该设置是 [Expo Build](/build/introduction/) `production` 配置文件的默认值。有关操作说明，请参阅[构建生产应用](/submit/ios/#build-a-production-app)。
   </Requirement>
   <Requirement title="TestFlight 应用">
     测试人员需要在其 iOS 设备上安装 [TestFlight 应用](https://apps.apple.com/us/app/testflight/id899247664)，才能安装和测试您的应用。
@@ -54,15 +54,17 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
   }}
 />
 
-上述命令会创建凭据，在 EAS Build 上运行生产版本构建，并通过 TestFlight 提交以供内部测试。这是使用 EAS CLI 一步完成构建和提交的简写方式。
+上述命令会创建凭据，在 Expo Build 上运行生产版本构建，并通过 TestFlight 提交以供内部测试。这是使用 EAS CLI 一步完成构建和提交的简写方式。
 
 </Tab>
 
 <Tab label="EAS CLI">
 
+> **info** Expo Build 和 Expo Submit 的命令均以 `eas` 开头。
+
 <Terminal cmd={['$ eas build --platform ios --auto-submit']} />
 
-[`--auto-submit`](/build/automate-submissions/) 标志会自动将完成的构建交给 EAS Submit。你也可以将构建和提交分为两个步骤。如果你已经有生产版本构建，则无需重新构建。直接提交现有构建即可：
+[`--auto-submit`](/build/automate-submissions/) 标志会自动将完成的构建交给 Expo Submit。你也可以将构建和提交分为两个步骤。如果你已经有生产版本构建，则无需重新构建。直接提交现有构建即可：
 
 <Terminal cmd={['$ eas submit --platform ios']} />
 
@@ -88,7 +90,7 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
 | 构建版本有效期            | 从上传之日起 90 天                 | 从上传之日起 90 天                                                                       |
 | 每位测试人员的设备数量   | 30                                 | 30                                                                                       |
 
-> **警告** **内部分发并不等同于内部测试**。这两个术语听起来非常相似。**EAS** [内部分发](/build/internal-distribution/)会生成一个[通过 ad hoc 或企业证书签名的构建版本](/build/internal-distribution/#overview-of-distribution-mechanisms)，该构建版本通过 URL 安装，并且仅限于已注册的唯一设备标识符（UDID）。TestFlight 内部测试需要使用 `"distribution": "store"`，并且会经过 Apple。
+> **warning** **内部分发和内部测试有不同用途**。两者名称相似。**Expo Build** 的[内部分发](/build/internal-distribution/)会生成 [ad hoc 或企业签名的构建产物](/build/internal-distribution/#overview-of-distribution-mechanisms)，通过 URL 安装，且仅限已注册唯一设备标识符（UDID）的设备。TestFlight 内部测试需要 `"distribution": "store"`，并通过 Apple 分发。
 
 ## 设置内部测试
 
@@ -244,7 +246,7 @@ Apple 会先处理构建，然后才能分发。通常需要 5 到 10 分钟，�
 
 <Collapsible summary="我需要 Mac 才能使用 TestFlight 分发应用吗？">
 
-不需要。`eas build` 和 `eas submit` 都可以在 macOS、Linux 和 Windows 上运行。构建会在 EAS Build 基础设施上运行，EAS Submit 会代表你将 **.ipa** 上传到 App Store Connect。
+不需要。`eas build` 和 `eas submit` 都可以在 macOS、Linux 和 Windows 上运行。构建会在 Expo Build 基础设施上运行，Expo Submit 会代表你将 **.ipa** 上传到 App Store Connect。
 
 </Collapsible>
 
@@ -258,7 +260,7 @@ Apple 会先处理构建，然后才能分发。通常需要 5 到 10 分钟，�
 
 这是因为他们的 App Store Connect 角色不允许执行此操作。**Developer** 或 **Marketing** 角色可以管理内部测试，但无法管理外部测试；外部测试需要 **Account Holder**、**Admin** 或 **App Manager** 角色。
 
-凭证也有相同的限制。只有 **Account Holder** 或 **Admin** 才能创建 EAS Submit 使用的 App Store Connect API 密钥。完整的权限矩阵请参阅 [Apple Developer Program 角色和权限](/app-signing/apple-developer-program-roles-and-permissions/)。
+凭证也有相同的限制。只有 **Account Holder** 或 **Admin** 才能创建 Expo Submit 使用的 App Store Connect API 密钥。完整的权限矩阵请参阅 [Apple Developer Program 角色和权限](/app-signing/apple-developer-program-roles-and-permissions/)。
 
 </Collapsible>
 
@@ -296,13 +298,13 @@ App Store Connect 正在等待你回答出口合规问题，在你回答之前�
   cmd={['$ eas submit --platform ios --groups "QA Team" --what-to-test "New onboarding flow"']}
 />
 
-`--groups` 仅接受**内部**群组名称。若要将构建添加到外部群组，请使用 EAS Workflows。
+`--groups` 仅接受**内部**群组名称。若要将构建添加到外部群组，请使用 Expo Workflows。
 
 </Collapsible>
 
 <Collapsible summary="我可以自动将构建分发到外部群组吗？">
 
-可以，使用 EAS Workflows 中预先打包的 [`testflight` 作业](/eas/workflows/pre-packaged-jobs/#testflight)。它会将构建添加到内部和外部群组，设置“What to Test”说明，并提交 Beta App Review：
+可以，使用 Expo Workflows 中预先打包的 [`testflight` 作业](/eas/workflows/pre-packaged-jobs/#testflight)。它会将构建添加到内部和外部群组，设置“What to Test”说明，并提交 Beta App Review：
 
 ```yaml .eas/workflows/testflight.yml
 jobs:

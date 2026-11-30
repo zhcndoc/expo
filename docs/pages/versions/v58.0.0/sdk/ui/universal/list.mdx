@@ -13,7 +13,7 @@ import { PlatformSpotlight, PlatformTabsGroup } from '~/ui/components/PlatformTa
 
 `List` 提供一个虚拟化的垂直行容器，通常填充 [`ListItem`](#listitem) 子元素。它提供平台原生的界面样式（分隔线、内嵌样式、下拉刷新）。`ListItem` 是一个可点击的行，带有 `leading`／`trailing`／`supportingText` 插槽。
 
-> **info** `List` 目前还不会延迟渲染行：React 会预先创建每一行，因此大型列表的挂载速度可能较慢。我们正在努力改进这一点。对于大型列表，我们推荐使用 [FlashList](https://shopify.github.io/flash-list/) 或 [Legend List](https://github.com/LegendApp/legend-list)。
+> **info** 对于大型数据集，请使用 [`List.ForEach`](#large-data-sets) 渲染列表行。它只挂载可见范围附近的行，并在列表滚动时复用这些行。
 
 ## 原生实现
 
@@ -51,12 +51,12 @@ import { PlatformSpotlight, PlatformTabsGroup } from '~/ui/components/PlatformTa
   android={{
     src: '/static/images/expo-ui/examples/universal-list-basic-android-light.webp',
     darkSrc: '/static/images/expo-ui/examples/universal-list-basic-android-dark.webp',
-    alt: 'Material 3 列表中的三种早餐食品',
+    alt: 'Three breakfast items in a Material 3 list',
   }}
   ios={{
     src: '/static/images/expo-ui/examples/universal-list-basic-ios-light.webp',
     darkSrc: '/static/images/expo-ui/examples/universal-list-basic-ios-dark.webp',
-    alt: '分组 iOS 列表中的三种早餐食品',
+    alt: 'Three breakfast items in a grouped iOS list',
   }}>
 
 ```tsx
@@ -101,12 +101,12 @@ export default function ListExample() {
   android={{
     src: '/static/images/expo-ui/examples/universal-list-slots-android-light.webp',
     darkSrc: '/static/images/expo-ui/examples/universal-list-slots-android-dark.webp',
-    alt: '一个带辅助文本和箭头的 Profile 行，上方是 Settings 行',
+    alt: 'A Profile row with a supporting line and a chevron, above a Settings row',
   }}
   ios={{
     src: '/static/images/expo-ui/examples/universal-list-slots-ios-light.webp',
     darkSrc: '/static/images/expo-ui/examples/universal-list-slots-ios-dark.webp',
-    alt: '一个带辅助文本和箭头的 Profile 行，上方是 Settings 行',
+    alt: 'A Profile row with a supporting line and a chevron, above a Settings row',
   }}>
 
 ```tsx
@@ -147,12 +147,12 @@ export default function ListItemSlotsExample() {
   android={{
     src: '/static/images/expo-ui/examples/universal-list-compound-android-light.webp',
     darkSrc: '/static/images/expo-ui/examples/universal-list-compound-android-dark.webp',
-    alt: '一个带星形图标、复合标题和辅助文本的行',
+    alt: 'A row with a star icon, a composite headline, and supporting text',
   }}
   ios={{
     src: '/static/images/expo-ui/examples/universal-list-compound-ios-light.webp',
     darkSrc: '/static/images/expo-ui/examples/universal-list-compound-ios-dark.webp',
-    alt: '一个带星形图标、复合标题和辅助文本的行',
+    alt: 'A row with a star icon, a composite headline, and supporting text',
   }}>
 
 ```tsx
@@ -189,6 +189,60 @@ export default function ListItemCompoundExample() {
 
 </ComponentExample>
 
+<a id="large-data-sets" />
+
+### 大型数据集
+
+`List.ForEach` 会为 `data` 中的每一项渲染一行。它会挂载可见范围附近的少量行，并在列表滚动时复用它们。未准备就绪的行会显示大小为 `estimatedItemSize` 的占位元素。
+
+用 `useCallback` 包裹渲染函数。复用的行在显示其他项时会保留本地状态（`useState`）。请将行状态保存在行外，或在项变化时重置状态。可在同一个 `List` 中的 `List.ForEach` 前后放置静态行。
+
+<ComponentExample
+  title="ListForEachExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/universal-list-foreach-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-list-foreach-android-dark.webp',
+    alt: '从 Contact 1 到 Contact 13 的联系人列表，可见区域下方还有更多行',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/universal-list-foreach-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-list-foreach-ios-dark.webp',
+    alt: '从 Contact 1 到 Contact 13 的联系人列表，可见区域下方还有更多行',
+  }}>
+
+```tsx
+import { useCallback } from 'react';
+import { Host, List, ListItem } from '@expo/ui';
+
+type Contact = { id: string; name: string };
+
+const CONTACTS: Contact[] = Array.from({ length: 10_000 }, (_, index) => ({
+  id: String(index),
+  name: `Contact ${index + 1}`,
+}));
+
+const keyExtractor = (contact: Contact) => contact.id;
+
+export default function ListForEachExample() {
+  const renderContact = useCallback(
+    ({ item }: { item: Contact }) => <ListItem onPress={() => {}}>{item.name}</ListItem>,
+    []
+  );
+
+  return (
+    <Host style={{ flex: 1 }}>
+      <List>
+        <List.ForEach data={CONTACTS} keyExtractor={keyExtractor}>
+          {renderContact}
+        </List.ForEach>
+      </List>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
 ### 下拉刷新
 
 传入一个 `async` `onRefresh` 处理函数。平台原生的刷新指示器会一直显示，直到返回的 promise 完成（resolve 或 reject）。
@@ -198,12 +252,12 @@ export default function ListItemCompoundExample() {
   android={{
     src: '/static/images/expo-ui/examples/universal-list-refresh-android-light.webp',
     darkSrc: '/static/images/expo-ui/examples/universal-list-refresh-android-dark.webp',
-    alt: '包含三个编号项目的列表',
+    alt: 'A list of three numbered items',
   }}
   ios={{
     src: '/static/images/expo-ui/examples/universal-list-refresh-ios-light.webp',
     darkSrc: '/static/images/expo-ui/examples/universal-list-refresh-ios-dark.webp',
-    alt: '包含三个编号项目的列表',
+    alt: 'A list of three numbered items',
   }}>
 
 ```tsx

@@ -1,14 +1,14 @@
 ---
 title: Expo Router 集成
 sidebar_title: Expo Router
-description: 通过启用 EAS Observe 的 Expo Router 集成来跟踪每个路由的渲染和交互时间。
+description: 通过启用 Expo Observe 的 Expo Router 集成来跟踪每个路由的渲染和交互时间。
 ---
 
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 
-EAS Observe 为 [Expo Router](/router/introduction/) 提供了一个可选集成，用于收集按路由标记的每路由指标（例如 `/(tabs)/sessions/[sessionId]`）。这样你就可以在仪表盘中按路由比较导航性能，而不只是查看应用整体汇总。
+Expo Observe 为 [Expo Router](/router/introduction/) 提供了一个可选集成，用于收集按路由标记的每路由指标（例如 `/(tabs)/sessions/[sessionId]`）。这样你就可以在仪表盘中按路由比较导航性能，而不只是查看应用整体汇总。
 
 ## 前提条件
 
@@ -17,7 +17,7 @@ EAS Observe 为 [Expo Router](/router/introduction/) 提供了一个可选集成
     Expo Router 集成适用于 SDK 56 及更高版本。在更早的 SDK 上，`expo-observe`
     仍会跟踪应用级指标，但不会发出按路由的导航事件。
   </Requirement>
-  <Requirement title="应用中已使用 EAS Observe">
+  <Requirement title="应用中已使用 Expo Observe">
     按照 [开始使用](/eas/observe/get-started/) 安装 `expo-observe` 并创建你的第一个
     构建。
   </Requirement>
@@ -134,6 +134,39 @@ Observe.configure({
 | `routeParams` | `object`  | 解析后的路由参数。                                                           |
 | `...`         | `any`     | 通过 `markInteractive({ params: { ... } })` 传递的任何自定义参数。           |
 
+<a id="per-route-total-blocking-time-tbt" />
+
+### 每条路由的总阻塞时间（`tbt`）
+
+> **important** 此指标为[实验功能](/more/release-statuses/#experimental)，需要 `expo-observe` 58.1.0 或更高版本。`experimental_totalBlockingTime` 选项可能在补丁版本中变更或移除。
+
+**度量内容**为派发导航操作后的 2 秒内，长任务阻塞 JavaScript 线程的总时间。长任务是占用线程超过 50 毫秒的任务，只统计超过 50 毫秒的部分。窗口结束后会以秒为单位上报此指标。参阅[结合解读导航指标](/eas/observe/reference/metrics/#reading-navigation-metrics-together)，了解如何结合 `cold_ttr` 和 `tti` 解读。
+
+此指标默认关闭。可在集成配置中启用。
+
+```tsx src/app/_layout.tsx
+import { Observe } from 'expo-observe';
+
+Observe.configure({
+  integrations: {
+    'expo-router': {
+      experimental_totalBlockingTime: true,
+    },
+  },
+});
+```
+
+此指标记录第一个界面获得焦点后由用户触发的导航，因此不包含应用启动。每个界面实例只在首次获得焦点时上报一次，且该次聚焦必须落在 2 秒窗口内。
+
+**事件参数：**
+
+| 参数          | 类型      | 描述                                                                         |
+| ------------- | --------- | ------------------------------------------------------------------------- |
+| `routeName`   | `string`  | 路由模式，例如 `/(tabs)/sessions/[sessionId]`。                              |
+| `url`         | `string`  | 导航解析后的路径名。                                                         |
+| `urlHidden`   | `boolean` | 当由于过滤了某个参数而省略 `url` 时，该值为 `true`。                         |
+| `routeParams` | `object`  | 解析后的路由参数（例如 `{ sessionId: 'abc' }`）。                            |
+
 ## 查看导航指标
 
 在仪表盘中打开你的项目，前往 [**Observe**](https://expo.dev/accounts/[account]/projects/[project]/observe)，然后选择 **Navigation** 页面。该页面会显示按路由划分的导航耗时，包括冷启动和热启动首屏渲染时间以及可交互时间。
@@ -146,7 +179,7 @@ Observe.configure({
     '$ eas observe:routes',
     '',
     '# Filter to specific metrics or routes',
-    '$ eas observe:routes --metric cold_ttr --route-name "/(tabs)/sessions/[sessionId]"',
+    '$ eas observe:routes --metric nav_cold_ttr --route-name "/(tabs)/sessions/[sessionId]"',
   ]}
 />
 
@@ -159,4 +192,4 @@ Observe.configure({
 - 只有在运行时安装了 `expo-router` 时，该集成才会激活。如果未安装，`useObserve()` 和 `ObserveRoot` 仍可正常工作，但不会发出按路由的导航指标。
 - 必须在挂载前通过 `Observe.configure({ integrations: { 'expo-router': true } })` 启用该集成。在应用挂载后再切换它会抛出错误。
 - 如果 `markInteractive()` 记录了 `Calling markInteractive on unmounted screen` 或 `No metadata available for the current screen`，说明该调用是在屏幕组件之外运行，或是在卸载之后才运行。请将调用移到屏幕组件内部的 `useEffect` 中。
-- 有关 EAS Observe 的常规问题，请参阅 [故障排查](/eas/observe/reference/troubleshooting/)。
+- 有关 Expo Observe 的常规问题，请参阅 [故障排查](/eas/observe/reference/troubleshooting/)。

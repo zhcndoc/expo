@@ -1,7 +1,7 @@
 ---
 title: 创建并运行面向 iOS 真机的云构建
 sidebar_title: iOS 真机开发构建
-description: 了解如何使用 EAS Build 为 iOS 真机设置开发构建
+description: 了解如何使用 Expo Build 为 iOS 真机设置开发构建
 hasVideoLink: true
 ---
 
@@ -13,23 +13,21 @@ import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-本章将使用 EAS Build 创建可在 iOS 真机上运行的开发构建。
+本章将使用 Expo Build 创建可在 iOS 真机上运行的开发构建。
 
 面向 iOS 真机的开发构建将以 iOS 应用安装的标准 **.ipa** 格式生成。
 
 <VideoBoxLink
   videoId="HbfWU7_o4cU"
   title="观看：创建面向 iOS 真机的开发构建"
-  description="了解如何使用 EAS Build 构建并运行 iOS 真机开发构建，包括代码签名设置。"
+  description="了解如何使用 Expo Build 构建并运行 iOS 真机开发构建，包括代码签名设置。"
 />
 
 ---
 
 <Prerequisites>
   <Requirement title="Apple Developer 帐户">
-    访问应用签名所需的[凭据](/app-signing/app-credentials/#ios)
-    。每个构建都必须进行签名，以验证应用来自受信任的提供方。EAS
-    Build 可以帮助你管理这些凭据。
+每个构建产物都需要签名以验证应用来自可信来源，因此需要获取签名所用的[凭据](/app-signing/app-credentials/#ios)。Expo Build 可管理这些凭据。
   </Requirement>
   <Requirement title="在 iOS 16 及更高版本中启用开发者模式">
     要在设备上安装开发构建，必须启用开发者模式。如果是首次启用，或当前已禁用，请参阅[启用开发者模式](/guides/ios-developer-mode/)
@@ -113,25 +111,25 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 - **What would you like your iOS bundle identifier to be?**（你希望使用什么 iOS 捆绑包标识符？）按下 <kbd>Return</kbd>，选择显示的默认值。如果尚未定义，**app.json** 中会添加 [`ios.bundleIdentifier`](/versions/latest/config/app/#bundleidentifier)。
 - **Do you want to log in to your Apple account?**（要登录 Apple 帐户吗？）由于这是首次创建开发构建，还会询问是否要 **Generate a new Apple Distribution Certificate**（生成新的 Apple Distribution Certificate）。两处都按下 <kbd>Y</kbd>。
-- **Select a device for ad hoc build**。（请选择用于 ad hoc 构建的设备）这是重要的部分，因为这正是要提前注册配置描述文件的原因。从已注册的设备中选择一台或全部设备，然后按下 return，之后即可将构建安装到这些设备上。
+- **Select devices for the ad hoc build**。这一步很重要，也是我们事先注册预置描述文件的原因。可选择一台或全部已注册的设备，按 <kbd>Return</kbd>，之后即可在这些设备上安装该构建产物。
 
 > **warning** **对于新加入或刚刚更新的 Apple Developer Program 会员资格，可能无法立即安装到刚注册的设备上。** 即使在 Expo 中注册了设备，也不会同时在 Apple 中注册。设备只有在首次创建包含该设备的构建时才会添加到 Apple。对于此类会员资格，Apple 可能需要[最多 24〜72 小时](https://developer.apple.com/help/account/reference/device-registration-updates/)来处理设备并将其添加到配置描述文件，因此包含刚注册设备的首次构建可能会失败。在这种情况下，请等待 Apple 完成处理后再次运行构建。
 
-> **info** **仅当跳过 [iOS Simulator 章节](/ja/tutorial/eas/ios-development-build-for-simulators/) 时：** 系统会询问 **iOS app only uses standard/exempt encryption?**（此 iOS 应用是否仅使用标准或豁免加密？）按下 <kbd>Y</kbd>，选择默认值。由于此应用不使用加密，**Info.plist** 文件中的 `ITSAppUsesNonExemptEncryption` 会被设置为 `NO`，从而处理在 TestFlight 或 Apple App Store 发布时的合规检查。如果发布自己的应用时使用了加密，则选择 `N`，之后即可跳过此问题。
+> **info** **仅适用于跳过了 [iOS 模拟器章节](/ja/tutorial/eas/ios-development-build-for-simulators/)的情况**。EAS CLI 会询问 **iOS app only uses standard/exempt encryption?**。按 <kbd>Y</kbd> 选择提示给出的默认值。由于示例应用未使用非豁免加密，EAS CLI 会在[应用配置](/workflow/configuration/)中添加 `ios.infoPlist.ITSAppUsesNonExemptEncryption: false`。此值用于将应用发布到 TestFlight 或 App Store 时的合规检查。如果你自己的应用使用非豁免加密，请按 <kbd>N</kbd> 并确认接下来的提示。此时 EAS CLI 会保留原有应用配置，你可在 App Store Connect 中设置加密状态。
 
-回答后，构建会进入队列，你可以通过 EAS CLI 显示的链接在 EAS 控制面板中查看进度。
+回答完后，构建将进入队列，我们可以通过 EAS CLI 提供的链接在 Expo 仪表盘中跟踪其进度：
 
 <ContentSpotlight
-  alt="EAS 控制面板中的 iOS 预览构建详情和进度"
-  src="/static/images/tutorial/eas/ios-build.png"
+  alt="Expo 控制台中的 iOS 开发构建详情和进度"
+  src="/static/images/tutorial/eas/ios-development-build-for-devices-details.webp"
   className="max-w-[800px]"
 />
 
 <Collapsible summary="构建详情页面包含哪些内容？">
 
-构建详情页面会显示构建类型、配置文件、Expo SDK 版本、应用版本、构建编号、最后一次提交的哈希值，以及启动构建的开发者或帐户所有者。
+构建详情页面显示构建类型、配置文件、环境、Expo SDK 版本、应用版本和构建编号。它也显示指纹、最近一次提交的哈希值，以及启动构建的开发者或账号所有者。
 
-在上图中，**Build artifact** 的当前状态表示构建正在进行。完成后，可以从此部分下载构建。**Logs** 中会列出 iOS 在 EAS Build 上的构建过程的各个步骤。为简洁起见，这里不介绍每个步骤的详细信息。详情请参阅 [iOS 构建过程](/build-reference/ios-builds/)。
+在上图中，**Build artifact** 的当前状态表示构建正在进行。完成后，可以从此部分下载构建。**Logs** 中会列出 iOS 在 Expo Build 上的构建过程的各个步骤。为简洁起见，这里不介绍每个步骤的详细信息。详情请参阅 [iOS 构建过程](/build-reference/ios-builds/)。
 
 </Collapsible>
 
@@ -152,8 +150,8 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 构建完成后，Build artifact 部分会更新，并显示构建已完成。
 
 <ContentSpotlight
-  alt="Build artifact 提供下载适用于 iOS 设备和模拟器的开发构建的选项"
-  src="/static/images/tutorial/eas/ios-build-artifact.png"
+  alt="Build artifact 区域提供下载 iOS 真机开发构建的选项"
+  src="/static/images/tutorial/eas/ios-development-build-for-devices-artifact.webp"
 />
 
 此部分提供 Expo Orbit 和 Install 按钮，用于在 iOS 真机上运行开发构建。
@@ -170,7 +168,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
   className="max-w-[300px]"
 />
 
-- 在 EAS 控制面板的 **Build artifact** 中点击 **Open with Orbit**。
+- 在 Expo 仪表盘中，位于 **构建产物** 下，点击 **使用 Orbit 打开**。
 
 构建安装后，Orbit 应用会在真机上启动开发构建。
 
@@ -181,8 +179,8 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 - 点击 **Install** 后，会显示包含二维码的弹出窗口。
 
 <ContentSpotlight
-  alt="Install 按钮会生成二维码，方便在 iOS 设备和模拟器上安装"
-  src="/static/images/tutorial/eas/ios-qr-code.png"
+  alt="Install 按钮生成用于在 iOS 真机上安装构建的二维码"
+  src="/static/images/tutorial/eas/ios-development-build-for-devices-qr-code.webp"
   className="max-w-[480px]"
 />
 
@@ -211,23 +209,23 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 <ContentSpotlight
   alt="iOS 设备上的开发构建启动器界面"
-  src="/static/images/tutorial/eas/ios-dev-build-01.jpg"
+  src="/static/images/tutorial/eas/ios-development-build-for-devices-launcher.webp"
   className="max-w-[240px]"
 />
 
 - 同时登录 EAS CLI 和开发构建，以使用帐户同步功能。你已经登录 EAS CLI，因此接下来需要通过开发构建的 UI 登录。
 
 <ContentSpotlight
-  alt="iOS 设备上用于登录 Expo 帐户的模态窗口"
-  src="/static/images/tutorial/eas/ios-dev-build-02.jpg"
+  alt="iOS 设备上用于登录 Expo 账号的弹窗"
+  src="/static/images/tutorial/eas/ios-development-build-for-devices-login.webp"
   className="max-w-[240px]"
 />
 
-- 点击 **Fetch development servers**，然后从 Development servers 列表中选择正在运行的服务器。
+- 从 **Development servers** 下的列表中选择正在运行的服务器。
 
 <ContentSpotlight
-  alt="获取开发服务器以建立连接"
-  src="/static/images/tutorial/eas/ios-dev-build-03.jpg"
+  alt="Development servers 列表中的开发服务器"
+  src="/static/images/tutorial/eas/ios-development-build-for-devices-dev-servers.webp"
   className="max-w-[240px]"
 />
 
@@ -239,7 +237,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
   name="EAS_TUTORIAL"
   currentChapterSlug="/tutorial/eas/ios-development-build-for-devices"
   chapterTitle="第 4 章：创建并运行面向 iOS 真机的云构建"
-  summary="我们使用 EAS Build 创建并运行了可在 iOS 真机上使用的开发构建。"
+  summary="我们使用 Expo Build 创建并运行了可在 iOS 真机上使用的开发构建。"
   nextChapterDescription="下一章将学习如何配置 app config，以便在一台设备上安装多个应用变体。"
   nextChapterTitle="配置多个应用变体"
   nextChapterLink="/ja/tutorial/eas/multiple-app-variants/"

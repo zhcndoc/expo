@@ -1,7 +1,7 @@
 ---
-title: 使用 EAS Submit 提交到 Apple App Store
+title: 使用 Expo Submit 提交到 Apple App Store
 sidebar_title: 提交到 Apple App Store
-description: 了解如何使用 EAS Submit 将您的 iOS 应用提交到 Apple App Store。
+description: 了解如何使用 Expo Submit 将您的 iOS 应用提交到 Apple App Store。
 ---
 
 import { AppleAppStoreIcon } from '@expo/styleguide-icons/custom/AppleAppStoreIcon';
@@ -13,7 +13,7 @@ import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 import { CODE } from '~/ui/components/Text';
 
-[EAS Submit](/deploy/submit-to-app-stores/) 是将你的 iOS 应用上传到 Apple App Store 的推荐方式。`eas submit` 命令在你的计算机上和 CI/CD 环境中的工作方式相同。[EAS Workflows](/eas/workflows/introduction/) 是在构建完成后自动运行该命令的最简单方式。EAS Submit 支持 macOS、Linux 和 Windows，因此你无需 Mac 即可发布 iOS 构建版本。
+[Expo Submit](/deploy/submit-to-app-stores/) 是将你的 iOS 应用上传到 Apple App Store 的推荐方式。`eas submit` 命令在你的计算机上和 CI/CD 环境中的工作方式相同。[Expo Workflows](/eas/workflows/introduction/) 是在构建完成后自动运行该命令的最简单方式。Expo Submit 支持 macOS、Linux 和 Windows，因此你无需 Mac 即可发布 iOS 构建版本。
 
 ## 前置条件
 
@@ -50,7 +50,7 @@ import { CODE } from '~/ui/components/Text';
 
 ## 构建生产应用
 
-你需要一个用于提交的生产 **.ipa** 文件。使用 [EAS Build](/build/introduction/) 创建一个：
+你需要一个用于提交的生产 **.ipa** 文件。使用 [Expo Build](/build/introduction/) 创建一个：
 
 <Terminal cmd={['$ eas build --platform ios --profile production']} />
 
@@ -63,6 +63,8 @@ import { CODE } from '~/ui/components/Text';
 <Terminal cmd={['$ eas submit --platform ios']} />
 
 该命令会引导你选择构建版本，首次运行时会提示你输入 Apple ID，并将二进制文件上传到 App Store Connect。构建版本处理完成后会显示在 [TestFlight](/submit/testflight/) 中（通常需要 10-15 分钟）。要发布到生产环境，请登录 [App Store Connect](https://appstoreconnect.apple.com/)，然后提交构建版本以供 App 审核。
+
+<a id="configure-a-submission-profile" />
 
 ### 配置提交配置文件
 
@@ -99,22 +101,24 @@ import { CODE } from '~/ui/components/Text';
 
 ### 一步完成构建和提交
 
-向 `eas build` 传递 `--auto-submit`，即可自动将完成的构建交给 EAS Submit：
+向 `eas build` 传递 `--auto-submit`，即可自动将完成的构建交给 Expo Submit：
 
 <Terminal cmd={['$ eas build --platform ios --auto-submit']} />
 
 详情请参阅[自动化提交](/build/automate-submissions/)。
 
-## 使用 EAS Workflows 自动化
+<a id="automate-with-expo-workflows" />
 
-[EAS Workflows](/eas/workflows/introduction/) 在 EAS 基础设施上运行相同的提交步骤，可由 git push 触发，也可以通过 CLI 手动运行。首先，配置 App Store Connect API Key，以便工作流能够以非交互方式向 Apple 进行身份验证：
+## 使用 Expo Workflows 自动化
+
+[Expo Workflows](/eas/workflows/introduction/) 在 Expo 基础设施上运行相同的提交步骤，可由 Git 推送触发或从 CLI 手动运行。首先配置 App Store Connect API 密钥，使工作流能够以非交互方式向 Apple 验证身份。
 
 <Terminal cmd={['$ eas credentials --platform ios']} />
 
 1. 选择 `production` 构建配置。
 2. 使用你的 Apple Developer 帐户登录，并按照提示操作。
 3. 选择 **App Store Connect：管理 API Key**。
-4. 选择 **设置项目以使用 API Key 进行 EAS Submit**。
+4. 选择 **设置项目以使用 API Key 进行 Expo Submit**。
 
 <Collapsible summary="更希望使用你自己的凭据？">
 
@@ -155,6 +159,8 @@ jobs:
 
 请参阅[工作流示例指南](/eas/workflows/examples/introduction/)，了解更多模式。
 
+<a id="use-other-cicd-services" />
+
 ## 使用其他 CI/CD 服务
 
 您可以从任何 CI/CD 服务运行 `eas submit`，例如 GitHub Actions、GitLab CI 等：
@@ -163,9 +169,17 @@ jobs:
 
 这需要使用[个人访问令牌](/accounts/programmatic-access/#personal-access-tokens)向您的 Expo 账户进行身份验证。在 CI 服务中设置 `EXPO_TOKEN` 环境变量，这样 `eas submit` 就可以以非交互方式运行。
 
+使用 `--non-interactive` 时，`eas submit` 和 `eas build --auto-submit` 无法提示你输入 App Store Connect API 密钥。如果没有提供自己的凭据，命令会使用分配给应用的密钥。应用没有密钥时，命令会报以下错误。
+
+```text
+App Store Connect API Keys cannot be set up in --non-interactive mode.
+```
+
+要修复此问题，请按[使用 Expo Workflows 自动提交](#automate-with-expo-workflows)中的说明为应用分配密钥，或提供自己的凭据。非交互模式还要求提交配置文件中包含 [`ascAppId`](#configure-a-submission-profile)。
+
 ## 手动备用方案
 
-如果 EAS Submit 暂时不可用，你可以使用 Mac 上的 Xcode 手动上传到 Apple App Store。
+如果 Expo Submit 暂时不可用，你可以使用 Mac 上的 Xcode 手动上传到 Apple App Store。
 
 <BoxLink
   title="使用 Xcode 手动提交 iOS 应用"

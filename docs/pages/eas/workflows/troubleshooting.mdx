@@ -1,15 +1,21 @@
 ---
-title: EAS 工作流故障排查
+title: 排查 Expo Workflows 问题
 sidebar_title: 故障排查
-description: 了解如何诊断并修复运行 EAS 工作流时的常见问题。
+description: 了解如何诊断并解决运行 Expo Workflows 时遇到的常见问题。
 ---
 
 import { FAQ } from '~/ui/components/FAQ';
 import { Terminal } from '~/ui/components/Snippet';
 
-此页面列出了常见的 EAS Workflows 失败模式以及如何修复它们。如果某个工作流没有启动，或者某个作业失败，请先查看你项目的 [workflows 页面](https://expo.dev/accounts/[account]/projects/[projectName]/workflows) 上该工作流运行的详情页。这里会显示每个作业的状态、日志和错误。
+此页面列出了常见的 Expo Workflows 失败模式以及如何修复它们。如果某个工作流没有启动，或者某个作业失败，请先查看你项目的 [workflows 页面](https://expo.dev/accounts/[account]/projects/[projectName]/workflows) 上该工作流运行的详情页。这里会显示每个作业的状态、日志和错误。
+
+如果临时错误导致任务失败，可以[从失败的任务重新运行工作流](/eas/workflows/manage-workflow-runs/#re-run-from-failed-jobs)，以复用成功的任务及其输出。
+
+如果日志里找不到失败原因，可以[在执行器上打开 SSH 会话](/eas/workflows/debug-with-ssh/)并检查该任务。
 
 <FAQ>
+
+<a id="validate-the-workflow-file" />
 
 ## 验证工作流文件
 
@@ -25,8 +31,8 @@ import { Terminal } from '~/ui/components/Snippet';
 
 如果带有 [`on` 触发器](/eas/workflows/syntax/#on) 的工作流始终未启动，请检查以下内容：
 
-- **GitHub 连接**：`push`、`pull_request` 和 `ref_delete` 等触发器要求你的 EAS 项目已[关联到 GitHub 仓库](/eas/workflows/get-started/#automate-workflows-with-github-events)。
-- **工作流文件位置和 ref**：文件必须位于 **.eas/workflows** 目录中。对于 `push` 和 `pull_request` 事件，EAS 会从触发提交中读取工作流文件，因此该文件必须存在于该分支上。对于 `schedule` 和 `ref_delete` 事件，EAS 会从默认分支读取工作流文件。
+- **GitHub 连接**：`push`、`pull_request` 和 `ref_delete` 等触发器要求你的 Expo Services 项目已[关联到 GitHub 仓库](/eas/workflows/get-started/#automate-workflows-with-github-events)。
+- **工作流文件位置和引用**。文件必须位于 **.eas/workflows** 目录内。对于 `push` 和 `pull_request` 事件，Expo Workflows 从触发运行的提交读取工作流文件，因此文件必须存在于该分支。对于 `schedule` 和 `ref_delete` 事件，Expo Workflows 从默认分支读取文件。
 - **触发器筛选条件**：`branches`、`tags`、`paths`、`types` 和 `labels` 筛选条件必须与事件匹配。例如，`on.push.branches: ['main']` 会忽略对其他所有分支的推送。
 - **提交消息跳过标记**：由 `push` 和 `pull_request` 事件触发的运行，在提交消息包含 `[eas skip]`、`[skip eas]` 或 `[no eas]` 时会被跳过。
 - **计划工作流**：`on.schedule` 工作流仅从仓库的默认分支运行，使用 GMT 时区运行，并且在高负载期间可能会延迟。
@@ -39,9 +45,9 @@ import { Terminal } from '~/ui/components/Snippet';
 
 ## 环境变量为空或缺失
 
-[EAS 环境变量](/eas/environment-variables/)作用域限定于某个环境：`production`、`preview` 或 `development`。某个作业只能看到由其 [`environment` 键](/eas/workflows/syntax/#jobsjob_idenvironment)所设置的环境中的变量，该键默认值为 `production`。如果作业中的某个变量为空，请确认该变量存在于作业所使用的环境中，或者将作业的 `environment` 设置为与变量定义所在的环境一致。
+[Expo Services 环境变量](/eas/environment-variables/)按环境划分，环境包括 `production`、`preview` 和 `development`。任务仅能读取其 [`environment` 键](/eas/workflows/syntax/#jobsjob_idenvironment)指定的环境中的变量，默认环境为 `production`。如果任务读取到空值，请检查变量是否存在于任务使用的环境，或调整任务的 `environment` 以匹配变量所在环境。
 
-另请注意，[`env` 键](/eas/workflows/syntax/#jobsjob_idenv)不适用于 `apple-device-registration-request`、`branch-delete`、`doc`、`get-build`、`github-comment`、`require-approval` 和 `slack` 作业。
+[`env` 键](/eas/workflows/syntax/#jobsjob_idenv)无法用于 `apple-device-registration-request`、`branch-delete`、`doc`、`email`、`get-build`、`github-comment`、`require-approval`、`slack` 和 `update-rollout` 任务。
 
 </FAQ>
 

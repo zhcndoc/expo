@@ -22,7 +22,29 @@ import { ASSETS, Box } from '~/ui/components/Authentication';
 
 大多数提供方使用 [OAuth 2](https://oauth.net/2/) 标准进行安全身份验证和授权。在授权码授权流程中，身份提供方会返回一个一次性代码。然后使用该代码换取用户的访问令牌。
 
-由于[你的客户端应用代码不是安全存储密钥的地方](https://reactnative.dev/docs/security#storing-sensitive-info)，因此有必要在服务器中交换授权码，例如通过 [API 路由](/router/web/api-routes) 或 [React Server Components](/guides/server-components)。这将允许你安全地存储和使用客户端密钥，以访问提供方的令牌端点。
+[客户端应用代码不适合保存机密值](https://reactnative.dev/docs/security#storing-sensitive-info)。如果服务商要求客户端密钥，请在服务端交换授权码，例如使用 [API 路由](/router/web/api-routes)或 [React Server Components](/guides/server-components)。服务端保存客户端密钥，并将它发给服务商的令牌端点。
+
+使用 [`AuthSession.exchangeCodeAsync()`](/versions/latest/sdk/auth-session/#authsessionexchangecodeasyncconfig-discovery) 将 `code` 换为访问令牌。如果服务商接受无需客户端密钥的 PKCE（授权码交换证明密钥），可在应用内交换授权码。请查阅服务商的文档，确认是否需要客户端密钥。将 `request.codeVerifier` 传给 `extraParams.code_verifier`。下面的 Okta 示例在应用内使用 PKCE 交换授权码。
+
+```tsx
+import { exchangeCodeAsync } from 'expo-auth-session';
+
+if (request?.codeVerifier) {
+  const tokenResponse = await exchangeCodeAsync(
+    {
+      clientId: 'CLIENT_ID',
+      code,
+      redirectUri,
+      extraParams: {
+        code_verifier: request.codeVerifier,
+      },
+    },
+    discovery
+  );
+
+  const accessToken = tokenResponse.accessToken;
+}
+```
 
 ## 示例
 
@@ -51,11 +73,11 @@ import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri, useAuthRequest } from 'expo-auth-session';
 import { Button } from 'react-native';
 
-/* @info **仅限 Web：** 这个方法应在 web 上身份验证弹窗重定向到的页面中调用，它将确保身份验证被正确完成。在原生端这不会执行任何操作。 */
+/* @info **Web only:** This method should be invoked on the page that the auth popup gets redirected to on web, it'll ensure that authentication is completed properly. On native this does nothing. */
 WebBrowser.maybeCompleteAuthSession();
 /* @end */
 
-// 端点
+// Endpoint
 const discovery = {
   authorizationEndpoint: 'https://github.com/login/oauth/authorize',
   tokenEndpoint: 'https://github.com/login/oauth/access_token',
@@ -68,7 +90,7 @@ export default function App() {
       clientId: 'CLIENT_ID',
       scopes: ['identity'],
       redirectUri: makeRedirectUri({
-        /* @info 要使用的 URI `[scheme]://`。如果未定义，则会改用你 app.json 或 app.config.js 中的 `scheme` 属性。 */
+        /* @info The URI `[scheme]://` to be used. If undefined, the `scheme` property of your app.json or app.config.js will be used instead. */
         scheme: 'your.app'
         /* @end */
       }),
@@ -78,7 +100,7 @@ export default function App() {
 
   useEffect(() => {
     if (response?.type === 'success') {
-      /* @info 在服务器中将代码交换为访问令牌。 */
+      /* @info GitHub requires a client secret, so exchange the code for an access token on your server. */
       const { code } = response.params;
       /* @end */
     }
@@ -86,12 +108,12 @@ export default function App() {
 
   return (
     <Button
-      /* @info 在请求异步加载完成之前禁用按钮。 */
+      /* @info Disable the button until the request is loaded asynchronously. */
       disabled={!request}
       /* @end */
       title="Login"
       onPress={() => {
-        /* @info 在用户交互中提示用户进行身份验证，否则 web 浏览器会阻止它。 */
+        /* @info Prompt the user to authenticate in a user interaction or web browsers will block it. */
         promptAsync();
         /* @end */
       }}
@@ -118,17 +140,17 @@ export default function App() {
 ```tsx Okta Auth Example
 import { useEffect } from 'react';
 import * as WebBrowser from 'expo-web-browser';
-import { makeRedirectUri, useAuthRequest, useAutoDiscovery } from 'expo-auth-session';
+import { exchangeCodeAsync, makeRedirectUri, useAuthRequest, useAutoDiscovery } from 'expo-auth-session';
 import { Button, Platform } from 'react-native';
 
-/* @info **仅限 Web：** 这个方法应在 web 上身份验证弹窗重定向到的页面中调用，它将确保身份验证被正确完成。在原生端这不会执行任何操作。 */
+/* @info **Web only:** This method should be invoked on the page that the auth popup gets redirected to on web, it'll ensure that authentication is completed properly. On native this does nothing. */
 WebBrowser.maybeCompleteAuthSession();
 /* @end */
 
 export default function App() {
-  // 端点
+  // Endpoint
   const discovery = useAutoDiscovery('https://<OKTA_DOMAIN>.com/oauth2/default');
-  // 请求
+  // Request
   const [request, response, promptAsync] = useAuthRequest(
     {
       clientId: 'CLIENT_ID',
@@ -141,21 +163,37 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (response?.type === 'success') {
-      /* @info 在服务器中将代码交换为访问令牌。 */
-      const { code } = response.params;
-      /* @end */
+    async function getAccessToken() {
+      if (response?.type === 'success' && request?.codeVerifier && discovery) {
+        const { code } = response.params;
+        /* @info Exchange the authorization code for an access token. Providers that require a client secret must do this on a server. */
+        const tokenResponse = await exchangeCodeAsync(
+          {
+            clientId: 'CLIENT_ID',
+            code,
+            redirectUri: request.redirectUri,
+            extraParams: {
+              code_verifier: request.codeVerifier,
+            },
+          },
+          discovery
+        );
+        const accessToken = tokenResponse.accessToken;
+        /* @end */
+      }
     }
-  }, [response]);
+
+    getAccessToken();
+  }, [response, request, discovery]);
 
   return (
     <Button
-      /* @info 在请求异步加载完成之前禁用按钮。 */
+      /* @info Disable the button until the request is loaded asynchronously. */
       disabled={!request}
       /* @end */
       title="Login"
       onPress={() => {
-        /* @info 在用户交互中提示用户进行身份验证，否则 web 浏览器会阻止它。 */
+        /* @info Prompt the user to authenticate in a user interaction or web browsers will block it. */
         promptAsync();
         /* @end */
       }}

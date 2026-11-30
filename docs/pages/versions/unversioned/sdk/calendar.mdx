@@ -108,16 +108,16 @@ import {
 ## 用法
 
 ```jsx
-import * as Calendar from 'expo-calendar';
+import { Calendar, EntityTypes } from 'expo-calendar';
 import { useEffect } from 'react';
 import { StyleSheet, View, Text, Button } from 'react-native';
 
 const BasicUsage = () => {
   useEffect(() => {
     (async () => {
-      const { status } = await Calendar.requestCalendarPermissions();
+      const { status } = await Calendar.requestPermissions();
       if (status === 'granted') {
-        const calendars = Calendar.getCalendars(Calendar.EntityTypes.EVENT);
+        const calendars = await Calendar.getAll(EntityTypes.EVENT);
         console.log('Here are all your calendars:');
         console.log(JSON.stringify(calendars));
       }
@@ -126,17 +126,17 @@ const BasicUsage = () => {
 
   return (
     <View style={styles.container}>
-      <Text>日历模块示例</Text>
-      <Button title="创建一个新日历" onPress={createCalendar} />
+      <Text>Calendar Module Example</Text>
+      <Button title="Create a new calendar" onPress={createCalendar} />
     </View>
   );
 };
 
 async function createCalendar() {
-  const newCalendar = await Calendar.createCalendar({
+  const newCalendar = await Calendar.create({
     title: 'Expo Calendar',
     color: 'blue',
-    entityType: Calendar.EntityTypes.EVENT,
+    entityType: EntityTypes.EVENT,
   });
   console.log(`Your new calendar: ${JSON.stringify(newCalendar)}`);
 }
@@ -151,19 +151,48 @@ const styles = StyleSheet.create({
 });
 ```
 
+<a id="storing-your-apps-metadata-with-extended-properties" />
+
+## 使用扩展属性保存应用元数据
+
+在 Android 上，日历事件可通过扩展属性保存应用自己的数据。借此可以识别应用创建的事件，避免删除其他人创建的事件：
+
+```ts
+const [calendar] = await Calendar.getAll(EntityTypes.EVENT);
+
+const event = await calendar.createEvent({
+  title: 'Team sync',
+  startDate: new Date(),
+  endDate: new Date(),
+});
+
+await event.setExtendedProperty('private:my-app-id', 'a4f1c2');
+
+const properties = await event.getExtendedProperties();
+// [{ name: 'private:my-app-id', value: 'a4f1c2' }]
+```
+
+这些方法读写 `CalendarContract.ExtendedProperties`，需要遵守两项约束：
+
+- 对于归属于 Google 账户的日历，名称必须以 `private:` 或 `shared:` 开头。以 `private:` 开头的名称仅供该账户读取，以 `shared:` 开头的名称则与事件的受邀者共享。名称和值还必须符合 [Google 扩展属性指南](https://developers.google.com/workspace/calendar/api/guides/extended-properties) 中的长度限制。Google Calendar 的同步适配器会在下一次同步时丢弃或截断不合规的内容，因此 `setExtendedProperty` 会抛出异常，避免值之后消失或变化。这些规则由该适配器实施，其他账户的日历可以接受任意名称。
+- 使用 `setExtendedProperty` 和 `deleteExtendedProperty` 时，事件必须属于关联了账户的日历。日历提供程序仅接受该账户的同步适配器对该表写入的数据。使用 `getExtendedProperties` 读取时无需账户。
+
+使用 `deleteExtendedProperty` 删除的名称仍会以空值保留在 Google Calendar 服务器上，并继续计入事件允许的属性数量。请复用名称，避免为每条记录创建新名称。
+
+> **info** 扩展属性仅适用于 Android。在 iOS 上，请写入事件的 `url` 属性。
+
 ## API
 
 ```js
-import * as Calendar from 'expo-calendar';
+import { Calendar, CalendarEvent } from 'expo-calendar';
 ```
 
 除非另有说明，所有日期都以 ISO 8601 格式返回。
 
 <APISection
   packageName="expo-calendar"
-  apiName="Calendar"
   headersMapping={{
-    systemProvidedUI: '启动系统提供的日历对话框',
+    systemProvidedUI: 'Launching system-provided calendar dialogs',
   }}
 />
 
@@ -179,7 +208,7 @@ import * as Calendar from 'expo-calendar';
 
 ### iOS
 
-如果只想添加事件而不读取现有的日历数据，请在[配置插件](#configuration-in-app-config)中启用 `writeOnlyAccess` 选项，并通过向 [`requestCalendarPermissions`](#calendarrequestcalendarpermissionswriteonly) 传入 `true` 来请求仅写入权限。对于 [`ExpoCalendar.createEvent`](#createeventdetails) 等方法，这样的权限就足够了。读取日历数据的方法，例如 [`getCalendars`](#calendargetcalendarsentitytype)、[`listEvents`](#calendarlisteventscalendars-startdate-enddate) 或 [`presentPicker`](#calendarpresentpicker)，则需要完整的日历访问权限。
+如果只想添加事件而不读取现有的日历数据，请在[配置插件](#configuration-in-app-config)中启用 `writeOnlyAccess` 选项，并通过向 [`Calendar.requestPermissions`](#requestpermissionswriteonly) 传入 `true` 来请求仅写入权限。对于 [`calendar.createEvent`](#createeventdetails) 等方法，这样的权限就足够了。读取日历数据的方法，例如 [`Calendar.getAll`](#getallentitytype)、[`CalendarEvent.list`](#listcalendars-startdate-enddate) 或 [`Calendar.presentPicker`](#presentpicker)，则需要完整的日历访问权限。
 
 该库使用以下用途说明键：
 

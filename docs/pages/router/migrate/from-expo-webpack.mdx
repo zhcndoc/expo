@@ -179,33 +179,39 @@ Workbox 没有 Metro 集成，但由于 Workbox 不需要打包器的核心功�
 接下来，为应用创建一个根 HTML 文件，并添加 service worker 注册脚本：
 
 ```tsx src/app/+html.tsx
-import { ScrollViewStyleReset } from 'expo-router/html';
+import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
-// 此文件仅用于 web，并用于在静态渲染期间为每个
-// Web 页面配置根 HTML。
-// 这个函数的内容只会在 Node.js 环境中运行，
-// 无法访问 DOM 或浏览器 API。
+// This file is web-only and used to configure the root HTML for every
+// web page during static rendering.
+// The contents of this function only run in Node.js environments and
+// do not have access to the DOM or browser APIs.
 export default function Root({ children }: PropsWithChildren) {
+  const { headNodes, bodyNodes, htmlAttributes, bodyAttributes } = useServerDocumentContext();
+
   return (
-    <html lang="en">
+    <html lang="en" {...htmlAttributes}>
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
 
-        {/* 启动 service worker。 */}
+        {/* Bootstrap the service worker. */}
         <script dangerouslySetInnerHTML={{ __html: sw }} />
 
         {/*
-          在 web 上禁用 body 滚动。这会让 ScrollView 组件的行为更接近 native。
-          不过，body 滚动对于移动端 web 来说通常也很有用。如果你想启用它，请删除这一行。
+          Disable body scrolling on web. This makes ScrollView components work closer to how they do on native.
+          However, body scrolling is often nice to have for mobile web. If you want to enable it, remove this line.
         */}
         <ScrollViewStyleReset />
 
-        {/* 添加任何你希望在 web 上全局可用的额外 <head> 元素... */}
+        {/* Add any additional <head> elements that you want globally available on web... */}
+        {headNodes}
       </head>
-      <body>{children}</body>
+      <body {...bodyAttributes}>
+        {children}
+        {bodyNodes}
+      </body>
     </html>
   );
 }
@@ -322,32 +328,39 @@ if ('serviceWorker' in navigator) {
 你可以在 HTML 文件中使用 `link` 标签来链接它：
 
 ```tsx src/app/+html.tsx
-import { ScrollViewStyleReset } from 'expo-router/html';
+import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
-// 此文件仅用于 Web，并用于为静态渲染期间的每个 Web 页面配置根 HTML。
-// 此函数中的内容只会在 Node.js 环境中运行，
-// 且无法访问 DOM 或浏览器 API。
+// This file is web-only and used to configure the root HTML for every
+// web page during static rendering.
+// The contents of this function only run in Node.js environments and
+// do not have access to the DOM or browser APIs.
 export default function Root({ children }: PropsWithChildren) {
+  const { headNodes, bodyNodes, htmlAttributes, bodyAttributes } = useServerDocumentContext();
+
   return (
-    <html lang="en">
+    <html lang="en" {...htmlAttributes}>
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
 
-        {/* 链接 PWA 清单文件。 */}
+        {/* Link the PWA manifest file. */}
         <link rel="manifest" href="/manifest.json" />
 
         {/*
-          禁用 Web 端的 body 滚动。这使得 ScrollView 组件的行为更接近原生端。
-          但是，body 滚动在移动 Web 上通常很有用。如果你想启用它，请删除这一行。
+          Disable body scrolling on web. This makes ScrollView components work closer to how they do on native.
+          However, body scrolling is often nice to have for mobile web. If you want to enable it, remove this line.
         */}
         <ScrollViewStyleReset />
 
-        {/* 添加任何你希望在 Web 上全局可用的其他 <head> 元素... */}
+        {/* Add any additional <head> elements that you want globally available on web... */}
+        {headNodes}
       </head>
-      <body>{children}</body>
+      <body {...bodyAttributes}>
+        {children}
+        {bodyNodes}
+      </body>
     </html>
   );
 }

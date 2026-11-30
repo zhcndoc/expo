@@ -1,0 +1,62 @@
+---
+title: 受保护的资源
+description: 了解如何限制有权操作 Expo Services 敏感资源的人员，例如生产应用使用的更新渠道。
+---
+
+import { Terminal } from '~/ui/components/Snippet';
+
+你可以保护某些 Expo Services 资源。只有拥有 Release Manager、Admin 或 Owner [角色](/accounts/account-types/#manage-access) 的成员才能对这些资源执行受保护的操作。这与 GitHub 等 Git 托管服务中的受保护分支类似，只有拥有更高权限的成员才可以向这类分支推送。
+
+<a id="expo-workflows-and-protected-resources" />
+
+## Expo Workflows 与受保护的资源
+
+由 GitHub 事件、App Store Connect 事件或计划触发的工作负载以 [GitHub App 机器人](/accounts/programmatic-access/#github-app-robot) 身份执行。此机器人默认拥有 Developer 角色。要让这些工作负载访问受保护的资源，请在 [访问令牌](https://expo.dev/accounts/[account]/settings/access-tokens) 页面为机器人分配 Release Manager 角色。
+
+<a id="protected-channels" />
+
+## 受保护的渠道
+
+保护某个 [Expo Update](/eas-update/how-it-works/) 渠道后，只有 Release Manager、Admin 和 Owner 可以执行以下操作：
+
+- 向渠道指向的分支发布更新，包括 `eas update`、重新发布和回滚。
+- 重命名或删除渠道指向的分支。
+- 编辑渠道，包括更改渠道指向的分支、开始或结束分批发布，以及暂停或恢复更新。
+- 删除渠道。
+- 移除渠道保护。
+
+其他角色的成员仍可查看受保护的渠道及其分支。Developer 可以向没有受保护渠道指向的分支发布更新。
+
+<a id="protect-or-unprotect-a-channel" />
+
+### 保护渠道或移除保护
+
+<Terminal
+  cmd={[
+    '# Protect a channel',
+    '$ eas channel:protect production',
+    '',
+    '# Remove protection from a channel',
+    '$ eas channel:unprotect production',
+  ]}
+/>
+
+只有 Release Manager、Admin 和 Owner 可以运行这些命令。运行任一命令时省略渠道名称，即可从列表中选择。两条命令均需要 EAS CLI 24.0.0 或更高版本。
+
+> **info** 将 [项目转移](/accounts/account-types/#transfer-projects-between-accounts) 到其他账户时，Expo Services 会移除该项目所有渠道的保护。必要时请在新账户下重新保护这些渠道。
+
+<a id="protected-credentials" />
+
+## 受保护的凭据
+
+为账户开启凭据保护后，只有 Release Manager、Admin 和 Owner 才能查看、创建、更改或删除存储在 Expo 服务器上的 [构建](/app-signing/app-credentials/)、提交和推送凭据。保护适用于账户下的所有项目。Developer 将无法访问这些凭据。
+
+要开启或关闭凭据保护，请在你的账户中前往 [**凭据**](https://expo.dev/accounts/[account]/credentials)，使用 **保护凭据** 开关。只有 Admin 和 Owner 可以更改此设置。
+
+<a id="protected-environment-variables" />
+
+## 受保护的环境变量
+
+环境变量保护适用于仅属于 `production` 环境的 [环境变量](/eas/environment-variables/)。为账户开启保护后，只有 Release Manager、Admin 和 Owner 可以查看和管理这些变量。保护覆盖账户级变量，以及账户下所有项目的项目级变量。其他角色的成员无法查看这些变量。同时适用于其他环境（例如 `preview`）的变量不受保护。有一项例外：如果某个项目变量适用于 `production`，且与受保护的账户级变量同名，则只有 Release Manager、Admin 和 Owner 可以创建或更改该项目变量。
+
+要开启或关闭环境变量保护，请在你的账户中前往 [**环境变量**](https://expo.dev/accounts/[account]/environment-variables)，使用 **保护生产环境变量** 开关。只有 Admin 和 Owner 可以更改此设置。

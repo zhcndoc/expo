@@ -1,0 +1,119 @@
+---
+title: Reanimated 集成
+sidebar_title: Reanimated
+description: 为 Expo Observe 启用 Reanimated 集成，报告生产应用中的 Reanimated 错误和警告。
+---
+
+import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { Terminal } from '~/ui/components/Snippet';
+
+[`expo-observe`](/versions/latest/sdk/observe/) 提供可选的 [`react-native-reanimated`](/versions/latest/sdk/reanimated/) 集成，用于向 Expo Observe 报告 Reanimated 错误和警告。Reanimated 只将这些消息输出到控制台，启用集成后才能查看生产设备的消息。集成会将每条 Reanimated 错误报告为 `reanimated.error`，也可以将每条 Reanimated 警告记录为 `reanimated.warning` 事件。
+
+<a id="prerequisites" />
+
+## 前置条件
+
+<Prerequisites>
+  <Requirement title="Expo SDK 58 或更高版本">
+    该集成适用于 `expo-observe` 58.0.16 及更高版本。
+  </Requirement>
+  <Requirement title="已使用 Expo Observe 的应用">
+    按照 [入门指南](/eas/observe/get-started/) 安装 `expo-observe` 并创建第一个构建产物。
+  </Requirement>
+  <Requirement title="应用已安装 Reanimated 4.7.0 或更高版本">
+    集成使用 Reanimated 日志记录器的 `onLog` 回调，该回调在 Reanimated 4.7.0 中加入。
+    如果未安装 Reanimated 或其版本低于 4.7.0，集成只会输出一条控制台警告。
+  </Requirement>
+</Prerequisites>
+
+## 启用集成
+
+在应用挂载前，在模块作用域中调用一次带 `react-native-reanimated` 集成标志的 `Observe.configure()`：
+
+```tsx src/app/_layout.tsx
+import { Observe } from 'expo-observe';
+
+Observe.configure({
+  integrations: { 'react-native-reanimated': true },
+});
+```
+
+启用后，集成会自动报告 Reanimated 错误，无需其他设置。
+
+集成会通过 `configureReanimatedLogger` 配置 Reanimated 日志记录器，因此应用应避免调用 `configureReanimatedLogger`：
+
+- 在 `Observe.configure()` 之后调用会移除集成的回调，导致集成停止报告。
+- 在 `Observe.configure()` 之前调用时，集成会覆盖调用中的 `level` 和 `strict` 选项。
+
+要设置日志记录器的 `level` 和 `strict` 选项，或启用警告，请按照下方 [配置部分](#configuration) 中的说明操作。
+
+<a id="configuration" />
+
+## 配置
+
+要设置日志记录器选项或报告警告，请将 `true` 替换为配置对象：
+
+```tsx src/app/_layout.tsx
+import { Observe } from 'expo-observe';
+import { ReanimatedLogLevel } from 'react-native-reanimated';
+
+Observe.configure({
+  integrations: {
+    'react-native-reanimated': {
+      level: ReanimatedLogLevel.warn,
+      strict: true,
+      reportWarnings: true,
+    },
+  },
+});
+```
+
+- `level`：Reanimated 输出和报告的最低日志级别。使用 `ReanimatedLogLevel.warn` 或 `ReanimatedLogLevel.error`。默认为 `ReanimatedLogLevel.warn`。
+- `strict`：Reanimated 是否也输出并报告严格模式警告。默认为 `true`。
+- `reportWarnings`：集成是否也将 Reanimated 警告作为 `reanimated.warning` 事件报告给 Expo Observe。默认为 `false`。无论如何设置，Reanimated 都会将警告输出到控制台。
+
+要关闭报告，请再次调用 `Observe.configure()` 并省略 `react-native-reanimated` 集成。Reanimated 的日志记录器会保留其 `level` 和 `strict` 选项。
+
+## 工作原理
+
+对于通过日志记录器 `level` 和 `strict` 设置筛选的每条消息，Reanimated 都会调用集成。这包括来自 React Native 运行时和 UI 运行时的消息。Reanimated 仍会将所有错误和警告输出到控制台。
+
+集成将 Reanimated 错误报告为名为 `reanimated.error` 的非致命错误。它会在 **错误** 页面和其他错误一起显示。参阅 [错误报告](/eas/observe/errors/)。
+
+- 对于 React Native 运行时的错误，堆栈跟踪从 Reanimated 日志记录器开始，随后显示调用日志记录器的代码。
+- 对于 UI 运行时的错误，Reanimated 会延迟传递消息，因此错误只包含消息正文。
+
+`reportWarnings` 为 `true` 时，集成会将 Reanimated 警告记录为严重级别为 `warn` 的 `reanimated.warning` 事件。
+
+**事件属性：**
+
+| 属性           | 类型      | 描述                                                                                  |
+| --------- | -------- | ----------------------------------------------------- |
+| `message` | `string` | 警告消息的前 500 个字符。 |
+
+某些 Reanimated 消息（例如 `measure()` 的警告）可能每帧重复出现。为限制报告数量，集成会在每 15 分钟内应用以下限制：
+
+- 每条不同的消息最多报告一次。
+- 最多报告 20 条不同的错误和 20 条不同的警告。错误和警告分别计数，因此警告数量不会影响错误报告。
+
+比较消息时使用其前 500 个字符。
+
+<a id="view-errors-and-events" />
+
+## 查看错误和事件
+
+在仪表盘中打开项目，前往 [**Observe > Errors**](https://expo.dev/accounts/[account]/projects/[project]/observe/errors) 查看 `reanimated.error` 错误。前往 [**Observe > Events**](https://expo.dev/accounts/[account]/projects/[project]/observe/events)，选择 `reanimated.warning` 事件，查看每条警告及其属性和会话。
+
+也可以通过 CLI 查看：
+
+<Terminal
+  cmd={[
+    '# Show errors, including Reanimated errors',
+    '$ eas observe:errors',
+    '',
+    '# Show Reanimated warning events',
+    '$ eas observe:events reanimated.warning',
+  ]}
+/>
+
+有关所有事件共有的命名、严重级别和属性详情，请参阅[用户定义的事件](/eas/observe/events/)。

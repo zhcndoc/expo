@@ -12,11 +12,11 @@ import { Terminal } from '~/ui/components/Snippet';
 **大多数项目不需要做任何事情**——在支持的 SDK 版本中，新的和现有的项目都会自动启用预编译的 Expo Modules。
 
 - **Android**：从 SDK 53 开始默认启用。
-- **iOS**：在 SDK 56 及更高版本中默认启用。在 SDK 55 中，仅在 EAS Build 上默认启用——在你的 shell 中设置 `EXPO_USE_PRECOMPILED_MODULES=1` 以在本地构建中启用。
+- **iOS**：在 SDK 56 及更高版本中默认启用。在 SDK 55 中，仅在 Expo Build 上默认启用——在你的 shell 中设置 `EXPO_USE_PRECOMPILED_MODULES=1` 以在本地构建中启用。
 
 <Collapsible summary="在 iOS 上禁用">
 
-将 [`expo-build-properties`](/versions/latest/sdk/build-properties/) 配置插件的 `ios.usePrecompiledModules` 属性设置为 `false`，即可从源代码构建每个 Expo Module。这同时适用于本地构建和 EAS Build，并会在你下次运行 `npx expo prebuild` 时生效：
+将 [`expo-build-properties`](/versions/latest/sdk/build-properties/) 配置插件的 `ios.usePrecompiledModules` 属性设置为 `false`，即可从源代码构建每个 Expo Module。这同时适用于本地构建和 Expo Build，并会在你下次运行 `npx expo prebuild` 时生效：
 
 ```json app.json
 {
@@ -39,7 +39,7 @@ import { Terminal } from '~/ui/components/Snippet';
 
 <Terminal cmd={['$ export EXPO_USE_PRECOMPILED_MODULES=0']} />
 
-对于 EAS Build，创建一个 [EAS 环境变量](/eas/environment-variables/manage/)：
+对于 Expo Build，请创建一个 [Expo Services 环境变量](/eas/environment-variables/manage/)。
 
 <Terminal
   cmd={['$ eas env:set --name EXPO_USE_PRECOMPILED_MODULES --value 0 --visibility plaintext']}
@@ -74,11 +74,11 @@ CLI 会提示你选择该变量适用的环境（`development`、`preview`、`pr
 
 </Collapsible>
 
-<Collapsible summary="EAS Build 故障排查">
+<Collapsible summary="Expo Build 故障排查">
 
 ### iOS
 
-在 EAS Build 上，像 `react-native-reanimated` 和 `react-native-worklets` 这样的第三方库会自动以预编译的 XCFrameworks 形式下载。本地 `pod install` 默认不会获取它们。这些包在本地会从源代码构建，并自动应用任何 `staticFeatureFlags` 覆盖，因此标志和版本不匹配的问题主要会在 EAS Build 上暴露。请避免为本地构建启用第三方预编译下载，并将这条路径仅限定在 EAS。
+在 Expo Build 上，`react-native-reanimated` 和 `react-native-worklets` 等第三方库会自动以预编译的 XCFramework 形式下载。默认情况下，本地执行 `pod install` 不会下载这些预编译产物。这些软件包在本地从源码构建，并自动应用 `staticFeatureFlags` 覆盖值，因此标志与版本不匹配的问题主要出现在 Expo Build 上。请仅在 Expo Build 中启用第三方预编译产物的下载。
 
 #### `react-native-reanimated` 和 `react-native-worklets`
 
@@ -101,6 +101,6 @@ CLI 会提示你选择该变量适用的环境（`development`、`preview`、`pr
 
 **自定义特性标志需要源码构建。** 特性标志的值会在构建时写入预编译二进制文件，因此 **package.json** 中任何 `worklets.staticFeatureFlags` 或 `reanimated.staticFeatureFlags` 的覆盖都会被忽略。要应用它们，请使用 `EXPO_USE_PRECOMPILED_MODULES=0` 禁用预编译模块。
 
-**何时查看这里。** 在 EAS Build 上出现诸如 `Unable to recognize flag: <NAME>` 之类的运行时错误（但本地没有）意味着预编译产物的标志列表与你锁定的包版本不匹配。请使用上面的 `buildFromSource`，并[在 GitHub 上提交 issue](https://github.com/expo/expo/issues)。
+**何时查看这里。** 在 Expo Build 上出现诸如 `Unable to recognize flag: <NAME>` 之类的运行时错误（但本地没有）意味着预编译产物的标志列表与你锁定的包版本不匹配。请使用上面的 `buildFromSource`，并[在 GitHub 上提交 issue](https://github.com/expo/expo/issues)。
 
 </Collapsible>

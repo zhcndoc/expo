@@ -1,0 +1,124 @@
+---
+title: CompositionLocalProvider
+description: 向子组件提供组合局部值的 Jetpack Compose CompositionLocalProvider 组件。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-58/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { ComponentExample } from '~/ui/components/ComponentExample';
+
+Expo UI CompositionLocalProvider 对应 Jetpack Compose 官方的 [`CompositionLocalProvider`](<https://developer.android.com/reference/kotlin/androidx/compose/runtime/package-summary#CompositionLocalProvider(kotlin.Array,kotlin.Function0)>) API。它向内部的所有组件提供值。它不引入自己的布局，因此子组件继续使用父 `Row` 或 `Column` 提供的 `weight` 等修饰符。
+
+## 安装
+
+<APIInstallSection />
+
+## 用法
+
+<a id="smaller-touch-targets" />
+
+### 缩小触摸区域
+
+`Button`、`IconButton`、`Checkbox`、`RadioButton` 和 `Switch` 等 Material 组件即使绘制尺寸更小，也会为触摸保留至少 48dp 的空间。将 `minimumInteractiveComponentSize` 设为 `0` 可移除此下限。请确保控件仍易于点击。
+
+<ComponentExample
+  title="SmallTouchTargetsExample.tsx"
+  src="/static/images/expo-ui/examples/compositionlocalprovider-small-touch-targets-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/compositionlocalprovider-small-touch-targets-android-dark.webp"
+  alt="同一行相邻的加号图标按钮和未选中的复选框">
+
+```tsx
+import {
+  Checkbox,
+  CompositionLocalProvider,
+  Host,
+  IconButton,
+  Row,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import { size } from '@expo/ui/jetpack-compose/modifiers';
+import { useState } from 'react';
+
+export default function SmallTouchTargetsExample() {
+  const [checked, setChecked] = useState(false);
+
+  return (
+    <Host matchContents>
+      <CompositionLocalProvider
+        values={{ minimumInteractiveComponentSize: 0 }}>
+        <Row
+          horizontalArrangement={{ spacedBy: 8 }}
+          verticalAlignment="center">
+          <IconButton
+            modifiers={[size(24, 24)]}
+            onClick={() => console.log('Pressed')}>
+            <Text>+</Text>
+          </IconButton>
+          <Checkbox value={checked} onCheckedChange={setChecked} />
+        </Row>
+      </CompositionLocalProvider>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="autofill-highlight" />
+
+### 自动填充高亮
+
+自动填充写入文本字段时，Compose 会覆盖一层半透明黄色。可通过 `autofillHighlightColor` 更改颜色，或将其设为 `transparent` 以移除高亮。
+
+```tsx AutofillHighlightExample.tsx
+import {
+  BasicTextField,
+  CompositionLocalProvider,
+  Host,
+  useNativeState,
+} from '@expo/ui/jetpack-compose';
+import {
+  background,
+  fillMaxWidth,
+  padding,
+  semantics,
+} from '@expo/ui/jetpack-compose/modifiers';
+
+export default function AutofillHighlightExample() {
+  const email = useNativeState('');
+
+  return (
+    <Host
+      matchContents={{ vertical: true }}
+      style={{ width: '100%' }}>
+      <CompositionLocalProvider
+        values={{ autofillHighlightColor: 'transparent' }}>
+        <BasicTextField
+          value={email}
+          singleLine
+          modifiers={[
+            fillMaxWidth(),
+            background('#f3f4f6'),
+            padding(12, 10, 12, 10),
+            semantics({ contentType: 'username' }),
+          ]}
+        />
+      </CompositionLocalProvider>
+    </Host>
+  );
+}
+```
+
+## 接口
+
+```tsx
+import { CompositionLocalProvider } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/compositionlocalprovider"
+  apiName="CompositionLocalProvider"
+/>

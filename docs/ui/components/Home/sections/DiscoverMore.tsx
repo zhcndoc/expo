@@ -37,7 +37,7 @@ export function DiscoverMore() {
             )}
           />
           <RawH2 className="relative z-10 max-w-[22ch] text-lg! text-palette-green11!">
-            使用 Expo 应用服务加速开发
+            使用 Expo Services 加速开发
           </RawH2>
           <HomeButton
             className="border-palette-green10 bg-palette-green10 dark:text-palette-green2 hocus:bg-palette-green9"
@@ -46,7 +46,7 @@ export function DiscoverMore() {
             rightSlot={
               <ArrowRightIcon aria-hidden="true" className="icon-md dark:text-palette-green2" />
             }>
-            <span className="max-sm:hidden">Start&nbsp;</span>EAS Tutorial
+            <span className="max-sm:hidden">开始学习&nbsp;</span>Expo Services 教程
           </HomeButton>
         </GridCell>
         <GridCell

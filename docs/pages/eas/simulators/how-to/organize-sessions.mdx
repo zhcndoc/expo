@@ -1,0 +1,142 @@
+---
+title: 命名、标记和查找 Expo Simulators 会话
+sidebar_title: 管理会话
+description: 为 Expo Simulators 会话设置描述性名称与标签，然后通过 EAS CLI 或 expo.dev 列出、筛选和停止会话。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+
+每个 Expo Simulators 会话都归属于一个 Expo Services 项目。会话可以有描述用途的 **名称**，以及用于将相关会话分组的 **标签**。通过名称和标签，可以在之后找到会话，也可以找出仍在运行的会话，以便停止已不再需要的会话。
+
+<a id="name-each-session" />
+
+## 为每个会话命名
+
+向 `eas simulator:start` 传入 `--name`。名称会显示在 `eas simulator:list`、`eas simulator:get` 和 expo.dev 上的 **模拟器会话** 页面。省略名称时，列表每行仅显示通用标题和 ID，较难辨认。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --name "Checkout flow screenshots" --non-interactive',
+  ]}
+/>
+
+请给会话取一个几天后也能让人看懂的名称：
+
+| 名称示例 | 提供的信息 |
+| ----------------------------- | -------------------------------- |
+| `Checkout flow screenshots` | 说明会话执行了什么。 |
+| `Dev build for dark mode fix` | 说明会话测试了什么。 |
+| `Login repro for issue 412` | 说明为什么创建该会话。 |
+
+遵循以下规则：
+
+- 使用 3 到 6 个词。列表在一行内显示名称，会截断过长的名称。名称最多包含 255 个字符。
+- 使用句首大写，末尾省略句号。
+- 省略列表已经显示的信息，例如平台、日期或启动会话的人员。
+- 如果有对应的工单或拉取请求，请包含其编号。
+
+EAS CLI 和 expo.dev 对话框将仅包含空格的名称视为未命名。REST API 和会话创建链接会拒绝这种名称。
+
+<a id="tag-related-sessions" />
+
+## 为相关会话添加标签
+
+标签用于将会话分组，例如为每个应用变体或拉取请求设置一个标签。每个标签分别传入一次 `--tag`：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --name "Checkout flow screenshots" --tag staging --tag pr-1234 --non-interactive',
+  ]}
+/>
+
+一个会话最多可以有 16 个标签，每个标签最多 64 个字符。Expo Simulators 会去掉每个标签首尾的空格，以小写保存标签，并去重。标签可以包含冒号，例如 `variant:pro`。
+
+也可以在 expo.dev 上 **创建新模拟器** 对话框的 **高级选项** 中添加标签。
+
+<a id="list-and-filter-sessions" />
+
+## 列出和筛选会话
+
+`eas simulator:list` 显示当前项目的会话：
+
+<Terminal cmd={['$ eas simulator:list --status in-progress']} />
+
+这些筛选条件可以组合使用。除 `--name` 外，每个筛选条件也可多次传入：
+
+| 筛选条件 | 值 | 匹配规则 |
+| ------------ | ---------------------------------------------------------------- | ------------------------------------------------ |
+| `--status` | `new`、`queued`、`starting`、`in-progress`、`stopped`、`errored` | 匹配任一列出的值 |
+| `--platform` | `android`、`ios` | 匹配任一列出的值 |
+| `--type` | `agent-device`、`appium`、`argent`、`web-preview-only` | 匹配任一列出的值 |
+| `--name` | 文本 | 名称以该文本开头，忽略大小写。 |
+| `--tag` | 文本 | 会话包含列出的全部标签 |
+
+列表默认显示 10 个会话。可使用 `--limit` 在每页显示最多 100 个会话。要获取下一页，将上一个 JSON 响应中的 `endCursor` 值传给 `--after`：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:list --tag pr-1234 --limit 50 --json --non-interactive',
+    '$ eas simulator:list --tag pr-1234 --limit 50 --after <end-cursor> --json --non-interactive',
+  ]}
+/>
+
+JSON 输出包含 `sessions` 数组和 `pageInfo` 对象。每个会话包含 ID、名称、标签、类型、状态、平台、时间戳和会话页面 URL。
+
+<a id="find-and-stop-sessions-that-are-still-running" />
+
+## 查找并停止仍在运行的会话
+
+使用 `--non-interactive` 启动的会话会持续运行，直至你将其停止或达到限制。使用以下命令查找正在排队、启动或运行的会话，并停止其中一个：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:list --status new --status queued --status starting --status in-progress',
+    '$ eas simulator:stop --id <session-id>',
+  ]}
+/>
+
+如果 EAS CLI 将 `queued` 或 `starting` 会话报告为 `new`，请更新 EAS CLI。
+
+<a id="see-sessions-on-expodev" />
+
+## 在 expo.dev 查看会话
+
+项目的 **模拟器会话** 页面列出该项目的会话：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions
+```
+
+列表显示每个会话的状态，包括 **正在启动**、**运行中**、**已完成** 或 **失败**。这些标签对应 `new`、`queued`、`starting`、`in-progress`、`stopped` 和 `errored` 状态值。
+
+每个会话都有对应的页面。启动命令会输出此 URL，`eas simulator:get` 也会返回它：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>
+```
+
+<a id="delete-a-finished-session" />
+
+## 删除已结束的会话
+
+会话结束后，拥有 Developer 或更高角色时，可以从 expo.dev 的会话页面删除它。录屏和截图也会一并永久删除。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="会话启动后可以重命名或修改标签吗？">
+
+可以。拥有 Developer 或更高角色时，在 expo.dev 打开会话页面并选择 **编辑会话**，即可更改名称和标签。已结束的会话也可以通过该页面编辑。EAS CLI 和 REST API 目前仅支持在创建会话时指定名称和标签。
+
+</Collapsible>
+
+<Collapsible summary="可以查看其他项目的会话吗？">
+
+可以，每次查看一个项目。`eas simulator:list` 显示当前目录对应项目的会话。分别在每个项目的目录运行命令，或打开各项目的 **模拟器会话** 页面。
+
+</Collapsible>
+
+</FAQ>

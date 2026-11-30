@@ -136,6 +136,23 @@ function TabsContent({ activeRouteKey, preload }: TabsContentProps) {
 
 > **提示** `createProps` 接收经过 Expo Router 处理的 `state` 和原始 `dispatch`。这些属于内部实现，不同版本之间可能会有小幅变更，因此如果传递给 `NavigatorContent` 的 `state` 和 `actions` 足以满足需求，建议优先使用它们。如果标准 `state`、`actions` 或 `emitter` 中缺少你需要的内容，请[在 GitHub 上提交 issue](https://github.com/expo/expo/issues)。
 
+<a id="tab-back-history" />
+
+### 标签页返回历史
+
+> **info** `unstable_useReconcileTabHistory` 在 **SDK 58 及更高版本**中可用。此 API 尚不稳定，可能在未来版本中变更。
+
+使用 `TabRouter` 的导航器会把执行返回操作时要前往的标签页保存在导航状态的 `history` 中。在 `NavigatorContent` 中调用 `unstable_useReconcileTabHistory`，把返回目标保存到导航状态，供读取状态的代码使用。
+
+```tsx components/Tabs.tsx
+import { unstable_useReconcileTabHistory } from 'expo-router';
+
+function TabsContent({ state, descriptors, actions }: TabsContentProps) {
+  unstable_useReconcileTabHistory();
+  // ...
+}
+```
+
 ## 集成现有导航器（库作者）
 
 ### 标准导航器 API
@@ -245,7 +262,7 @@ export const Stack = integrateWithRouter(navigator, StackRouter, {
 
 > **提示** `extendRouter` 和 `extendRouterActions` 从 **SDK 58** 起可用。
 
-如果你只需要处理或拒绝导航操作，请使用 `extendRouterActions`。返回一个结果以处理该操作，返回 `null` 以拒绝该操作，或返回 `undefined` 以交由基础路由器处理。
+只需处理导航操作时，请使用 `extendRouterActions`。返回结果表示已处理该操作，返回 `RouterActionHandling.Delegate` 让基础路由器处理，返回 `RouterActionHandling.Unhandled` 让导航器忽略它。
 
 如果你需要自定义其他路由器成员，例如 `actionCreators`、`getStateForRouteFocus` 或 `normalizeState`，请使用 `extendRouter`。你未返回的成员会继承自基础路由器。
 
@@ -255,6 +272,7 @@ export const Stack = integrateWithRouter(navigator, StackRouter, {
 import {
   extendRouter,
   extendRouterActions,
+  RouterActionHandling,
   StackRouter,
   type CommonNavigationAction,
   type StackActionType,
@@ -266,7 +284,7 @@ const RouterWithClearAction = extendRouterActions(
   StackRouter,
   (state, action: CommonNavigationAction | StackActionType | ClearAction, { nextKey }) => {
     if (action.type !== 'CLEAR') {
-      return undefined;
+      return RouterActionHandling.Delegate;
     }
 
     const route = { key: nextKey('index'), name: 'index' };
@@ -285,4 +303,4 @@ export const Router = extendRouter(RouterWithClearAction, ({ baseRouter }) => ({
 }));
 ```
 
-这两个辅助函数都会提供 `baseRouter`、`options` 和 `nextKey`。使用 `baseRouter` 委托现有行为，使用 `options` 读取传递给路由器工厂的值，并在向状态添加路由时使用 `nextKey`。
+两个辅助函数均提供 `baseRouter`、`options` 和 `nextKey`。用 `baseRouter` 调用基础路由器并修改结果，用 `options` 读取传给路由器工厂的值，向状态添加路由时使用 `nextKey`。使用 `isActionHandled` 检查基础路由器是否已处理某个操作。

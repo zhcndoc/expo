@@ -1,25 +1,26 @@
 ---
 title: 构建生命周期钩子
-description: 了解如何使用 EAS Build 生命周期钩子与 npm 来自定义你的构建流程。
+description: 了解如何使用 Expo Build 生命周期钩子与 npm 来自定义你的构建流程。
 maxHeadingDepth: 4
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
+import { Terminal } from '~/ui/components/Snippet';
 import { CODE } from '~/ui/components/Text';
 
-EAS Build 生命周期 npm 钩子允许你通过在构建过程之前或之后运行脚本来自定义构建流程。
+Expo Build 生命周期 npm 钩子允许你通过在构建过程之前或之后运行脚本来自定义构建流程。
 
 > 要更好地理解，请参阅 [Android 构建过程](/build-reference/android-builds/) 和 [iOS 构建过程](/build-reference/ios-builds/)。
 
 > **警告** 在 [自定义构建](/custom-builds/get-started/) 中，生命周期钩子不会被构建过程执行。它们需要在过程中由构建步骤手动提取并调用。
 
-## EAS Build 生命周期钩子
+## Expo Build 生命周期钩子
 
-共有六个可用的 EAS Build 生命周期 npm 钩子。要使用它们，你可以在 **package.json** 中进行设置。
+共有六个可用的 Expo Build 生命周期 npm 钩子。要使用它们，你可以在 **package.json** 中进行设置。
 
 | Build Lifecycle npm hook | 描述                                                                                                                                                                                                                                                                                                                                    |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `eas-build-pre-install`  | 在 EAS Build 运行 `npm install` 之前执行。                                                                                                                                                                                                                                                                                                |
+| `eas-build-pre-install`  | 在 Expo Build 运行 `npm install` 之前执行。                                                                                                                                                                                                                                                                                                |
 | `eas-build-post-install` | 行为取决于平台和项目类型。 <br/> <br/> 对于 Android，在以下命令全部完成后执行一次：`npm install` 和 `npx expo prebuild`（如有需要）。<br/><br/> 对于 iOS，在以下命令全部完成后执行一次：`npm install`、`npx expo prebuild`（如有需要）以及 `pod install`。 |
 | `eas-build-on-success`   | 如果构建成功，此钩子会在构建过程结束时触发。                                                                                                                                                                                                                                                                                             |
 | `eas-build-on-error`     | 如果构建失败，此钩子会在构建过程结束时触发。                                                                                                                                                                                                                                                                                             |
@@ -81,6 +82,18 @@ elif [[ "$EAS_BUILD_PLATFORM" == "ios" ]]; then
   echo "在这里运行 iOS 构建的命令"
 fi
 ```
+
+由于 Hook 直接调用 `./pre-install`，**pre-install** 文件需要有执行权限。请设置权限并提交变更，让 Git 随文件记录执行权限。
+
+<Terminal
+  cmd={[
+    '$ chmod +x pre-install',
+    '$ git add pre-install',
+    '$ git commit -m "Make pre-install executable"',
+  ]}
+/>
+
+缺少执行权限时，Hook 会因 `Permission denied` 错误而失败。也可以用 `bash` 调用脚本，例如 `"eas-build-pre-install": "bash ./pre-install"`。这种情况下文件无需执行权限。
 
 <Collapsible summary={<>示例：在 macOS worker 上安装 <CODE>git-lfs</CODE> 的预安装脚本</>}>
 

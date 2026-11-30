@@ -1,0 +1,123 @@
+---
+title: Expo Simulators 会话的工作原理
+sidebar_title: 会话
+description: Expo Simulators 会话是 Expo 基础设施上的限时作业，会启动带控制工具的远程 Android 或 iOS 模拟器。了解会话的状态、启动顺序及会话页面。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+
+Expo Simulators **会话** 是在 Expo 基础设施上运行有限时间的一台远程设备。每个会话都归属于一个 Expo Services 项目，并启动一个 Android 或 iOS 模拟器、你选择的控制工具和浏览器预览。
+
+<a id="what-a-session-contains" />
+
+## 会话包含的内容
+
+| 部分 | 功能 |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 远程设备 | 标准 Android 或 iOS 模拟器。未指定应用来源时，设备以空白状态启动。 |
+| 控制工具 | agent-device、Argent 或 Appium，用于接收设备操作。`web-preview-only` 会话仅提供预览。 |
+| 浏览器预览 | 可在桌面浏览器中观看的设备实时画面。iOS 还支持控制设备。 |
+| 会话记录 | ID、名称、标签、状态、时间戳、活动事件和产物。停止会话后仍可查看。 |
+
+在 expo.dev 的会话页面选择 **打开预览**，即可在新标签页中打开浏览器预览。
+
+参阅 [Expo Simulators 会话类型](/eas/simulators/reference/session-types/) 查看所有会话类型。
+
+<a id="session-states" />
+
+## 会话状态
+
+会话会经过以下状态：
+
+| 状态 | EAS CLI | REST API | expo.dev 标签 | 含义 |
+| ----------- | ------------- | ------------- | -------------- | ------------------------------------------------------------------- |
+| 新建 | `NEW` | `new` | 正在启动 | Expo Simulators 已创建会话，即将将作业加入队列。 |
+| 排队中 | `QUEUED` | `queued` | 正在启动 | 会话作业在队列中等待工作器。 |
+| 正在启动 | `STARTING` | `starting` | 正在启动 | 工作器运行作业，准备设备和控制工具。 |
+| 运行中 | `IN_PROGRESS` | `in-progress` | 运行中 | 会话正在运行，连接详情可用。 |
+| 已停止 | `STOPPED` | `stopped` | 已完成 | 会话正常结束。此为最终状态。 |
+| 出错 | `ERRORED` | `errored` | 失败 | 会话因错误结束。此为最终状态。 |
+
+设备和控制工具就绪后，会话从正在启动进入运行中。停止请求可以结束处于新建、排队中或正在启动状态的会话。手动停止、达到限制，或作业完成或取消时，会话进入已停止状态。作业失败时，会话进入出错状态。即使发送停止请求，出错的会话也会保留该状态。
+
+REST API 仅在会话运行期间提供连接详情，例如控制工具令牌。
+
+<a id="what-happens-when-a-session-starts" />
+
+## 会话启动流程
+
+1. Expo Simulators 创建处于新建状态的会话，并返回其 ID 和会话页面 URL。
+2. 会话在队列中等待。EAS CLI 在此期间显示排队提示。
+3. 远程计算机启动设备和控制工具。
+4. 如果提供了应用来源，Expo Simulators 会下载、安装并启动应用。如果提供了启动参数或 URL，也会应用参数和打开 URL。
+5. 控制工具报告连接详情，会话进入运行中状态。
+6. EAS CLI 写入 **.env.eas-simulator**，并输出连接说明。
+
+EAS CLI 最多等待步骤 3 到 5 完成 15 分钟。排队时间不计入限制。超时后，EAS CLI 会停止会话。如果作业在会话就绪前失败，则会话进入出错状态，EAS CLI 会报错退出。
+
+<a id="ways-to-create-a-session" />
+
+## 创建会话的方式
+
+| 方式 | 控制工具选择 | 平台 |
+| --------------------------------------------------------------------------------------------- | ------------------------------- | --------------- |
+| [EAS CLI](/eas/simulators/reference/cli/) | 所有会话类型 | Android 和 iOS |
+| [REST API](/eas/simulators/reference/rest-api/) | 所有会话类型 | Android 和 iOS |
+| [创建会话链接](/eas/simulators/how-to/hand-off-a-session/#start-a-session-from-a-link) | 仅浏览器预览 | Android 和 iOS |
+| expo.dev 上的 **创建新模拟器** 对话框 | agent-device、Argent 或 Appium | Android 和 iOS |
+
+**模拟器会话** 页面上的 **创建新模拟器** 对话框具有以下字段：
+
+- 会话名称
+- 平台
+- 控制工具
+- 构建来源：最新应用构建产物、Expo Go、URL 或已上传的构建文件
+- 构建产物，或 Expo Go 对应的 SDK 版本
+- 设备
+- Metro 地址
+- **高级选项** 中的启动参数和标签
+
+要设置最长运行时长和空闲超时，请使用 EAS CLI 或 REST API。要配置本地出站访问，请使用 EAS CLI。创建会话需要 Developer 或更高角色。
+
+<a id="the-session-page" />
+
+## 会话页面
+
+每个会话在 expo.dev 上都有一个页面：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>
+```
+
+页面从上到下包含以下部分：
+
+1. **摘要。** 会话状态、时长、启动人员、开始时间和 **停止会话** 按钮。
+2. **预览或录屏。** 会话运行时显示 **打开预览** 按钮，会话停止后显示屏幕录制。
+3. **会话活动。** 控制工具执行的操作。会话运行时显示 **操作此会话** 按钮。
+4. **产物。** 按类型分组的会话文件，例如截图、屏幕录制、跟踪记录、性能指标、原生性能分析、React 性能分析、会话事件和其他文件。
+5. **日志。** 运行会话的作业日志。此部分默认折叠。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="会话与 Expo Build 有什么区别？">
+
+会话和 Expo Build 都以作业形式在 Expo 基础设施上运行。会话给你提供可操作的设备。要创建供会话安装的构建产物，请使用 [Expo Build](/build/introduction/)。
+
+</Collapsible>
+
+<Collapsible summary="能否复用已停止的会话？">
+
+已停止或出错均为最终状态。若需继续使用，请启动新会话。你仍然可以查看已停止会话的记录和产物。
+
+</Collapsible>
+
+<Collapsible summary="能否删除会话？">
+
+拥有 Developer 或更高角色时，可以在会话结束后删除会话。录屏和截图也会被永久删除。
+
+</Collapsible>
+
+</FAQ>

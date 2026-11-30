@@ -4,6 +4,7 @@ description: 了解如何在使用 Expo Router 的堆栈导航中使用原生工
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
+import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { Terminal } from '~/ui/components/Snippet';
 import { Tabs, Tab } from '~/ui/components/Tabs';
 
@@ -551,6 +552,38 @@ export default function InboxScreen() {
 
 > **info** 徽标仅适用于标题栏位置（`left` 或 `right`），不适用于底部工具栏。
 
+<a id="choosing-button-background-colors-on-android" />
+
+## 设置 Android 上的按钮背景色
+
+在 Android 上，标题栏按钮默认没有容器。在标题栏的 `Stack.Toolbar` 上设置 `buttonContainerColor`，可以用指定颜色为各个按钮和菜单按钮绘制圆形 Material 图标按钮容器。
+
+```tsx src/app/map.tsx
+import { Stack } from 'expo-router';
+import { Alert } from 'react-native';
+import layersIcon from '@/assets/layers.png';
+
+export default function MapScreen() {
+  return (
+    <>
+      <Stack.Screen options={{ headerTransparent: true }} />
+      <Stack.Toolbar placement="right" buttonContainerColor="#000000b3" tintColor="white">
+        <Stack.Toolbar.Button icon={layersIcon} onPress={() => Alert.alert('Layers')} />
+      </Stack.Toolbar>
+      {/* Content */}
+    </>
+  );
+}
+```
+
+<ContentSpotlight
+  alt="带背景图的标题栏工具栏截图，各按钮都有深色圆形容器。"
+  src="/static/images/expo-router/stack-toolbar-button-container-color.webp"
+  className="max-w-[540px]"
+/>
+
+> **info** `buttonContainerColor` 仅在 Android 上可用，且仅适用于标题栏位置（`left` 或 `right`），对返回按钮无效。在 iOS 26 及更高版本上，标题栏按钮已有 Liquid Glass 背景。
+
 ## 嵌入自定义视图
 
 当你需要超越按钮和菜单的功能时，可以使用 [`Stack.Toolbar.View`](/versions/latest/sdk/router/stack/#stacktoolbarview) 嵌入任何 React Native 组件：
@@ -649,6 +682,29 @@ export default function DocumentScreen() {
 </Tab>
 
 </Tabs>
+
+<a id="keeping-an-item-in-the-horizontal-bar-on-iphone-duo" />
+
+## 在 iPhone Duo 上将项目保留在横向栏
+
+> **info** 已发布的 `expo-router` 版本暂不提供 `axisBehavior`。
+
+在 iPhone Duo 上，iOS 27.1 可将带图标的标题栏或工具栏项目移到纵向栏。只有标题而没有图标的项目会留在横向栏。要让带图标的项目留在横向栏，请在 `Stack.Toolbar.Button` 或 `Stack.Toolbar.Menu` 上设置 `axisBehavior="horizontalOnly"`。`verticalPreferred` 优先使用纵向栏，默认值 `automatic` 由系统决定。`axisBehavior` 需要 iOS 27.1 或更高版本，并且应用需要针对 iOS 27.1 或更新的 SDK 构建，该 SDK 随 Xcode 27.1 或更高版本提供。
+
+```tsx
+<Stack.Toolbar placement="bottom">
+  <Stack.Toolbar.Button icon="questionmark.circle" axisBehavior="horizontalOnly" onPress={showHelp}>
+    Help
+  </Stack.Toolbar.Button>
+  <Stack.Toolbar.Button icon="square.grid.2x2" onPress={toggleLayout}>
+    Grid
+  </Stack.Toolbar.Button>
+</Stack.Toolbar>
+```
+
+只需为底部工具栏的一项设置 `horizontalOnly`，就能让整个工具栏保持横向。没有横向栏时，iOS 会隐藏设置了 `horizontalOnly` 的项目。Android 会忽略 `axisBehavior`。
+
+对于标题栏项目（`placement="left"` 或 `placement="right"`），Expo Router 会将 `axisBehavior` 传给 `react-native-screens`。在这个库发布支持读取 `axisBehavior` 的版本之前，标题栏项目保持 `automatic`。底部工具栏已可应用 `axisBehavior`。
 
 ## 常见问题
 

@@ -1,9 +1,9 @@
 ---
-modificationDate: October 8, 2026
+modificationDate: November 9, 2026
 title: 构建服务器基础设施
 sidebar_title: 服务器基础设施
 maxHeadingDepth: 4
-description: 了解使用 EAS 时当前的构建服务器基础设施。
+description: 了解当前 Expo Build 使用的构建服务器基础设施。
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
@@ -36,6 +36,8 @@ Linux 运行器托管在 Google Cloud Platform 上。macOS 运行器托管在我
 
 > **信息** **注意：** 如果你没有在 **eas.json** 中提供 `image`，默认会使用 `auto` 别名。
 
+> **warning** 使用 Xcode 27 镜像（包括 `latest`）构建的应用，必须使用 UIKit 场景生命周期才能在 iOS 27 上启动。使用 SDK 57 时，在 [`expo-build-properties`](/versions/v57.0.0/sdk/build-properties/) 中启用 `ios.enableSceneSupport`，或使用 `auto` 或 `sdk-57`。更早的 SDK 可使用 `auto` 或对应的 `sdk-` 别名。
+
 ## Android 构建服务器配置
 
 Android 构建器运行在隔离环境中的虚拟机上。每次构建都会获得自己的专用 VM 实例。
@@ -64,7 +66,7 @@ Android 构建器运行在隔离环境中的虚拟机上。每次构建都会获
 
 ### Gradle JVM 参数
 
-EAS Build 会在 Gradle 运行前，将 `GRADLE_OPTS` 环境变量设置到构建 VM（worker）上。其值取决于你选择的[资源类别](/eas/json/#resourceclass)：
+Expo Build 会在 Gradle 运行前，将 `GRADLE_OPTS` 环境变量设置到构建 VM（worker）上。其值取决于你选择的[资源类别](/eas/json/#resourceclass)：
 
 | 资源类别 | `-Xmx`（最大堆） |
 | -------------- | ----------------- |
@@ -86,7 +88,7 @@ worker 还会通过 `GRADLE_OPTS` 设置这些顶层 Gradle 属性：
 
 #### 覆盖 `GRADLE_OPTS`
 
-你可以在 **eas.json** 的构建配置文件 [`env`](/eas/json/#env) 中、在[工作流文件](/eas/workflows/syntax/#jobsjob_idenv)中，或通过 [EAS 环境变量](/eas/environment-variables/)设置 `GRADLE_OPTS`，以替换 worker 的默认值。项目环境变量优先于 worker 的默认值。
+可以在 **eas.json** 构建配置文件的 [`env`](/eas/json/#env)、[工作流文件](/eas/workflows/syntax/#jobsjob_idenv)或 [Expo Services 环境变量](/eas/environment-variables/)中设置 `GRADLE_OPTS`，替换执行器的默认值。项目环境值优先于执行器的默认值。
 
 ### Android 服务器镜像
 
@@ -395,7 +397,32 @@ iOS 构建器 VM 运行在 Mac mini 主机上的隔离环境中。每次构建�
 
 ### iOS 服务器镜像
 
-#### <CopyTextButton>`macos-tahoe-26.6-xcode-27.1`</CopyTextButton>
+#### <CopyTextButton>`macos-tahoe-26.6-xcode-27.2`</CopyTextButton>
+
+<Collapsible summary="详情">
+
+- macOS Tahoe 26.6.2
+- Xcode 27.2 (27B52)
+- Node.js 22.23.4
+- Bun 1.4.4
+- Yarn 1.22.22
+- pnpm 11.28.10
+- npm 10.9.9
+- fastlane 2.241.2
+- CocoaPods 1.17.0
+- Ruby 3.4.12
+- node-gyp 13.1.0
+- Maestro 2.12.0
+- maestro-runner 1.1.28
+- AAPT2 9.4.1-15978811
+- bundletool 1.18.3 (Java 17)
+- FFmpeg 9.0.2（包含 libwebp 和 libwebp_anim 编码器）
+- WebP 1.6.0 (cwebp)
+- mitmproxy 12.3.1
+
+</Collapsible>
+
+#### <CopyTextButton>`macos-tahoe-26.6-xcode-27.1` (`latest`, `sdk-58`)</CopyTextButton>
 
 <Collapsible summary="详情">
 
@@ -420,7 +447,7 @@ iOS 构建器 VM 运行在 Mac mini 主机上的隔离环境中。每次构建�
 
 </Collapsible>
 
-#### <CopyTextButton>`macos-tahoe-26.6-xcode-27.0` (`sdk-58`)</CopyTextButton>
+#### <CopyTextButton>`macos-tahoe-26.6-xcode-27.0`</CopyTextButton>
 
 <Collapsible summary="详情">
 
@@ -441,7 +468,7 @@ iOS 构建器 VM 运行在 Mac mini 主机上的隔离环境中。每次构建�
 
 </Collapsible>
 
-#### <CopyTextButton>`macos-tahoe-26.5-xcode-26.6` (`latest`, `sdk-57`)</CopyTextButton>
+#### <CopyTextButton>`macos-tahoe-26.5-xcode-26.6` (`sdk-57`)</CopyTextButton>
 
 <Collapsible summary="详情">
 

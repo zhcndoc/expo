@@ -412,24 +412,25 @@ export default function Index() {
 
 ## 请求头
 
-你可以使用 `expo-router/rsc/headers` 模块访问用于向 Server Component 发起请求时所使用的请求头。
+在 Server Component 或 Server Function 中，使用 `expo-server` 的 [`requestHeaders()`](/versions/latest/sdk/server/#requestheaders) 读取当前请求的请求头。
 
 ```tsx actions/renderHome.tsx
-import { unstable_headers } from 'expo-router/rsc/headers';
+import { requestHeaders } from 'expo-server';
+import { Text } from 'react-native';
 
 export async function renderHome() {
-  const authorization = (await unstable_headers()).get('authorization');
+  const authorization = requestHeaders().get('authorization');
 
   return <Text>{authorization}</Text>;
 }
 ```
 
-`unstable_headers` 函数返回一个 promise，该 promise 会解析为一个只读的 `Headers` 对象。
+`requestHeaders()` 同步返回一个 `ImmutableHeaders` 对象，无需 `await`。请使用此 API 替换 `expo-router/rsc/headers` 中已弃用的 `unstable_headers()`。
 
 ### 要点
 
-- 该 API 不能与构建时渲染（`render: 'static'`）一起使用，因为请求头会根据请求动态变化。未来，如果输出模式为 `static`，该 API 将会抛出断言。
-- `unstable_headers` 仅限服务器端使用，不能在客户端使用。
+- 此 API 需要有正在处理的请求。构建时渲染（`render: 'static'`）没有传入请求，无法使用此 API。
+- `requestHeaders()` 只能在服务端调用。
 
 ## 完整 React Server Components 模式
 
@@ -564,8 +565,8 @@ CSS 会从服务器提升到客户端 bundle 中。
 然后你可以使用 `npx expo serve` 在本地托管它，或者将其部署到云端：
 
 <BoxLink
-  title="使用 EAS 立即部署"
-  description="EAS Hosting 是部署你的 Expo API 路由和服务器的最佳方式。"
+  title="使用 Expo Hosting 即时部署"
+  description="使用 Expo Hosting 部署 Expo API 路由和服务端。"
   href="/eas/hosting/get-started"
   Icon={Cloud01Icon}
 />
@@ -575,8 +576,8 @@ CSS 会从服务器提升到客户端 bundle 中。
 你可以按照服务器部署指南来部署你的原生 React Server Components：
 
 <BoxLink
-  title="将原生服务器部署到 EAS"
-  description="将版本化服务器部署并关联到你的生产原生应用。"
+  title="将原生应用的服务端部署到 Expo Hosting"
+  description="部署带版本的服务端，并将其关联到生产环境中的原生应用。"
   href="/router/web/api-routes#native-deployment"
   Icon={Cloud01Icon}
 />
@@ -586,7 +587,7 @@ CSS 会从服务器提升到客户端 bundle 中。
 > 这是一个非常早期的技术预览版，我们正在积极开发中。
 
 - Expo Snack 不支持捆绑服务端组件。
-- EAS Update 目前还不支持服务端组件。
+- Expo Update 目前还不支持服务端组件。
 - DOM 组件目前还不能在生产环境中使用 React 服务端函数。
 - 生产部署受到限制，目前不建议使用。
 - 目前不支持将 RSC 负载服务端渲染为 HTML。这意味着静态输出和服务端输出目前还不能完全正常工作。

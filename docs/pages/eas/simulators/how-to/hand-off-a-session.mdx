@@ -1,0 +1,208 @@
+---
+title: 分享正在运行的 Expo Simulators 会话或从链接启动会话
+sidebar_title: 交接会话
+description: 分享运行中 Expo Simulators 会话的浏览器预览，或生成经身份验证的 expo.dev 链接，以通过 Expo Build 构建产物、指纹、归档或 Expo Go 启动新会话。
+---
+
+import { Terminal } from '~/ui/components/Snippet';
+
+可以用两种方式将 Expo Simulators 会话交给其他人。分享已经运行的会话，或提供 **会话创建链接**，对方打开链接时会启动新会话。两种方式都可通过浏览器预览查看设备。在 iOS 上还可以控制设备。
+
+| 方法 | 对方获得的会话 | 是否启动新会话 |
+| ----------------------------------------------------------- | --------------------------------------------- | ----------------------------- |
+| [分享运行中的会话](#share-a-running-session) | 你或智能体已启动的会话 | 否 |
+| [从链接启动会话](#start-a-session-from-a-link) | 新的仅浏览器预览会话 | 是，每次打开链接时 |
+
+<a id="share-a-running-session" />
+
+## 分享运行中的会话
+
+每种会话类型都包含浏览器预览。启动命令会输出浏览器预览 URL。`--json` 输出中的 URL 为 `remoteConfig.webPreviewUrl`，对于 `web-preview-only` 会话则为 `remoteConfig.previewUrl`。expo.dev 上会话页面的 **打开预览** 也会打开同一预览：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>
+```
+
+要复制正在运行的预览链接，请在浏览器预览中选择 **分享**。分享的链接取决于会话的启动方式：
+
+| 启动会话时的设置 | 链接 | 可以打开链接的人员 |
+| --------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------ |
+| 默认设置 | expo.dev 上的私有链接 | 登录可查看项目的 Expo 账户的人员 |
+| `--public-link`，或 REST API 中的 `publicPreview: true` | 包含预览令牌的公开链接 | 任何获得链接的人员，无需登录 Expo |
+
+要与无法查看项目的人员分享，请使用 `--public-link` 启动会话。该设置在启动后固定，决定 EAS CLI 输出和 **分享** 按钮复制哪种链接。会话仍会有预览令牌，因此可以读取会话的成员仍然能用令牌生成公开链接。有关公开链接的风险，参阅 [Expo Simulators 安全模型](/eas/simulators/how-it-works/security-model/#the-browser-preview)。
+
+expo.dev 上的会话页面显示 **打开预览** 按钮，点击后会在新标签页中打开浏览器预览。
+
+如果计划分享会话，请在启动时设置最长运行时长，使其自动停止：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type web-preview-only --name "Design review" --max-duration-minutes 30 --non-interactive',
+  ]}
+/>
+
+如果对方没有项目的访问权限，请在此命令中添加 `--public-link`。
+
+要分享已经运行的会话，请使用现有的浏览器预览 URL 或会话页面 URL。访问会话页面 URL 始终要求登录有权访问项目的 Expo 账户。浏览器预览 URL 也需要登录，除非使用 `--public-link` 启动会话。请告知对方会话何时停止。在 iOS 上，预览中的浏览器输入会重置空闲计时器。观看预览或在 Android 上通过浏览器输入时，计时器会继续运行。对于由人员使用的会话，优先使用 `--max-duration-minutes`，也可以通过 `--max-idle-time-minutes` 设置空闲时限。参阅 [Expo Simulators 会话的运行时长](/eas/simulators/how-it-works/session-lifetime/)。
+
+如需在自己拥有的网页上显示运行中的会话，参阅 [在自己的网页上显示 Expo Simulators 会话](/eas/simulators/how-to/embed-a-session/)。
+
+请在桌面浏览器中打开浏览器预览 URL，以查看设备的实时画面。远程设备上的应用需要深度链接。有关谁可以打开预览，参阅 [Expo Simulators 安全模型](/eas/simulators/how-it-works/security-model/)。
+
+<a id="start-a-session-from-a-link" />
+
+## 从链接启动会话
+
+会话创建链接可以使用 Expo Build 构建产物、构建指纹、应用归档或 Expo Go 启动会话。浏览器预览就绪后，链接会打开该会话的预览。可用此链接为拉取请求、CI 结果或内部工具添加 Expo Simulators 操作，无需集成 [REST API](/eas/simulators/reference/rest-api/)。
+
+会话创建链接启动仅供浏览器预览的会话。这些会话不会预配 agent-device、Appium 或 Argent。需要控制工具、空白设备或自定义运行时长及空闲时限时，请使用 [EAS CLI](/eas/simulators/reference/cli/) 或 [REST API](/eas/simulators/reference/rest-api/)。
+
+会话创建链接支持 Android 和 iOS。指定 `platform=android` 或使用以 **.apk** 结尾的归档 URL 时，链接会启动 Android 会话。Android 应用归档必须是 **.apk**。
+
+> **警告** 打开创建会话链接会直接启动新会话，不会要求确认。该链接不是幂等的：再次打开可能会创建另一个会话并消耗 Expo Simulators 用量。若要避免启动新会话，请从项目的 **Simulator sessions** 页面打开现有会话，并分享其会话页面 URL。
+
+<a id="construct-the-url" />
+
+### 构造 URL
+
+在 URL 中使用 Expo 账户名称和项目 slug：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/create?<parameters>
+```
+
+打开链接的人必须登录有权访问该项目的 Expo 账户。如果他们尚未登录，expo.dev 会在身份验证期间保留完整 URL，并在登录后启动会话。
+
+<a id="choose-an-application-source" />
+
+#### 选择应用来源
+
+每个创建会话链接必须且只能包含一个应用来源：
+
+| 参数 | 说明 |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buildId` | 已完成且未过期的 Expo Build 构建 ID。Android 构建须为 APK，iOS 构建须面向 iOS 模拟器。平台由构建决定。 |
+| `buildFingerprint` | Expo Build 构建的指纹哈希，需要提供 `platform`。Expo Simulators 会选取指定平台上与指纹匹配、已完成且未过期的最新构建产物。在 iOS 上，构建须面向 iOS 模拟器。在 Android 上，Expo Simulators 可选择任意分发类型的构建，因此请使用生成 APK 的构建配置。 |
+| `applicationArchiveUrl` | 可下载的应用归档 URL。该 URL 作为参数嵌入会话创建 URL，因此需要编码。对于 iOS，使用包含 **.app** 的 **.tar.gz** 或 **.tgz** 归档。对于 Android，使用 **.apk**。 |
+| `expoGo`                | 设置为 `true`，以安装并启动 Expo Go，而不是项目构建。需要 `platform`。使用 `sdkVersion` 选择 Expo Go 版本，并使用 `openUrl` 从 Metro 加载项目。`false` 和 `0` 会被视为未提供。                                                |
+
+不要包含多个应用来源。如果链接包含多个应用来源，例如同时包含 `buildId` 和 `expoGo=true`，则会显示验证错误，且不会创建会话。没有应用来源的链接无法创建会话。
+
+Expo Simulators 会将空的应用来源值（例如 `buildId=`）视为未提供。
+
+<a id="add-other-parameters" />
+
+#### 添加其他参数
+
+| 参数 | 说明 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform` | `buildFingerprint`、`applicationArchiveUrl` 或 `expoGo` 所用的平台。接受 `android` 或 `ios`。使用 `buildFingerprint` 或 `expoGo` 时必填。归档 URL 路径以 **.tar.gz**、**.tgz** 或 **.apk** 结尾时可省略。当应用来源为 `buildId` 时，由构建决定平台，因此会忽略该参数。 |
+| `sdkVersion` | 用于选择 Expo Go 的 Expo SDK 版本，例如 `58`。接受主版本号或语义版本。仅在 `expoGo=true` 时有效。省略时使用该平台上 Expo Go 的当前版本。 |
+| `launchArgs`       | 应用启动时传入的参数。重复此参数即可传入多个参数。参数顺序会保留。                                                                                                                                                                                                                                                                                                                                       |
+| `openUrl` | 应用启动后打开的 Expo、开发客户端或应用深度链接。使用 Expo Go 时，请传入远程模拟器可访问的 Metro 服务器 `exp://` URL，例如 Metro 隧道 URL。使用开发构建时，传入 `<scheme>://expo-development-client/?url=<encoded-public-metro-url>`。参阅 [通过 Metro 在远程模拟器上使用 Fast Refresh](/eas/simulators/how-to/iterate-on-your-code/)。 |
+| `deviceIdentifier` | 要启动的设备。在 iOS 上，是模拟器名称或唯一设备标识符（UDID），例如 `iPhone 17 Pro`。在 Android 上，是 Android Virtual Device（AVD）硬件配置，例如 `pixel_9`。参阅 [Expo Simulators 设备](/eas/simulators/reference/devices/)。省略时，运行器选择默认设备。 |
+| `name`             | 描述性会话名称，最多 255 个字符。                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+对参数值进行 URL 编码，尤其是嵌套的 URL 和包含空格的值。大多数编程语言都提供可处理此编码的 URL 构造器。例如：
+
+```js
+const url = new URL('https://expo.dev/accounts/acme/projects/my-app/simulator-sessions/create');
+
+url.searchParams.set('buildFingerprint', 'FINGERPRINT_HASH');
+url.searchParams.set('platform', 'ios');
+url.searchParams.set('name', 'PR preview');
+url.searchParams.set('deviceIdentifier', 'iPhone 17 Pro');
+url.searchParams.append('launchArgs', '-UITestMode');
+url.searchParams.append('launchArgs', '1');
+url.searchParams.set('openUrl', 'myapp://profile/42');
+
+console.log(url.toString());
+```
+
+### 示例
+
+<a id="start-a-session-from-an-expo-build" />
+
+#### 使用 Expo Build 构建产物启动会话
+
+```text
+https://expo.dev/accounts/acme/projects/my-app/simulator-sessions/create?buildId=BUILD_UUID
+```
+
+构建必须已完成，且产物仍在有效期内。iOS 构建须面向 iOS 模拟器。Android 构建须为 APK。
+
+<a id="start-the-most-recent-installable-build-with-a-fingerprint" />
+
+#### 使用指纹启动最新的可安装构建产物
+
+```text
+https://expo.dev/accounts/acme/projects/my-app/simulator-sessions/create?buildFingerprint=FINGERPRINT_HASH&platform=ios
+```
+
+Expo Simulators 会根据指纹查找最新的可安装 iOS 模拟器构建产物。如果没有具有此指纹的可安装构建，打开链接时会显示验证错误。需要选择指定构建时，请使用 `buildId`。
+
+<a id="name-the-session-and-choose-a-device" />
+
+#### 为会话命名并选择设备
+
+```text
+https://expo.dev/accounts/acme/projects/my-app/simulator-sessions/create?buildId=BUILD_UUID&name=PR%20preview&deviceIdentifier=iPhone%2017%20Pro
+```
+
+<a id="start-a-session-from-an-application-archive" />
+
+#### 从应用归档启动会话
+
+```text
+https://expo.dev/accounts/acme/projects/my-app/simulator-sessions/create?applicationArchiveUrl=https%3A%2F%2Fcdn.example.com%2FMyApp.tar.gz&platform=ios
+```
+
+<a id="pass-launch-arguments-and-open-a-deep-link" />
+
+#### 传入启动参数并打开深度链接
+
+```text
+https://expo.dev/accounts/acme/projects/my-app/simulator-sessions/create?buildId=BUILD_UUID&launchArgs=-UITestMode&launchArgs=1&openUrl=myapp%3A%2F%2Fprofile%2F42
+```
+
+<a id="start-expo-go-and-load-a-project-from-metro" />
+
+#### 启动 Expo Go 并从 Metro 加载项目
+
+```text
+https://expo.dev/accounts/acme/projects/my-app/simulator-sessions/create?expoGo=true&platform=ios&sdkVersion={{expoSdkMajorVersion}}&openUrl=exp%3A%2F%2Fmetro.example.ngrok.dev
+```
+
+Expo Simulators 会安装与请求的 SDK 版本匹配的 Expo Go，并在其中打开 `openUrl` 的值。省略 `sdkVersion` 时会使用 Expo Go 的当前版本。远程模拟器必须能够访问 Metro。打开链接前，请通过公开隧道启动 Metro：
+
+<Terminal cmd={['$ EXPO_UNSTABLE_TUNNEL_V2=1 npx expo start --tunnel']} />
+
+详情请参阅 [在远程模拟器的 Expo Go 中测试项目](/eas/simulators/works-with/expo-go/)。
+
+如果所请求的 SDK 版本没有已发布的 Expo Go 版本，链接会显示验证错误。
+
+<a id="what-happens-when-the-link-opens" />
+
+### 打开链接后的流程
+
+身份验证后，expo.dev 会验证参数和构建产物，然后创建会话。在分配模拟器并准备浏览器预览的过程中，页面会显示会话启动进度。这可能需要约一分钟。浏览器预览就绪后，expo.dev 会重定向到预览页面。
+
+若要返回或分享同一会话而不启动另一个会话，请从项目的 **Simulator sessions** 页面打开它。其会话页面 URL 格式如下：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>
+```
+
+关闭页面或离开页面，不会取消服务已接受的会话创建，也不会停止正在运行的会话。使用完毕后请停止会话，以免继续消耗用量。
+
+如果参数或构建无效，expo.dev 会改为显示 **Cannot start simulator session** 错误。常见原因包括：
+
+- 构建尚未完成或已过期
+- iOS 设备构建
+- 指纹或 `expoGo` 链接缺少 `platform`
+- 指纹没有对应的可安装构建
+- 不受支持的归档 URL
+- 未设置 `expoGo=true` 却提供了 `sdkVersion`
+- SDK 版本没有已发布的 Expo Go 版本
+- 包含多个应用来源

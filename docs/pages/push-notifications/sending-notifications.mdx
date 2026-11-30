@@ -224,7 +224,7 @@ Expo 会提供在整个过程中发生的任何错误的详细信息。下面我
 
 - `MessageRateExceeded`：你向给定设备发送消息过于频繁。请实现指数退避，并缓慢重试发送消息。
 
-- `MismatchSenderId`：这表示你的 FCM 推送凭据存在问题。FCM 推送凭据由两部分组成：FCM server key 和 **google-services.json** 文件。两者必须与同一个 sender ID 关联。你可以在[查找 server key 的位置](/push-notifications/push-notifications-setup/#get-credentials-for-development-builds)找到 sender ID。请检查项目 EAS 控制面板中 **Credentials** > **Application identifier** > **Service Credentials** > **FCM V1 service account key** 下的 server key，以及项目 **google-services.json** > `project_number` 中的 sender ID，确认它们与 Firebase 控制台 **Project Settings** > **Cloud Messaging** 标签页 > **Cloud Messaging API (Legacy)** 中显示的内容相同。
+- `MismatchSenderId` 表示 FCM 推送凭据有问题。FCM 推送凭据包括 FCM 服务器密钥和 **google-services.json** 文件，两者必须关联到同一发送者 ID。可在[查找服务器密钥的位置](/push-notifications/push-notifications-setup/#get-credentials-for-development-builds)查看发送者 ID。检查项目在 Expo 控制台的 **Credentials** > **Application identifier** > **Service credentials** > **FCM V1 service account key** 下的服务器密钥，确认项目 **google-services.json** 中 `project_number` 对应的发送者 ID 与 Firebase Console 中 **Project Settings** > **Cloud Messaging** > **Cloud Messaging API (Legacy)** 显示的值一致。
 
 - `InvalidCredentials`：你的独立应用的推送通知凭据无效（例如，你可能已经撤销了它们）。
   - **Android**：请确保你已经按照[上传 FCM V1 server 凭据](/push-notifications/fcm-credentials)中的说明，正确上传了 Firebase Console 中的 server key。
@@ -246,7 +246,7 @@ Expo 会提供在整个过程中发生的任何错误的详细信息。下面我
 
 ## 额外安全性
 
-在我们向用户投递之前，你可以要求任何推送请求都必须使用有效的 [access token](/accounts/programmatic-access) 发送。你可以在 [EAS Dashboard](https://expo.dev/settings/access-tokens) 中启用这种增强的推送安全性。
+在我们向用户投递之前，你可以要求任何推送请求都必须使用有效的 [access token](/accounts/programmatic-access) 发送。你可以在 [Expo Dashboard](https://expo.dev/settings/access-tokens) 中启用这种增强的推送安全性。
 
 默认情况下，你可以通过发送用户的 Expo Push Token 以及消息所需的任意文本或附加数据来向用户发送通知。这很容易设置，但**如果 token 泄露，恶意用户就可以冒充你的服务器并向你的用户发送消息。** 我们从未收到过这类报告。然而，为了遵循最佳安全实践，我们提供将 access token 与 push token 一起使用，以增加一层额外安全保护。
 
@@ -283,8 +283,10 @@ Expo 会提供在整个过程中发生的任何错误的详细信息。下面我
 | `categoryId`        | Android 和 iOS | `string`                                                  | 与此通知关联的通知类别 ID。[在此详细了解通知类别](/versions/latest/sdk/notifications/#manage-notification-categories-interactive-notifications)。                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `collapseId`        | Android 和 iOS | `string`                                                  | 用于折叠通知的标识符。在 Android 上，它只会合并传输中的消息（如果设备处于离线状态，则只会投递具有给定 `collapseId` 的最新消息），并对应于 FCM 的[`collapse_key`](https://firebase.google.com/docs/cloud-messaging/customize-messages/collapsible-message-types)。若要替换 Android 上已显示的通知，请使用 `tag`。在 iOS 上，它既会合并传输中的消息，也会替换设备上已显示的通知，并对应于[`apns-collapse-id`](https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification#Send-a-POST-request-to-APNs)。 |
 | `tag`               | 仅限 Android    | `string`                                                  | 用于替换设备上已显示通知的标识符。如果设备当前显示的通知具有相同的 `tag`，新通知就会替换它。这与 `collapseId` 不同：`collapseId` 会合并_传输中的_消息，而 `tag` 会替换_已显示的_通知。对应于 FCM 的[`notification.tag`](https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages#AndroidNotification)字段。                                                                                                                                                                                                            |
-| `threadId`          | 仅限 iOS        | `string`                                                  | 系统用于将通知在视觉上归为一组的标识符。具有相同 `threadId` 的通知会堆叠在同一组中。与 `collapseId` 不同，这不会替换或移除任何通知。对应于[`aps.thread-id`](https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification#Payload-key-reference)。                                                                                                                                                                                                                                                                                                              |
+| `threadId` | Android 和 iOS | `string` | 系统用来将通知在界面上分组的标识符。具有相同 `threadId` 的通知会堆叠成一组。与 `collapseId` 不同，分组不会替换或移除通知。在 iOS 上，对应 [`aps.thread-id`](https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification#Payload-key-reference)。 |
 | `mutableContent`    | 仅限 iOS        | `boolean`                                                 | 指定此通知是否可以被[客户端应用拦截](https://developer.apple.com/documentation/usernotifications/modifying-content-in-newly-delivered-notifications?language=objc)。默认为 `false`。                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+
+**关于 `threadId`**。在 Android 上，Expo Push Service 将此值作为 Firebase Cloud Messaging（FCM）数据负载中的 `threadIdentifier` 发送。发送数据通知并通过 `expo-notifications` 58.1.1 或更高版本显示通知时，分组才会生效。应用在后台时，如果 FCM 自动显示通知，则不会分组。
 
 **关于 `contentAvailable` 的说明**：此字段替代了已弃用的 `_contentAvailable` 字段，后者仍会出于向后兼容目的而被接受。如果同时指定二者，`contentAvailable` 优先。
 

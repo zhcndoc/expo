@@ -1,0 +1,61 @@
+---
+title: 在 Expo Simulators 中使用 Maestro 流程
+sidebar_title: Maestro
+description: 使用 agent-device 运行受支持的 Maestro YAML 流程，或使用 Expo Workflows 的 Maestro 作业，并了解哪种方式会使用 Expo Simulators 会话。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+
+Expo Simulators 的默认控制工具 agent-device 可以运行其支持的 Maestro YAML 流程，也可以将自身录制的流程导出为 Maestro YAML。Expo Workflows 另有 Maestro 作业，该作业会在自己启动的 Android 或 iOS 模拟器上运行测试。
+
+<a id="choose-an-option" />
+
+## 选择运行方式
+
+| 运行方式 | 设备 | 适用场景 |
+| ---------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 通过 agent-device 使用 `test --maestro` | Expo Simulators 会话 | 在智能体同时使用的会话上运行 Maestro 流程。 |
+| Expo Workflows 的 `maestro` 作业 | Expo Workflows 作业中的设备 | 在 CI 工作流中运行 Maestro 测试。参阅 [预置作业](/eas/workflows/pre-packaged-jobs/)。 |
+
+<a id="run-maestro-yaml-with-agent-device" />
+
+## 使用 agent-device 运行 Maestro YAML
+
+启动装有应用的 `agent-device` 会话，然后通过 `eas simulator:exec` 运行流程：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --build-id <build-id> --name "Maestro login flow" --non-interactive',
+    '$ eas simulator:exec npx agent-device@latest test --maestro <flow.yaml> --platform ios',
+  ]}
+/>
+
+agent-device 支持部分 Maestro YAML 功能。不支持的命令会报错。请阅读与所用版本匹配的帮助，以了解受支持的命令和参数：
+
+<Terminal cmd={['$ eas simulator:exec npx agent-device@latest help maestro']} />
+
+<a id="export-agent-device-flows-to-maestro" />
+
+## 将 agent-device 流程导出到 Maestro
+
+agent-device 可以将正在运行的会话录制为可重复执行的 **.ad** 脚本。你可以将兼容的 **.ad** 流程导出为 Maestro YAML，然后用 Maestro 或 Expo Workflows 的 `maestro` 作业运行。详情参阅 [agent-device](/agents/agent-device/#what-agent-device-lets-your-agent-do)。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="Expo Simulators 会运行 Maestro CLI 吗？">
+
+如需在 Expo Simulators 会话中运行受支持的 Maestro YAML，请使用 agent-device。
+
+</Collapsible>
+
+<Collapsible summary="Expo Workflows 的 Maestro 作业会使用 Expo Simulators 吗？">
+
+`maestro` 作业在 Expo Workflows 作业的设备上测试构建产物。目前处于 [alpha](/more/release-statuses/#alpha) 阶段。
+
+</Collapsible>
+
+</FAQ>

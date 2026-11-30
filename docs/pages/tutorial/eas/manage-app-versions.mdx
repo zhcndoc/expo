@@ -1,7 +1,7 @@
 ---
 title: 管理不同的应用版本
 sidebar_title: 管理应用版本
-description: 了解面向开发者和面向用户的应用版本，以及 EAS Build 如何自动管理面向开发者的版本。
+description: 了解面向开发者和面向用户的应用版本，以及 Expo Build 如何自动管理面向开发者的版本。
 hasVideoLink: true
 ---
 
@@ -10,12 +10,12 @@ import { ProgressTracker } from '~/ui/components/ProgressTracker';
 import { Terminal } from '~/ui/components/Snippet';
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-在本章中，我们将学习 EAS Build 如何自动管理 Android 和 iOS 面向开发者的应用版本。在接下来的两章中深入了解生产构建之前，先学习这一点会很有帮助。
+在本章中，我们将学习 Expo Build 如何自动管理 Android 和 iOS 面向开发者的应用版本。在接下来的两章中深入了解生产构建之前，先学习这一点会很有帮助。
 
 <VideoBoxLink
   videoId="C8x4N9UmzS8"
   title="观看：自动化应用版本号"
-  description="了解面向开发者和面向用户的应用版本，以及 EAS Build 如何为你自动管理版本。"
+  description="了解面向开发者和面向用户的应用版本，以及 Expo Build 如何为你自动管理版本。"
 />
 
 ---
@@ -25,11 +25,11 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 一个应用版本由两个值组成：
 
 - 面向开发者的值：Android 由 [`versionCode`](/versions/latest/config/app/#versioncode) 表示，iOS 由 [`buildNumber`](/versions/latest/config/app/#buildnumber) 表示。
-- 面向用户的值：由 **app.config.js** 中的 [`version`](/versions/latest/config/app/#version) 表示。
+- 用户可见的版本号由[应用配置](/workflow/configuration/)中的 [`version`](/versions/latest/config/app/#version) 表示。
 
 Google Play 商店和 Apple App Store 都依赖面向开发者的值来识别每个唯一构建。例如，如果我们上传一个应用版本为 `1.0.0 (1)` 的应用（这是面向用户的值和面向开发者的值的组合），我们就无法再向应用商店提交另一个具有相同应用版本的构建。提交重复应用版本号的构建会导致提交失败。
 
-下面通过 **app.config.js** 中的 `android.versionCode` 和 `ios.buildNumber` 展示了手动管理面向开发者的值的示例。**我们不需要手动添加或管理这些值，因为 EAS Build 已经为我们自动完成了这件事**。
+下面通过 **app.config.js** 中的 `android.versionCode` 和 `ios.buildNumber` 展示了手动管理面向开发者的值的示例。**我们不需要手动添加或管理这些值，因为 Expo Build 已经为我们自动完成了这件事**。
 
 ```js app.config.js
 {
@@ -44,13 +44,13 @@ Google Play 商店和 Apple App Store 都依赖面向开发者的值来识别每
 }
 ```
 
-> **注意**：[面向用户的版本号](/build-reference/app-versions/#user-facing-version) 不由 EAS 处理。相反，我们会在提交生产应用审核之前，在应用商店开发者后台中定义它。
+> **info** [用户可见的版本号](/build-reference/app-versions/#user-facing-version)需要自行管理。在创建生产构建前，更新应用配置中的 `version` 属性。
 
-## 使用 EAS Build 自动管理应用版本
+## 使用 Expo Build 自动管理应用版本
 
-默认情况下，EAS Build 会帮助自动化管理面向开发者的版本值。它使用 [远程版本源](/build-reference/app-versions/#remote-version-source) 在每次创建新的生产发布时自动递增面向开发者的值。
+默认情况下，Expo Build 会帮助自动化管理面向开发者的版本值。它使用 [远程版本源](/build-reference/app-versions/#remote-version-source) 在每次创建新的生产发布时自动递增面向开发者的值。
 
-当我们使用 `eas init` 命令初始化项目时，EAS CLI 会自动在 **eas.json** 中添加以下属性：
+使用 `eas build:configure` 命令配置项目时，EAS CLI 会自动在 **eas.json** 中加入下列属性。
 
 - `cli.appVersionSource`，其值设为 `remote`
 - [`build.production.autoIncrement`](/eas/json/#autoincrement-1)，其值设为 `true`
@@ -79,9 +79,9 @@ Google Play 商店和 Apple App Store 都依赖面向开发者的值来识别每
 
 当我们在接下来的两章中创建一个新的生产构建时，Android 的 `versionCode` 和 iOS 的 `buildNumber` 将自动递增。
 
-<Collapsible summary="将已发布应用的面向开发者的应用版本同步到 EAS">
+<Collapsible summary="将已发布应用面向开发者的版本号同步到 Expo Services">
 
-如果你的应用已经发布到应用商店，面向开发者的应用版本已经设置好了。在将此应用迁移到使用 EAS Build 时，请按照以下步骤同步这些应用版本：
+如果你的应用已经发布到应用商店，面向开发者的应用版本已经设置好了。在将此应用迁移到使用 Expo Build 时，请按照以下步骤同步这些应用版本：
 
 - 在终端窗口中，运行 `eas build:version:set` 命令：
 
@@ -91,7 +91,7 @@ Google Play 商店和 Apple App Store 都依赖面向开发者的值来识别每
 - 当提示 **是否要现在将应用版本来源设置为 remote？** 时，选择 **yes**。这将把 **eas.json** 中的 `cli.appVersionSource` 设置为 `remote`。
 - 当提示 **你想用哪个版本号来初始化它？** 时，输入你在应用商店中设置的最后一个版本号。
 
-完成这些步骤后，应用版本将远程同步到 EAS Build。你可以在 **eas.json** 中将 `build.production.autoIncrement` 设置为 `true`。当你创建新的生产构建时，从现在开始 `versionCode` 和 `buildNumber` 将自动递增。
+完成这些步骤后，应用版本将远程同步到 Expo Build。你可以在 **eas.json** 中将 `build.production.autoIncrement` 设置为 `true`。当你创建新的生产构建时，从现在开始 `versionCode` 和 `buildNumber` 将自动递增。
 
 </Collapsible>
 

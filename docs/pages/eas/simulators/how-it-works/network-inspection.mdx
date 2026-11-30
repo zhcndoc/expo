@@ -1,0 +1,180 @@
+---
+title: Expo Simulators 中的网络流量与本地出站访问
+sidebar_title: 网络流量
+description: 了解远程 Expo Simulators 设备从何处发出网络流量，本地出站访问如何通过你的计算机转发设备流量，以及如何检查和记录请求。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+
+默认情况下，Expo Simulators 设备的网络流量从 Expo 基础设施发出。第三方服务器看到的是 Expo IP 地址，设备无法访问计算机或私有网络中的服务器。使用 **本地出站访问** 时，iOS 模拟器会话通过你的计算机发送经代理的流量。服务器此时看到的是你的 IP 地址。模拟器也能访问你在本地网络中允许的目的地。
+
+<a id="default-network-path" />
+
+## 默认网络路径
+
+| 流量 | 出站位置 |
+| --------------------------------------- | ------------------- |
+| 默认设备的所有流量 | Expo 基础设施 |
+
+要在未启用本地出站访问时连接本机的 Metro，请通过公开隧道启动 Metro。参阅 [通过 Metro 在远程模拟器上使用 Fast Refresh](/eas/simulators/how-to/iterate-on-your-code/)。
+
+<a id="how-local-egress-works" />
+
+## 本地出站访问的工作原理
+
+本地出站访问是 Android 和 iOS 会话的实验性功能。它仅适用于 Expo 为其启用了该功能的账户。请 [联系 Expo](https://expo.dev/contact) 开通。
+
+使用 `--egress local` 启动会话时，会发生以下操作：
+
+1. 在 Android 上，模拟器将所有 TCP 流量发送到远程计算机上的代理。在 iOS 上，远程计算机将 iOS 模拟器所用的 macOS 系统代理指向该计算机上的一个端口。
+2. 反向隧道将该端口连接到你的计算机上的出站访问客户端。
+3. 出站访问客户端从你的计算机向互联网发送每个请求。
+4. 响应通过隧道返回模拟器。
+
+出站访问客户端在运行 EAS CLI 的计算机上，必须在整个会话期间保持运行。客户端断开连接后，代理请求会失败，但会话会继续运行。客户端会尝试自动重新连接。如果 `simulator:start` 在交互模式中运行的客户端因错误退出，EAS CLI 会停止会话。如果退出的是 `eas simulator:egress`，会话则继续运行。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --egress local --name "Staging API checks"',
+  ]}
+/>
+
+在交互模式下，启动命令在同一个终端中运行出站访问客户端。使用 `--non-interactive` 时，请在另一个终端中运行 `eas simulator:egress`。参阅 [`simulator:egress`](/eas/simulators/reference/cli/#simulatoregress)。
+
+<a id="which-traffic-local-egress-covers" />
+
+## 本地出站访问覆盖的流量
+
+在 Android 上，来自模拟器的所有 TCP 流量都从你的计算机发出。UDP 和 QUIC 等无法使用代理的流量会被拒绝。忽略系统代理的应用会在远程计算机上进行 DNS 解析。
+
+在 iOS 上，覆盖范围取决于客户端：
+
+| 客户端类型 | 本地出站访问行为 |
+| ----------------------------------------------------------------------- | ----------------------------- |
+| 遵从系统代理的客户端，例如 WebKit 和 URLSession | 从你的计算机发出。 |
+| 读取代理环境变量的客户端，例如 gRPC 和 libcurl | 从你的计算机发出。 |
+| HTTP 和 HTTPS 请求、WebSocket 连接 | 支持通过代理建立连接。 |
+| 同时忽略系统代理和环境变量的连接 | 在模拟器中被拒绝。 |
+
+会话日志会列出被拒绝的连接，并记录尝试建立连接的函数。每个进程中的每个目的地仅记录一次。
+
+<a id="reach-a-server-on-your-computer" />
+
+## 访问计算机上的服务器
+
+出站访问客户端拒绝连接本地地址、私有地址、链路本地地址和组播地址，以防止远程模拟器中的代码访问你的网络。要允许某个目的地，请通过 `--egress-allow` 传入确切的 `host:port`：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --egress local --egress-allow localhost:3000 --name "Local API checks"',
+  ]}
+/>
+
+为每个目的地传入一次此标志。`--egress-allow` 仅接受精确的条目。添加 `localhost` 或 `127.0.0.1` 条目后，模拟器所在计算机上的对应端口也会转发到你的计算机，类似 `adb reverse`。这样，远程模拟器就能访问使用 `127.0.0.1:3000` 的开发服务器 URL。在 Android 上，该条目也涵盖同一端口上的 `10.0.2.2`。EAS CLI 仅转发 1024 及以上且非出站代理的端口。其他目的地需通过主机名访问。
+
+<a id="inspect-requests" />
+
+## 检查请求
+
+agent-device 可以从应用日志读取并列出近期 HTTP 和 HTTPS 请求。通过 `simulator:exec` 运行 `network` 命令。请查看与所安装版本对应的选项：
+
+<Terminal cmd={['$ eas simulator:exec npx agent-device@latest help network']} />
+
+对于 iOS 会话，expo.dev 上的浏览器预览还会显示包含网络用量的性能图表。
+
+<a id="record-network-traffic" />
+
+## 记录网络流量
+
+在 iOS 上，会话可以记录设备上应用发出的 HTTP 和 HTTPS 请求。启动会话时添加 `--network-capture`：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type web-preview-only --build-id <build-id> --network-capture --non-interactive',
+  ]}
+/>
+
+会话运行时，浏览器预览在 **工具** 面板中的 **网络请求** 区域列出每个请求。要通过 EAS CLI 从命令行下载记录，还需传入 `--public-link`。参阅 [下载记录](#download-the-recording)。
+
+> **warning** 网络捕获会解密 HTTPS。保留的请求体和查询值可能含有明文凭据，因为捕获过程不会对其脱敏。只保留需要的字段，并将预览链接和下载的文件作为机密信息保管。捕获期间，启用了证书固定的应用将无法连接。
+
+### 记录的内容
+
+捕获功能会记录应用通过其创建的 `URLSession` 发送的 HTTP 和 HTTPS 请求。React Native 的 `fetch` 和图像加载会以这种方式发送请求。捕获功能还会记录创建自身 `URLSession` 的库和 SDK 发出的请求，例如 `expo-updates` 的更新检查。
+
+- 重新启动已经运行的应用，以记录其流量。在 agent-device 和 Argent 会话中，捕获可以在已安装应用首次启动后开始。在这种情况下，捕获会遗漏应用仅在启动时发送的请求。重新启动应用不一定会再次发送这些请求。
+- 捕获不会记录 Apple 系统应用（例如 Safari）的流量，也不会记录使用 `URLSession.shared` 的请求。
+- Android 上以及会话通过 `--egress local` 将流量发送到你的计算机时，都无法使用网络捕获。如果同时传递 `--network-capture` 和 `--egress local`，`eas simulator:start` 会失败并显示错误。
+
+### 选择保留的内容
+
+默认情况下，记录只保留每个请求的方法、URL、状态、时间和大小，并编辑 URL 中的查询值。使用 `--network-capture-field` 可保留更多内容：
+
+| 字段            | 记录还会保留的内容                                                     |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `header`        | 请求和响应标头。通常包含凭据的标头（例如 `Authorization`）会被编辑。   |
+| `query`         | URL 中的查询值                                                        |
+| `request-body`  | 请求正文                                                              |
+| `response-body` | 响应正文                                                              |
+
+重复使用该标志，或传递逗号分隔的列表：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type web-preview-only --expo-go --network-capture --network-capture-field header,response-body --non-interactive',
+  ]}
+/>
+
+<a id="download-the-recording" />
+
+### 下载记录
+
+记录仅在捕获开启时存在。请在停止会话或在 **网络请求** 下选择 **关闭并重启** 前下载记录。这两种操作都会删除记录。下载文件为 HTTP Archive（HAR）格式，可通过浏览器开发者工具或 HTTP 调试工具打开。Expo Simulators 不会将其保存为会话产物。
+
+要在浏览器中下载，请打开浏览器预览中的 **工具** 面板。在 **网络请求** 下选择下载图标，提示为 **将会话下载为 HAR**。
+
+要从命令行下载，需要预览 API URL 和预览令牌。如果使用 `--public-link` 启动了会话，可通过 EAS CLI 获取：
+
+<Terminal cmd={['$ eas simulator:get --json']} />
+
+从输出中复制 `remoteConfig.previewApiUrl`，格式为 `https://<preview-host>/?token=<token>`。对于使用私有链接的会话，EAS CLI 会在输出中省略 `previewApiUrl`。请从 [REST API](/eas/simulators/reference/rest-api/#get-a-session) 获取 `previewApiUrl` 和 `webPreviewToken`。参阅 [浏览器预览链接](/eas/simulators/reference/cli/#browser-preview-links)。
+
+请通过 `Authorization` 请求头发送令牌。捕获路由只接受请求头中的令牌：
+
+<Terminal
+  cmd={[
+    '$ curl -fsS -H "Authorization: Bearer <token>" -o capture.har "https://<preview-host>/network-capture.har"',
+  ]}
+/>
+
+文件中的每个条目都包含请求和响应、状态和时间信息，以及你选择保留的标头和正文。
+
+### 排查捕获期间失败的应用
+
+捕获功能会将应用流量通过会话计算机上的代理发送并解密。某些应用会对此作出反应：固定服务器证书的应用无法连接，其他请求也可能失败或超时。如果应用在开启捕获时行为异常，请在不使用 `--network-capture` 的情况下启动新会话，以检查是否由捕获功能导致。不需要时请关闭捕获。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="本地出站访问是否适用于 Android？">
+
+是的。在 Android 上，模拟器的所有 TCP 流量都会通过代理到达你的计算机，`--egress-allow localhost:<port>` 也涵盖 `10.0.2.2:<port>`。如果 EAS CLI 提示 `--egress local is only supported with --platform ios`，请更新 EAS CLI。
+
+</Collapsible>
+
+<Collapsible summary="为什么出站访问客户端停止后请求会失败？">
+
+模拟器会将代理流量发送到出站访问客户端。客户端停止后，流量没有出口。可使用 `eas simulator:egress` 重启客户端，或停止会话。
+
+</Collapsible>
+
+<Collapsible summary="可以在计算机上的代理工具中查看流量吗？">
+
+`eas simulator:egress` 直接发出请求。要检查请求，请使用 agent-device 的 `network` 命令。对于 iOS，也可以通过 `--network-capture` 记录请求，再在工具中打开 HAR 文件。参阅 [检查请求](#inspect-requests) 和 [记录网络流量](#record-network-traffic)。
+
+</Collapsible>
+
+</FAQ>

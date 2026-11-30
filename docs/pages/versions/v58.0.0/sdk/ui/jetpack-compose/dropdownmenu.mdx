@@ -307,6 +307,218 @@ export default function ShadowDropdownMenuExample() {
 
 </ComponentExample>
 
+<a id="grouped-menu" />
+
+### 分组菜单
+
+使用 `DropdownMenuPopup` 显示 Material 3 Expressive 菜单。它对应 Compose 的 `DropdownMenuPopup`，没有自己的容器。菜单以父组件为锚点，请将它放入打开菜单的组件旁边的 `Box` 中。将菜单项放入 `DropdownMenuGroup`，并在各组之间放置高度为 2 dp 的 `Spacer`。此高度与 Compose 的 `MenuDefaults.GroupSpacing` 一致。
+
+<ComponentExample
+  title="GroupedDropdownMenuExample.tsx"
+  src="/static/images/expo-ui/examples/dropdownmenu-grouped-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/dropdownmenu-grouped-android-dark.webp"
+  alt="描边的 Show menu 按钮下方打开了菜单，共有两组圆角菜单项，第一组为 Edit 和 Share，第二组为 Settings">
+
+```tsx
+import {
+  Host,
+  Box,
+  DropdownMenuPopup,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  OutlinedButton,
+  Spacer,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import { height } from '@expo/ui/jetpack-compose/modifiers';
+import { useState } from 'react';
+
+export default function GroupedDropdownMenuExample() {
+  const [isExpanded, setIsExpanded] = useState(false);
+  return (
+    <Host matchContents>
+      <Box>
+        <OutlinedButton onClick={() => setIsExpanded(true)}>
+          <Text>Show menu</Text>
+        </OutlinedButton>
+        <DropdownMenuPopup
+          expanded={isExpanded}
+          onDismissRequest={() => setIsExpanded(false)}>
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => setIsExpanded(false)}>
+              <DropdownMenuItem.Text>
+                <Text>Edit</Text>
+              </DropdownMenuItem.Text>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setIsExpanded(false)}>
+              <DropdownMenuItem.Text>
+                <Text>Share</Text>
+              </DropdownMenuItem.Text>
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+          <Spacer modifiers={[height(2)]} />
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => setIsExpanded(false)}>
+              <DropdownMenuItem.Text>
+                <Text>Settings</Text>
+              </DropdownMenuItem.Text>
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuPopup>
+      </Box>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="selectable-menu-items" />
+
+### 可选择的菜单项
+
+对于排序方式等单选选项，请使用 `SelectableDropdownMenuItem`。它对应 Compose 的 `SelectableDropdownMenuItem`。选中的菜单项会高亮其容器，并用 `SelectedLeadingIcon` 替换 `LeadingIcon`。
+
+<ComponentExample
+  title="SelectableDropdownMenuExample.tsx"
+  src="/static/images/expo-ui/examples/dropdownmenu-selectable-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/dropdownmenu-selectable-android-dark.webp"
+  alt="Sort: Newest 按钮下方打开了菜单，有 Newest、Oldest 和 Popular，其中 Newest 高亮并打勾">
+
+```tsx
+import {
+  Host,
+  Box,
+  DropdownMenuPopup,
+  DropdownMenuGroup,
+  SelectableDropdownMenuItem,
+  OutlinedButton,
+  Icon,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import { useState } from 'react';
+
+const checkIcon = require('./assets/check.xml');
+const options = ['Newest', 'Oldest', 'Popular'];
+
+export default function SelectableDropdownMenuExample() {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [sortOrder, setSortOrder] = useState('Newest');
+  return (
+    <Host matchContents>
+      <Box>
+        <OutlinedButton onClick={() => setIsExpanded(true)}>
+          <Text>{`Sort: ${sortOrder}`}</Text>
+        </OutlinedButton>
+        <DropdownMenuPopup
+          expanded={isExpanded}
+          onDismissRequest={() => setIsExpanded(false)}>
+          <DropdownMenuGroup>
+            {options.map(option => (
+              <SelectableDropdownMenuItem
+                key={option}
+                selected={sortOrder === option}
+                onClick={() => {
+                  setSortOrder(option);
+                  setIsExpanded(false);
+                }}>
+                <SelectableDropdownMenuItem.Text>
+                  <Text>{option}</Text>
+                </SelectableDropdownMenuItem.Text>
+                <SelectableDropdownMenuItem.SelectedLeadingIcon>
+                  <Icon source={checkIcon} size={20} />
+                </SelectableDropdownMenuItem.SelectedLeadingIcon>
+              </SelectableDropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuPopup>
+      </Box>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="group-and-item-shapes" />
+
+### 分组和菜单项的形状
+
+默认情况下，每个 `DropdownMenuGroup` 和 `SelectableDropdownMenuItem` 都采用单个元素的形状。要将它们合并为一组堆叠元素，请将每项的位置设为 `{ index, count }`：
+
+- `DropdownMenuGroup` 的 `shapes` 表示分组在菜单中的位置。
+- `DropdownMenuItem` 的 `shape` 或 `SelectableDropdownMenuItem` 的 `shapes` 表示菜单项在分组中的位置。
+
+第一项的顶部圆角更大，最后一项的底部圆角更大。省略 `shape` 的 `DropdownMenuItem` 采用原始 Material 3 菜单项外观。
+
+<ComponentExample
+  title="ShapedDropdownMenuExample.tsx"
+  src="/static/images/expo-ui/examples/dropdownmenu-shaped-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/dropdownmenu-shaped-android-dark.webp"
+  alt="描边的 Show menu 按钮下方打开了菜单，两组菜单项连成一列，第一组为 Edit 和 Share，第二组为 Settings">
+
+```tsx
+import {
+  Host,
+  Box,
+  DropdownMenuPopup,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  OutlinedButton,
+  Spacer,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import { height } from '@expo/ui/jetpack-compose/modifiers';
+import { useState } from 'react';
+
+export default function ShapedDropdownMenuExample() {
+  const [isExpanded, setIsExpanded] = useState(false);
+  return (
+    <Host matchContents>
+      <Box>
+        <OutlinedButton onClick={() => setIsExpanded(true)}>
+          <Text>Show menu</Text>
+        </OutlinedButton>
+        <DropdownMenuPopup
+          expanded={isExpanded}
+          onDismissRequest={() => setIsExpanded(false)}>
+          {/* Group 1 of 2, with 2 items */}
+          <DropdownMenuGroup shapes={{ index: 0, count: 2 }}>
+            <DropdownMenuItem
+              shape={{ index: 0, count: 2 }}
+              onClick={() => setIsExpanded(false)}>
+              <DropdownMenuItem.Text>
+                <Text>Edit</Text>
+              </DropdownMenuItem.Text>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              shape={{ index: 1, count: 2 }}
+              onClick={() => setIsExpanded(false)}>
+              <DropdownMenuItem.Text>
+                <Text>Share</Text>
+              </DropdownMenuItem.Text>
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+          <Spacer modifiers={[height(2)]} />
+          {/* Group 2 of 2, with 1 item */}
+          <DropdownMenuGroup shapes={{ index: 1, count: 2 }}>
+            <DropdownMenuItem
+              shape={{ index: 0, count: 1 }}
+              onClick={() => setIsExpanded(false)}>
+              <DropdownMenuItem.Text>
+                <Text>Settings</Text>
+              </DropdownMenuItem.Text>
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuPopup>
+      </Box>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
 ## API
 
 ```tsx

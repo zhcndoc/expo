@@ -7,10 +7,10 @@ platforms: ['android', 'ios', 'web', 'tvos', 'expo-go']
 inExpoGo: true
 ---
 
-import { CornerDownRightIcon } from '@expo/styleguide-icons/outline/CornerDownRightIcon';
-
 import { APIInstallSection } from '~/components/plugins/InstallSection';
 import { PaddedAPIBox } from '~/components/plugins/PaddedAPIBox';
+import { APIBoxExampleHeader } from '~/components/plugins/api/components/APIBoxExampleHeader';
+import { APIBoxReturns } from '~/components/plugins/api/components/APIBoxReturns';
 import { APIBoxSectionHeader } from '~/components/plugins/api/components/APIBoxSectionHeader';
 import { CALLOUT, A } from '~/ui/components/Text';
 
@@ -39,7 +39,7 @@ import {
 
 如果你为该视图设置了自己的内边距，它会与安全区域的内边距相加。
 
-> **信息** 如果你的目标平台是 web，你必须按照 [Context](#context) 部分所述设置 `SafeAreaProvider`。
+> **info** 参阅 [Context](#context) 了解 Web 上 Expo Router 的行为和 Provider 设置。
 
 ```jsx
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -93,7 +93,7 @@ function SomeComponent() {
 
 该 Hook 让你可以直接访问安全区域插图。这是一种更高级的用法，并且在旋转设备时可能比 `SafeAreaView` 性能更差。
 
-<APIBoxSectionHeader text="示例" />
+<APIBoxExampleHeader />
 
 ```jsx
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -105,13 +105,7 @@ function HookComponent() {
 }
 ```
 
-<APIBoxSectionHeader text="返回值" />
-
-<CornerDownRightIcon
-  aria-hidden="true"
-  className="icon-sm text-icon-secondary mr-2 inline-block align-middle"
-/>
-[`EdgeInsets`](#edgeinsets)
+<APIBoxReturns>[`EdgeInsets`](#edgeinsets)</APIBoxReturns>
 
 </PaddedAPIBox>
 
@@ -144,7 +138,11 @@ function HookComponent() {
 
 ### Context
 
-要使用安全区域上下文，你需要在应用根组件中添加 `SafeAreaProvider`。
+Expo Router 会自动设置安全区域上下文。在 Web 上，Expo Router 的 Provider 下的 `useSafeAreaInsets()` 和 `useSafeAreaFrame()` 返回零值，`SafeAreaView` 不会添加安全区域间距。此行为适用于所有 Web 渲染模式。Android 和 iOS 仍使用原生测量。
+
+[使用 CSS 设置 Web 安全区域间距](/develop/user-interface/safe-areas/#usage-with-web)。
+
+未使用 Expo Router 时，如果要使用此库的组件或 Hooks，请在应用根组件添加 `SafeAreaProvider`。此 Provider 支持 Web 测量。Web 间距仍推荐使用 CSS。
 
 > 你可能也需要在其他地方添加它，包括使用 `react-native-screen` 时任何模态框或路由的根部。
 
@@ -174,7 +172,7 @@ function Component() {
 
 如果可以，使用 `SafeAreaView`。它是原生实现的，因此在旋转设备时，不会因异步桥而产生延迟。
 
-为了加快初始渲染，你可以从此包中导入 `initialWindowMetrics`，并像 Web SSR 中所述那样，将其设置为 provider 的 `initialMetrics` 属性。如果你的 provider 会重新挂载，或者你正在使用 `react-native-navigation`，则不能这样做。
+要加快初始渲染，可以从此包导入 `initialWindowMetrics`，并按下方的示例用作 Provider 的 `initialMetrics` 属性。如果 Provider 会重新挂载，或者使用了 `react-native-navigation`，则无法采用此方法。
 
 ```jsx
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -186,26 +184,17 @@ function App() {
 
 ### Web SSR
 
-如果你在 web 上进行服务端渲染，你可以使用 `initialSafeAreaInsets` 根据用户所使用的设备注入值，或者直接传入零。否则，插图测量会是异步的，从而破坏页面内容的渲染。
+对于服务端渲染（SSR），请遵循 [Web 样式表设置和 hydration 指南](/develop/user-interface/safe-areas/#usage-with-web)。
 
-### 从 CSS 迁移
+<a id="platform-specific-safe-area-spacing" />
 
-#### 之前
+### 各平台的安全区域间距
 
-在仅限 web 的应用中，你会使用 CSS 环境变量来获取屏幕安全区域插图的大小。
+<a id="android-and-ios" />
 
-```css styles.css
-div {
-  padding-top: env(safe-area-inset-top);
-  padding-left: env(safe-area-inset-left);
-  padding-bottom: env(safe-area-inset-bottom);
-  padding-right: env(safe-area-inset-right);
-}
-```
+#### Android 和 iOS
 
-#### 之后
-
-一般而言，Hook `useSafeAreaInsets()` 可以让你访问这些信息。
+使用 `SafeAreaView` 或 `useSafeAreaInsets()` Hook 设置原生安全区域间距。此 Hook 提供可应用到视图的边距值：
 
 ```jsx App.js
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -224,3 +213,7 @@ function App() {
   );
 }
 ```
+
+#### Web
+
+使用 CSS 环境变量设置 Web 安全区域间距，同时面向 Android 和 iOS 的应用也可以使用。参阅 [CSS 示例](/develop/user-interface/safe-areas/#usage-with-web)。

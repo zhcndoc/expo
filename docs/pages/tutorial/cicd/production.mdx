@@ -1,7 +1,7 @@
 ---
-title: '使用 EAS Workflows 自动化生产环境部署'
+title: '使用 Expo Workflows 自动化生产环境部署'
 sidebar_title: 生产环境部署
-description: 了解如何使用来自发布分支的 EAS Workflows 为 Android 和 iOS 自动化生产构建和空中更新。
+description: 了解如何使用来自发布分支的 Expo Workflows 为 Android 和 iOS 自动化生产构建和空中更新。
 ---
 
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
@@ -21,7 +21,7 @@ import { Step } from '~/ui/components/Step';
 
 <Prerequisites>
 
-<Requirement title="已为生产环境配置 EAS Build">
+<Requirement title="已为生产环境配置 Expo Build">
 
 [EAS CLI](/eas/cli/) 在我们首次为某个配置文件触发构建时，会提示生成凭据。请先手动为 Android 和 iOS 触发生产构建，以便在工作流运行前凭据已经存在：
 
@@ -51,7 +51,7 @@ import { Step } from '~/ui/components/Step';
 
 ## 生产构建的 `build` 作业类型
 
-让我们先创建一个生产工作流。它使用 EAS Workflows 中的[预打包](/tutorial/cicd/first-workflow/#types-of-jobs-in-eas-workflows) `build` 作业类型，并同时适用于 Android 和 iOS。
+让我们先创建一个生产工作流。它使用 Expo Workflows 中的[预打包](/tutorial/cicd/first-workflow/#types-of-jobs-in-expo-workflows) `build` 作业类型，并同时适用于 Android 和 iOS。
 
 <Step label="1">
 
@@ -147,7 +147,7 @@ jobs:
 
 在上述工作流中，`fingerprint` 作业会先运行，并根据代码库中的变更生成一个哈希值。然后，`get-build` 作业会检查是否存在具有相同 fingerprint 哈希的 Android 和 iOS 构建。如果不存在现有构建，`build` 作业就会运行并为生产环境创建新的构建。
 
-`fingerprint` 作业上的 [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) 字段告诉 EAS 在计算 fingerprint 时加载哪些环境变量。我们的生产环境可能具有不同的变量值，例如 `API_URL` 或功能标志。这些值在 EAS 将它们烘焙进构建时，可能会影响原生层。设置 `environment: production` 可确保 fingerprint 能反映最终实际发布的内容。
+`fingerprint` 任务的 [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) 字段指定 Expo Workflows 计算指纹时加载哪些环境变量。生产环境中的 `API_URL` 或功能开关等变量可能取值不同。在 Expo Build 将这些值写入构建产物时，它们可能会影响原生层。设置 `environment: production` 可以让指纹反映实际发布的内容。
 
 `build_android` 和 `build_ios` 作业上使用的 [`if`](/eas/workflows/syntax/#jobsjob_idif) 字段是一个布尔表达式。当它求值为 `false` 时，这些构建作业会被跳过。`!` 操作符表示只有在 `get-build` 没有找到匹配构建时，构建作业才会运行。
 
@@ -214,10 +214,10 @@ jobs:
   cmdCopy="git checkout -b release/1.0.0 && git push origin release/1.0.0"
 />
 
-打开 EAS 仪表盘并找到该工作流运行。由于这个 fingerprint 还没有对应的构建存在，`build` 作业应该会运行，而 `update` 作业应该会变成灰色。
+打开 Expo 仪表盘并找到该工作流运行。由于这个 fingerprint 还没有对应的构建存在，`build` 作业应该会运行，而 `update` 作业应该会变成灰色。
 
 <ContentSpotlight
-  alt="EAS Workflows dashboard showing a release-branch production run with fingerprint, get-build, and Android plus iOS build jobs."
+  alt="Expo Workflows 控制台中的发布分支生产运行，包含 fingerprint、get-build 及 Android 和 iOS 构建任务。"
   src="/static/images/tutorial/cicd/eas-workflows-production-build-jobs.png"
   className="max-w-160"
 />
@@ -231,10 +231,10 @@ Android 和 iOS 构建会并行运行。每个作业完成后，我们都会收�
   cmdCopy="git add . && git commit -m 'Update welcome text' && git push origin release/1.0.0"
 />
 
-工作流运行后，请注意 EAS 仪表盘中的 fingerprint 与上一次推送时的构建匹配。`build` 作业会被完全跳过，而 `update` 作业会发布一个 OTA 更新。
+工作流运行后，请注意 Expo 仪表盘中的 fingerprint 与上一次推送时的构建匹配。`build` 作业会被完全跳过，而 `update` 作业会发布一个 OTA 更新。
 
 <ContentSpotlight
-  alt="EAS Workflows production run reusing existing native builds via fingerprint match and publishing Android and iOS over-the-air updates."
+  alt="Expo Workflows 生产运行根据匹配的指纹复用现有原生构建产物，并发布 Android 和 iOS 空中更新。"
   src="/static/images/tutorial/cicd/eas-workflows-production-update-jobs.png"
   className="max-w-160"
 />
@@ -245,7 +245,7 @@ Android 和 iOS 构建会并行运行。每个作业完成后，我们都会收�
 
 我们在本章中构建的工作流只能生成可用于生产环境的应用二进制文件，或者向现有的生产应用发布 OTA 更新。[自动化商店提交](/build/automate-submissions/) 是生产发布工作流中常见的下一步。
 
-EAS Workflows 提供了一个预打包的 `submit` 作业，用于自动化应用商店提交。它要求我们使用 EAS CLI 管理应用商店凭据。同时，它还要求我们满足应用商店的要求，例如手动将首个 Android 版本（**.aab**）上传到 Google Play Store。iOS 也有自己需要设置的 Apple Developer Program 注册和签名凭据。
+Expo Workflows 提供了一个预打包的 `submit` 作业，用于自动化应用商店提交。它要求我们使用 EAS CLI 管理应用商店凭据。同时，它还要求我们满足应用商店的要求，例如手动将首个 Android 版本（**.aab**）上传到 Google Play Store。iOS 也有自己需要设置的 Apple Developer Program 注册和签名凭据。
 
 在满足应用商店要求后，我们可以在工作流中添加两个新作业 `submit_android` 和 `submit_ios`，它们会在 `build` 作业之后运行：
 

@@ -1,0 +1,237 @@
+---
+title: 开始使用 Expo Simulators
+sidebar_title: 开始使用
+description: 检查 Expo Simulators 是否可用，启动远程设备会话并连接到该设备。
+searchRank: 9
+---
+
+import { AgentPrompt } from '~/ui/components/AgentPrompt';
+import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { RelatedSkills } from '~/ui/components/RelatedSkills';
+import { Step } from '~/ui/components/Step';
+import { Terminal } from '~/ui/components/Snippet';
+import { Tab, Tabs } from '~/ui/components/Tabs';
+
+<AgentPrompt
+  title="使用 AI 智能体启动 Expo Simulators 会话"
+  description="将此提示粘贴到 Claude、Cursor、Codex 或其他智能体中。">
+
+```text wrap
+Start an Expo Simulators session for my Expo project. Use https://docs.expo.dev/eas/simulators/get-started.md as the source for each command.
+
+1. Check that EAS CLI is installed and up to date. If it is not, run `npm install -g eas-cli`.
+2. Check that I am logged in with `eas whoami`. If I am not, stop and ask me to run `eas login` or to set `EXPO_TOKEN`. Do not print a token.
+3. If the project does not have an Expo Services project ID, ask me before you run `eas init`.
+4. Run `eas simulator:availability --json`. If `available` is `false`, stop and tell me. Do not start a session.
+5. Add .env.eas-simulator to .gitignore. Do not print, commit, or share this file.
+6. Ask me for the platform (`ios` or `android`) and the session type (`agent-device`, `argent`, `appium`, or `web-preview-only`). Then run `eas simulator:start --platform <platform> --type <type> --name "<short purpose>" --non-interactive`.
+7. Run `eas simulator:get --json --non-interactive`. Continue only when `status` is `IN_PROGRESS` and `remoteConfig` is present.
+8. Give me the session page link and the browser preview link. Tell me which commands you ran.
+9. The session counts toward my account's usage until it stops. When I say that I am done, run `eas simulator:stop`.
+```
+
+</AgentPrompt>
+
+<Prerequisites>
+  <Requirement title="拥有 Expo Simulators 访问权限的 Expo 账户">
+    Expo Simulators 面向付费套餐开放。启动会话前，请检查当前项目所属账户的权限。
+  </Requirement>
+  <Requirement title="已关联的 Expo 项目">
+    请从项目目录运行这些命令。如果项目没有 Expo Services 项目 ID，请先运行 `eas init`。
+  </Requirement>
+  <Requirement title="近期版本的 EAS CLI">
+    `simulator:*` 命令目前处于实验阶段。使用前请 [安装或更新 EAS CLI](/eas/cli/)。
+    命令变化较快，可使用 `eas simulator:start --help` 查看已安装版本支持的标志。
+  </Requirement>
+</Prerequisites>
+
+## 面向 AI 代理的 Expo Skills
+
+如果你使用 AI 代理，请安装 [Expo Skills](/skills/)，并要求它使用 Expo Simulators skill。该 skill 可以执行下面的会话工作流、驱动应用并为你收集证据。当你想了解或手动运行这些命令时，请使用此页面。
+
+<RelatedSkills names={['eas-simulator']} />
+
+## 手动启动会话
+
+以下步骤使用 EAS CLI。要通过自己的 HTTP 客户端直接管理会话，请参阅 [REST API 参考](/eas/simulators/reference/rest-api/)。要在用户打开经过身份验证的 expo.dev URL 时启动仅供浏览器预览的会话，请参阅 [从链接启动会话](/eas/simulators/how-to/hand-off-a-session/#start-a-session-from-a-link)。
+
+<Step label="1">
+
+### 进行身份验证并验证项目
+
+在交互式计算机上登录并确认当前用户：
+
+<Terminal cmd={['$ eas login', '$ eas whoami']} />
+
+在 CI 或无头代理环境中，请在 `EXPO_TOKEN` 中提供一个 [Expo 访问令牌](/accounts/programmatic-access/)，而不是启动交互式登录。
+
+如果项目尚未连接到 Expo Services，请先初始化：
+
+<Terminal cmd={['$ eas init']} />
+
+</Step>
+
+<Step label="2">
+
+### 检查账户可用性
+
+可用性检查为只读操作。它不会启动设备，也不会消耗模拟器使用额度。`--json` 标志是可选的，但它便于代理或脚本检查结果：
+
+<Terminal cmd={['$ eas simulator:availability --json']} />
+
+已启用的账户会返回：
+
+```json
+{
+  "available": true,
+  "accountName": "my-account"
+}
+```
+
+如果 `available` 为 `false`，请使用本地模拟器或将账户升级到付费套餐，此时无法调用 `simulator:start`。请参阅 [Expo Simulators 访问权限](/eas/simulators/reference/usage-and-billing/#access)。
+
+</Step>
+
+<Step label="3">
+
+### 保护会话配置
+
+EAS CLI 会将当前会话 ID 和控制器凭据写入 **.env.eas-simulator**。请在启动前将该文件添加到 **.gitignore**：
+
+```sh .gitignore
+.env.eas-simulator
+```
+
+请勿提交或分享此文件。它包含允许控制器连接远程设备的令牌。
+
+</Step>
+
+<Step label="4">
+
+### 选择会话类型并启动远程设备
+
+选择用于安装应用及操作设备的控制工具。每种支持控制工具的会话也都包含浏览器预览。如果只需要浏览器预览，可以使用无需控制工具的 `web-preview-only`。启动会话时请明确传入会话类型。
+
+<Tabs>
+
+<Tab label="agent-device">
+
+请参阅 [agent-device 和 Expo](/agents/agent-device/) 了解控制器设置和命令。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --name "Checkout flow screenshots" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+<Tab label="Argent">
+
+请参阅 [Argent 和 Expo](/agents/argent/) 了解控制器设置和命令。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type argent --name "Checkout flow screenshots" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+<Tab label="Appium">
+
+如果你已经有 Appium 测试或自动化，请使用 Appium 客户端。EAS CLI 会将远程服务器 URL 和功能写入会话配置。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type appium --name "Checkout flow tests" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+<Tab label="仅浏览器预览">
+
+使用浏览器预览，无需预配程序化控制工具。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type web-preview-only --name "Design review" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+</Tabs>
+
+为每个会话指定一个简短且能说明用途的名称。该名称会显示在 `simulator:list`、`simulator:get` 和 expo.dev 上，便于识别并行会话和历史会话。
+
+使用 `--platform android` 选择 Android 模拟器。expo.dev 上的会话页面会显示 **打开预览** 按钮，点击后将在新标签页中打开浏览器预览。
+
+使用 `--device` 选择 Android 虚拟设备的硬件配置，或指定 iOS 模拟器的名称或唯一设备标识符（UDID）。省略此标志时，远程运行器会在 Android 上使用 `medium_phone`，在 iOS 上使用 `iPhone 17`。请参阅 [Expo Simulators 设备](/eas/simulators/reference/devices/)。
+
+对于无人值守或可共享的会话，可使用 `--max-duration-minutes` 设置自动停止时间。最大值为 115 分钟。超过此值会返回错误。省略此标志时，最长运行时间为 115 分钟。也可以使用 `--max-idle-time-minutes`，在会话一段时间无活动后将其停止。
+
+在交互式终端中省略 `--platform` 时，EAS CLI 会询问要使用哪个平台。非交互式运行需要传入此标志。
+
+启动命令会等待会话就绪，然后写入 **.env.eas-simulator**。它还会打印：
+
+- expo.dev 上的直接模拟器会话页面
+- 浏览器预览链接，需要登录有权访问项目的 Expo 账户。传入 `--public-link` 后，EAS CLI 会输出公开链接。请参阅 [浏览器预览链接](/eas/simulators/reference/cli/#browser-preview-links)。
+- 控制设备的命令格式
+
+要在会话就绪前安装并启动应用，请从 `--build-id`、`--build-fingerprint`、`--application-archive-url` 和 `--expo-go` 中传入且仅传入一项。也可以传入启动参数以及 Expo 或开发客户端 URL。有关完整示例，请参阅 [在远程 Android 或 iOS 模拟器上安装应用](/eas/simulators/how-to/install-your-app/)。
+
+> **警告** `--non-interactive` 不会自动停止会话。命令会在会话就绪后返回，远程设备仍会保持活动状态。
+
+</Step>
+
+<Step label="5">
+
+### 确认会话处于活动状态
+
+使用 **.env.eas-simulator** 中的会话 ID：
+
+<Terminal cmd={['$ eas simulator:get --json --non-interactive']} />
+
+当 `status` 为 `IN_PROGRESS` 且存在 `remoteConfig` 时即可继续。已停止的会话仍可能包含旧的连接配置，因此仅凭 dotenv 文件无法证明设备处于活动状态。
+
+</Step>
+
+<Step label="6">
+
+### 打开 Web 页面
+
+启动命令会链接到一个具有以下格式的会话页面：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>
+```
+
+项目级会话列表为：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions
+```
+
+在桌面浏览器中打开预览链接，可实时查看设备。在 iOS 上还可以与设备交互。链接默认具有以下形式，需要登录有权访问项目的 Expo 账户：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>/preview
+```
+
+在 `--json` 的输出中，可从 `remoteConfig.webPreviewUrl` 获取链接，`web-preview-only` 会话则使用 `remoteConfig.previewUrl`。此链接只用于浏览器预览。用于打开应用或 URL 的控制命令需要应用深度链接。
+
+</Step>
+
+<Step label="7">
+
+### 停止会话
+
+完成后，请停止当前会话：
+
+<Terminal cmd={['$ eas simulator:stop']} />
+
+如果 EAS CLI 仍连接到会话，按一次 <kbd>Ctrl</kbd> + <kbd>C</kbd> 即可停止会话，并由 EAS CLI 重置 **.env.eas-simulator**。EAS CLI 仅在交互式终端中且未传入 `--non-interactive` 时保持连接。
+
+</Step>

@@ -1,12 +1,14 @@
 ---
 title: 构建界面
-description: 在本教程中，你将学习如何使用 React Native 的 Pressable 和 Expo Image 等组件来构建界面。
+description: 在本教程中，了解如何使用 React Native 的 Pressable、Expo Image 和 Expo UI 等组件构建界面。
 hasVideoLink: true
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
+import { FileTree } from '~/ui/components/FileTree';
 import { ProgressTracker } from '~/ui/components/ProgressTracker';
+import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 import { CODE } from '~/ui/components/Text';
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
@@ -14,8 +16,8 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 在本章中，我们将创建 StickerSmash 应用的第一个界面。
 
 <ContentSpotlight
-  alt="初始布局。"
-  src="/static/images/tutorial/initial-layout.webp"
+  alt="StickerSmash 应用的初始布局。"
+  src="/static/images/tutorial/build-a-screen-initial-layout.webp"
   className="max-w-[300px]"
 />
 
@@ -38,21 +40,21 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 在编写代码构建界面之前，先将其拆解为几个主要元素。
 
 <ContentSpotlight
-  alt="初始布局的拆解。"
-  src="/static/images/tutorial/breakdown-of-layout.webp"
+  alt="初始布局的组成。"
+  src="/static/images/tutorial/build-a-screen-breakdown-of-layout.webp"
   className="max-w-[300px]"
 />
 
 主要元素有两个：
 
-- 画面中央显示一张大图
-- 画面下半部分有两个按钮
+- 界面上半部的一张大图
+- 界面下半部的两个按钮
 
-第一个按钮由多个组件组成。它的父元素带有黄色边框，内部以行布局放置了图标和文本组件。
+第一个按钮由多个组件组成。它有黄色背景，图标和文本组件在同一行内。
 
 <ContentSpotlight
-  alt="行布局按钮组件的拆解。"
-  src="/static/images/tutorial/breakdown-of-buttons.webp"
+  alt="第一个按钮的组成，黄色背景上的一个图标和一个文本组件。"
+  src="/static/images/tutorial/build-a-screen-breakdown-of-buttons.webp"
   className="max-w-[400px]"
 />
 
@@ -78,25 +80,28 @@ Image 组件接收图片源作为值。图片源可以是 [静态资源](https:/
 
 1. 从 `expo-image` 库中导入 `Image`。
 2. 创建 `PlaceholderImage` 变量，用于将 **assets/images/background-image.png** 作为 `Image` 组件 `source` 属性的值。
+3. 用 `react-native-safe-area-context` 中的 `SafeAreaView` 替换最外层的 `View`。原生标签页不会添加标题栏，因此 `SafeAreaView` 可让 Android 和 iOS 上的界面内容显示在状态栏下方。默认模板已包含这个库。
+4. 使用 [`Platform.select()`](https://reactnative.dev/docs/platform#select) 为图片容器添加 `paddingTop`。在 Web 上，标签列表位于页面顶部，图片需要多一些空间。
 
 {/* prettier-ignore */}
 ```tsx src/app/(tabs)/index.tsx|collapseHeight=380
-import { View, StyleSheet } from 'react-native';
-/* @tutinfo 导入 `Image` 组件。 */ import { Image } from 'expo-image'; /* @end */
+import { Platform, View, StyleSheet } from 'react-native';
+/* @tutinfo `Image` コンポーネントをインポートします。 */ import { Image } from 'expo-image'; /* @end */
+/* @tutinfo `SafeAreaView` コンポーネントをインポートします。外側の `View` をこのコンポーネントに置き換えます。 */ import { SafeAreaView } from 'react-native-safe-area-context'; /* @end */
 
-/* @tutinfo 从 "assets/images/" 目录导入图片。由于该图片是静态资源，因此需要使用 `require` 来引用。 */
+/* @tutinfo "assets/images/" ディレクトリから画像をインポートします。この画像は静的リソースであるため、`require` を使用して参照する必要があります。 */
 const PlaceholderImage = require('@/assets/images/background-image.png');
 /* @end */
 
 export default function Index() {
   return (
-    <View style={styles.container}>
-      /* @tutinfo 将 `Image` 组件包裹在容器内部。同时添加图片组件以显示占位图片。 */
+    <SafeAreaView style={styles.container}>
+      /* @tutinfo `Image` コンポーネントをコンテナの内部にラップします。また、プレースホルダー画像を表示するため、画像コンポーネントを追加します。 */
       <View style={styles.imageContainer}>
         <Image source={PlaceholderImage} style={styles.image} />
       </View>
       /* @end */
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -104,13 +109,14 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#25292e',
-    /* @tutinfo 修改容器样式，移除 `justifyContent` 属性。 */
+    /* @tutinfo `justifyContent` プロパティを削除するため、コンテナのスタイルを変更します。 */
     alignItems: 'center',
     /* @end */
   },
-  /* @tutinfo 添加图片容器和图片的样式。 */
+  /* @tutinfo 画像コンテナと画像のスタイルを追加します。`Platform.select()` は Android と iOS では `20` を、web では `96` を返します。 */
   imageContainer: {
     flex: 1,
+    paddingTop: Platform.select({ web: 96, default: 20 }),
   },
   image: {
     width: 320,
@@ -134,11 +140,11 @@ const styles = StyleSheet.create({
 
 {/* prettier-ignore */}
 ```tsx src/components/image-viewer.tsx|collapseHeight=280
-import { ImageSourcePropType, StyleSheet } from 'react-native';
-import { Image } from 'expo-image';
+import { StyleSheet } from 'react-native';
+import { Image, type ImageSource } from 'expo-image';
 
 type Props = {
-  imgSource: ImageSourcePropType;
+  /* @tutinfo `expo-image` の `ImageSource` 型は、`source` プロパティが受け付ける値を表します。 */imgSource: ImageSource;/* @end */
 };
 
 export default function ImageViewer({ imgSource }: Props) {
@@ -160,7 +166,8 @@ const styles = StyleSheet.create({
 
 {/* prettier-ignore */}
 ```tsx src/app/(tabs)/index.tsx|collapseHeight=320
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 /* @tutinfo */import ImageViewer from '@/components/image-viewer'; /* @end */
 
@@ -168,13 +175,13 @@ const PlaceholderImage = require('@/assets/images/background-image.png');
 
 export default function Index() {
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.imageContainer}>
-        /* @tutinfo 将 `Image` 组件替换为 `ImageViewer`。 */
+        /* @tutinfo `Image` コンポーネントを `ImageViewer` に置き換えます。 */
         <ImageViewer imgSource={PlaceholderImage} />
         /* @end */
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -186,6 +193,7 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     flex: 1,
+    paddingTop: Platform.select({ web: 96, default: 20 }),
   },
 });
 ```
@@ -212,12 +220,13 @@ import { StyleSheet, View, Pressable, Text } from 'react-native';
 
 type Props = {
   label: string;
+  /* @tutinfo ボタンをレンダリングする画面が、ボタンが押されるたびに実行する関数を渡します。 */onPress?: () => void;/* @end */
 };
 
-export default function Button({ label }: Props) {
+export default function Button({ label, onPress }: Props) {
   return (
     <View style={styles.buttonContainer}>
-      <Pressable style={styles.button} onPress={() => alert('You pressed a button.')}>
+      <Pressable style={styles.button} onPress={onPress}>
         <Text style={styles.buttonLabel}>{label}</Text>
       </Pressable>
     </View>
@@ -228,18 +237,17 @@ const styles = StyleSheet.create({
   buttonContainer: {
     width: 320,
     height: 68,
-    marginHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 3,
   },
   button: {
-    borderRadius: 10,
-    width: '100%',
-    height: '100%',
+    height: 48,
+    paddingHorizontal: 20,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
+    gap: 8,
   },
   buttonLabel: {
     color: '#fff',
@@ -248,30 +256,31 @@ const styles = StyleSheet.create({
 });
 ```
 
-点击屏幕上的任意按钮时，应用会显示一条警告。这是因为 `<Pressable>` 通过 `onPress` 属性调用了 `alert()`。将此组件导入 **src/app/(tabs)/index.tsx** 文件，并为包裹这些按钮的 `<View>` 添加样式。
+`onPress` 属性可让界面决定用户按下按钮时的行为。将此组件导入 **src/app/(tabs)/index.tsx** 文件。给每个按钮传入一个调用 `alert()` 的 `onPress` 函数，然后为包裹按钮的 `<View>` 添加样式。
 
 {/* prettier-ignore */}
 ```tsx src/app/(tabs)/index.tsx
-import { View, StyleSheet } from 'react-native';
+import { Platform, View, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 /* @tutinfo */import Button from '@/components/button'; /* @end */
 import ImageViewer from '@/components/image-viewer';
 
-const PlaceholderImage = require("@/assets/images/background-image.png");
+const PlaceholderImage = require('@/assets/images/background-image.png');
 
 export default function Index() {
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.imageContainer}>
         <ImageViewer imgSource={PlaceholderImage} />
       </View>
-      /* @tutinfo 使用可复用的 `Button` 组件创建两个按钮，并将它们封装在 `View` 组件中。 */
+      /* @tutinfo 再利用可能な `Button` コンポーネントを使って 2 つのボタンを作成し、`View` コンポーネント内にカプセル化します。 */
       <View style={styles.footerContainer}>
-        <Button label="Choose a photo" />
-        <Button label="Use this photo" />
+        <Button label="Choose a photo" onPress={() => alert('You pressed a button.')} />
+        <Button label="Use this photo" onPress={() => alert('You pressed a button.')} />
       </View>
       /* @end */
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -283,8 +292,9 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     flex: 1,
+    paddingTop: Platform.select({ web: 96, default: 20 }),
   },
-  /* @tutinfo 添加以下样式。 */
+  /* @tutinfo 以下のスタイルを追加します。 */
   footerContainer: {
     flex: 1 / 3,
     alignItems: 'center',
@@ -293,11 +303,11 @@ const styles = StyleSheet.create({
 });
 ```
 
-在 Android、iOS 和 web 上查看应用。
+用户点击界面上的任一按钮时，应用都会显示提示。看看应用在 Android、iOS 和 Web 上的效果。
 
 <ContentSpotlight
-  alt="初始布局。"
-  src="/static/images/tutorial/buttons-created.webp"
+  alt="Android、iOS 和 Web 上的图片及两个按钮。"
+  src="/static/images/tutorial/build-a-screen-buttons-created.webp"
   className="max-w-[720px]"
 />
 
@@ -309,35 +319,34 @@ const styles = StyleSheet.create({
 
 ## 增强可复用按钮组件
 
-“Choose a photo” 按钮需要与 “Use this photo” 按钮采用不同的样式，因此我们添加一个新的 `theme` 属性，以便应用 `primary` 主题。这个按钮还会在标签前显示一个图标。图标将使用 `@expo/vector-icons` 库中的组件。
+“Choose a photo”按钮要使用与“Use this photo”按钮不同的样式。添加 `theme` 属性并应用 `primary` 主题，让此按钮在标签前显示一个图标。我们用 [`expo-symbols`](/versions/latest/sdk/symbols/) 中的 `SymbolView` 组件显示该图标。在 Android 和 Web 上，`SymbolView` 显示 [Material Symbols](https://fonts.google.com/icons) 图标。在 iOS 上，它显示 [SF Symbols](https://developer.apple.com/sf-symbols/) 图标。默认模板已包含 `expo-symbols`。
 
-让我们从该库中使用 `FontAwesome` 来加载并显示按钮图标。修改 **src/components/button.tsx**，添加以下代码片段。
+修改 **src/components/button.tsx**，加入下方的代码片段。
 
 {/* prettier-ignore */}
 ```tsx src/components/button.tsx
 import { StyleSheet, View, Pressable, Text } from 'react-native';
-/* @tutinfo 导入 FontAwesome。 */import FontAwesome from '@expo/vector-icons/FontAwesome';/* @end */
+/* @tutinfo SymbolView をインポートします。 */import { SymbolView } from 'expo-symbols';/* @end */
 
 type Props = {
   label: string;
-  /* @tutinfo 添加 theme 属性。 */theme?: 'primary';/* @end */
+  /* @tutinfo theme プロパティを追加します。 */theme?: 'primary';/* @end */
+  onPress?: () => void;
 };
 
-export default function Button({ label, /* @tutinfo 使用 `theme` 属性来判断按钮的变体。 */theme/* @end */ }: Props) {
-  /* @tutinfo 条件渲染 primary 主题的按钮。 */
+export default function Button({ label, /* @tutinfo ボタンのバリアントを判定するため、`theme` プロパティを使います。 */theme/* @end */, onPress }: Props) {
+  /* @tutinfo primary テーマのボタンを条件付きでレンダリングします。 */
   if (theme === 'primary') {
   /* @end */
   /* @tutinfo */
     return (
-      <View
-        style={[
-          styles.buttonContainer,
-          { borderWidth: 4, borderColor: '#ffd33d', borderRadius: 18 },
-        ]}>
-        <Pressable
-          style={[styles.button, { backgroundColor: '#fff' }]}
-          onPress={() => alert('You pressed a button.')}>
-          <FontAwesome name="picture-o" size={18} color="#25292e" style={styles.buttonIcon} />
+      <View style={styles.buttonContainer}>
+        <Pressable style={[styles.button, styles.primaryButton]} onPress={onPress}>
+          <SymbolView
+            name={{ ios: 'photo', android: 'image', web: 'image' }}
+            size={18}
+            tintColor="#25292e"
+          />
           <Text style={[styles.buttonLabel, { color: '#25292e' }]}>{label}</Text>
         </Pressable>
       </View>
@@ -349,7 +358,7 @@ export default function Button({ label, /* @tutinfo 使用 `theme` 属性来判�
 
   return (
     <View style={styles.buttonContainer}>
-      <Pressable style={styles.button} onPress={() => alert('You pressed a button.')}>
+      <Pressable style={styles.button} onPress={onPress}>
         <Text style={styles.buttonLabel}>{label}</Text>
       </Pressable>
     </View>
@@ -360,22 +369,21 @@ const styles = StyleSheet.create({
   buttonContainer: {
     width: 320,
     height: 68,
-    marginHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 3,
   },
   button: {
-    borderRadius: 10,
-    width: '100%',
-    height: '100%',
+    height: 48,
+    paddingHorizontal: 20,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
+    gap: 8,
   },
-  /* @tutinfo 条件渲染 primary 主题的按钮。 */
-  buttonIcon: {
-    paddingRight: 8,
+  /* @tutinfo primary テーマのスタイルを追加します。 */
+  primaryButton: {
+    backgroundColor: '#ffd33d',
   },
   /* @end */
   buttonLabel: {
@@ -387,15 +395,16 @@ const styles = StyleSheet.create({
 
 来看看上面的代码做了什么。
 
-- primary 主题的按钮使用**行内样式**，在 `style` 属性中直接传入对象，以覆盖 `StyleSheet.create()` 中定义的样式。
-- primary 主题的 `<Pressable>` 组件通过在 `backgroundColor` 属性中指定 `#fff`，将按钮背景设置为白色。如果把这个属性添加到 `styles.button` 中，那么 primary 主题和未指定主题的按钮都会应用该背景色。
-- 行内样式使用 JavaScript，可对特定值覆盖默认样式。
+- primary 主题按钮会将数组传给 `<Pressable>` 的 `style` 属性。React Native 按顺序应用样式，因此 `styles.primaryButton` 中的 `backgroundColor` 只应用到主按钮。
+- 主按钮的标签使用**内联样式**，即直接传给 `style` 属性的对象。它将标签颜色改为 `#25292e`，覆盖 `styles.buttonLabel` 中的 `color`。
+- `SymbolView` 的 `name` 属性接受各平台的图标名，Android 和 Web 为 `image`，iOS 为 `photo`。
 
 接下来，修改 **src/app/(tabs)/index.tsx** 文件，为第一个按钮设置 `theme="primary"` 属性。
 
 {/* prettier-ignore */}
 ```tsx src/app/(tabs)/index.tsx
-import { View, StyleSheet } from 'react-native';
+import { Platform, View, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Button from '@/components/button';
 import ImageViewer from '@/components/image-viewer';
@@ -404,17 +413,21 @@ const PlaceholderImage = require('@/assets/images/background-image.png');
 
 export default function Index() {
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.imageContainer}>
         <ImageViewer imgSource={PlaceholderImage} />
       </View>
       <View style={styles.footerContainer}>
-        /* @tutinfo 为第一个按钮添加 `"primary"` 主题。 */
-        <Button theme="primary" label="Choose a photo" />
+        /* @tutinfo 最初のボタンに `"primary"` テーマを追加します。 */
+        <Button
+          theme="primary"
+          label="Choose a photo"
+          onPress={() => alert('You pressed a button.')}
+        />
         /* @end */
-        <Button label="Use this photo" />
+        <Button label="Use this photo" onPress={() => alert('You pressed a button.')} />
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -426,6 +439,7 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     flex: 1,
+    paddingTop: Platform.select({ web: 96, default: 20 }),
   },
   footerContainer: {
     flex: 1 / 3,
@@ -436,7 +450,189 @@ const styles = StyleSheet.create({
 
 在 Android、iOS 和 web 上查看应用。
 
-<ContentSpotlight file="tutorial/04-complete-layout.mp4" />
+<ContentSpotlight
+  alt="Android、iOS 和 Web 上的主按钮，带有图标和黄色背景。"
+  src="/static/images/tutorial/build-a-screen-primary-button.webp"
+  className="max-w-[720px]"
+/>
+
+</Step>
+
+<Step label="6">
+
+<a id="expo-ui-でネイティブボタンを使用する" />
+
+## 使用 Expo UI 的原生按钮
+
+当前按钮使用 React Native 组件，因此在各平台上外观相同。[Expo UI](/versions/latest/sdk/ui/) 提供原生组件，在 Android 上是 Jetpack Compose 视图，在 iOS 上是 SwiftUI 视图。默认模板已包含 Expo UI（`@expo/ui`）。Expo UI 可以在 Expo Go 中运行。
+
+我们会在 Android 和 iOS 上使用原生按钮，并在 Web 上保留 React Native 按钮。为此可以使用平台专用扩展名。当 **button.android.tsx** 和 **button.ios.tsx** 与 **button.tsx** 位于同一目录时，导入 `@/components/button` 会让 Metro 选用当前平台的文件。Web 仍使用 **button.tsx**。详情见[平台专用扩展名](/router/advanced/platform-specific-modules/#platform-specific-extensions)。
+
+Android 按钮使用来自 [`@expo/material-symbols`](https://www.npmjs.com/package/@expo/material-symbols) 的图标，该库为 Jetpack Compose 提供了一组 Material Symbols 图标。要安装它，在终端按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 停止开发服务器，然后运行以下命令。
+
+<Terminal
+  cmd={{
+    npm: ['$ npx expo install @expo/material-symbols'],
+    yarn: ['$ yarn expo install @expo/material-symbols'],
+    pnpm: ['$ pnpm expo install @expo/material-symbols'],
+    bun: ['$ bun expo install @expo/material-symbols'],
+  }}
+/>
+
+创建好两个新文件后再启动开发服务器。如果在服务器运行时添加它们，Metro 可能继续使用 **button.tsx**，此时需要重启服务器。
+
+在 **src/components** 目录中创建 **button.android.tsx** 文件。
+
+{/* prettier-ignore */}
+```tsx src/components/button.android.tsx
+import { StyleSheet, View } from 'react-native';
+/* @tutinfo Expo UI から Jetpack Compose のコンポーネントをインポートします。 */import { Host, Button as ComposeButton, TextButton, Icon, Row, Text } from '@expo/ui/jetpack-compose';/* @end */
+
+type Props = {
+  label: string;
+  theme?: 'primary';
+  onPress?: () => void;
+};
+
+export default function Button({ label, theme, onPress }: Props) {
+  if (theme === 'primary') {
+    return (
+      <View style={styles.buttonContainer}>
+        /* @tutinfo `colors` プロパティは、ボタンのコンテナとコンテンツの色を設定します。`Row` はアイコンとラベルを横に並べ、その間に 8 dp のスペースを空けます。 */
+        <Host matchContents>
+          <ComposeButton
+            onClick={onPress}
+            colors={{ containerColor: '#ffd33d', contentColor: '#25292e' }}>
+            <Row verticalAlignment="center" horizontalArrangement={{ spacedBy: 8 }}>
+              <Icon source={require('@expo/material-symbols/image.xml')} size={18} tint="#25292e" />
+              <Text color="#25292e">{label}</Text>
+            </Row>
+          </ComposeButton>
+        </Host>
+        /* @end */
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.buttonContainer}>
+      <Host matchContents>
+        /* @tutinfo `TextButton` は背景のないボタンを表示します。 */
+        <TextButton onClick={onPress} colors={{ contentColor: '#fff' }}>
+          <Text color="#fff">{label}</Text>
+        </TextButton>
+        /* @end */
+      </Host>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  buttonContainer: {
+    width: 320,
+    height: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+```
+
+<Collapsible summary={<>什么是 <CODE>Host</CODE>？</>}>
+
+`Host` 是 React Native 与 Expo UI 之间的桥梁。Android 上的 Jetpack Compose 组件和 iOS 上的 SwiftUI 组件只能在 `Host` 内渲染。`matchContents` 属性使 `Host` 的大小适配内容，在这里就是按钮的大小。详情见 [Jetpack Compose](/versions/latest/sdk/ui/jetpack-compose/host/) 和 [SwiftUI](/versions/latest/sdk/ui/swift-ui/host/) 的 `Host` 文档。
+
+</Collapsible>
+
+接着，在 **src/components** 目录中创建 **button.ios.tsx** 文件。
+
+{/* prettier-ignore */}
+```tsx src/components/button.ios.tsx
+import { StyleSheet, View } from 'react-native';
+/* @tutinfo Expo UI から SwiftUI のコンポーネントとモディファイアをインポートします。 */
+import { Host, Button as SwiftUIButton } from '@expo/ui/swift-ui';
+import { buttonStyle, controlSize, foregroundStyle, tint } from '@expo/ui/swift-ui/modifiers';
+/* @end */
+
+type Props = {
+  label: string;
+  theme?: 'primary';
+  onPress?: () => void;
+};
+
+export default function Button({ label, theme, onPress }: Props) {
+  if (theme === 'primary') {
+    return (
+      <View style={styles.buttonContainer}>
+        <Host matchContents>
+          /* @tutinfo `systemImage` はラベルの前に SF Symbols のアイコンを表示します。モディファイアはボタンのスタイルを変更します。`tint` はボタンの色を設定し、`foregroundStyle` はアイコンとラベルの色を設定します。 */
+          <SwiftUIButton
+            label={label}
+            systemImage="photo"
+            onPress={onPress}
+            modifiers={[
+              buttonStyle('borderedProminent'),
+              controlSize('large'),
+              tint('#ffd33d'),
+              foregroundStyle('#25292e'),
+            ]}
+          />
+          /* @end */
+        </Host>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.buttonContainer}>
+      <Host matchContents>
+        /* @tutinfo `borderless` は背景のないボタンを表示します。 */
+        <SwiftUIButton
+          label={label}
+          onPress={onPress}
+          modifiers={[buttonStyle('borderless'), controlSize('large'), foregroundStyle('#fff')]}
+        />
+        /* @end */
+      </Host>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  buttonContainer: {
+    width: 320,
+    height: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+```
+
+<Collapsible summary="什么是修饰符？">
+
+修饰符用于自定义 Expo UI 组件的外观和行为，包括样式、尺寸和颜色等。Jetpack Compose 的修饰符从 `@expo/ui/jetpack-compose/modifiers` 导入，SwiftUI 的修饰符从 `@expo/ui/swift-ui/modifiers` 导入。随后像 **button.ios.tsx** 一样，将它们以数组形式传给组件的 `modifiers` 属性。详情见 [Jetpack Compose](/versions/latest/sdk/ui/jetpack-compose/modifiers/) 和 [SwiftUI](/versions/latest/sdk/ui/swift-ui/modifiers/) 的修饰符文档。
+
+</Collapsible>
+
+这两个文件沿用 **button.tsx** 的属性，因此 **src/app/(tabs)/index.tsx** 无需修改。现在 **src/components** 目录中有三个版本的按钮。
+
+<FileTree
+  files={[
+    ['src/components/button.android.tsx', 'Android で使用'],
+    ['src/components/button.ios.tsx', 'iOS で使用'],
+    ['src/components/button.tsx', 'web で使用'],
+    ['src/components/image-viewer.tsx'],
+  ]}
+/>
+
+<Collapsible summary={<>为什么保留 <CODE>button.tsx</CODE>？</>}>
+
+Web 使用 **button.tsx**，因为没有 **button.web.tsx** 文件。TypeScript 也会从 **button.tsx** 中读取 `@/components/button` 的类型。因此，三个文件必须接受相同的属性。
+
+</Collapsible>
+
+Start the development server again by running `npx expo start`. 看看应用在 Android、iOS 和 Web 上的效果。
+
+<ContentSpotlight file="tutorial/build-a-screen-complete-layout.mp4" />
 
 </Step>
 

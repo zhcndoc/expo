@@ -1,7 +1,7 @@
 ---
-title: '使用 EAS Workflows 自动化生产部署'
+title: '使用 Expo Workflows 自动化生产部署'
 sidebar_title: 生产部署
-description: 学习如何使用 EAS Workflows 自动化从发布分支构建 Android 和 iOS 生产版本，并通过无线方式进行更新。
+description: 学习如何使用 Expo Workflows 自动化从发布分支构建 Android 和 iOS 生产版本，并通过无线方式进行更新。
 ---
 
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
@@ -21,7 +21,7 @@ import { Step } from '~/ui/components/Step';
 
 <Prerequisites>
 
-<Requirement title="production プロファイル向けの EAS Build の設定">
+<Requirement title="已为生产环境配置 Expo Build">
 
 [EAS CLI](/eas/cli/) は、あるプロファイルで初めてビルドをトリガーしたときに認証情報の生成を促します。ワークフローが走る前に認証情報が用意されているよう、Android と iOS の両方で本番ビルドを手動でトリガーしておきます。
 
@@ -51,7 +51,7 @@ import { Step } from '~/ui/components/Step';
 
 ## 本番ビルド向けの `build` ジョブタイプ
 
-まずは本番ワークフローを作成することから始めましょう。EAS Workflows の[事前パッケージ済み](/ja/tutorial/cicd/first-workflow/#eas-workflows-のジョブの種類)の `build` ジョブタイプを使い、Android と iOS の両方で実行します。
+首先创建生产工作流。它使用 Expo Workflows 的[预置](/ja/tutorial/cicd/first-workflow/#expo-workflows-のジョブの種類) `build` 任务类型，并为 Android 和 iOS 两个平台运行。
 
 <Step label="1">
 
@@ -147,7 +147,7 @@ jobs:
 
 上のワークフローでは、まず `fingerprint` ジョブが実行され、コードベースの変更に基づいたハッシュを生成します。続いて `get-build` ジョブが、同じフィンガープリントのハッシュを持つ Android と iOS の既存のビルドがあるかどうかを確認します。既存のビルドがなければ、`build` ジョブが実行されて本番向けの新しいビルドを作成します。
 
-`fingerprint` ジョブの [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) フィールドは、フィンガープリントを計算するときにどの環境変数を読み込むかを EAS に伝えます。本番環境では `API_URL` や機能フラグといった変数の値が異なることがあります。EAS がそれらの値をビルドに埋め込むと、ネイティブの層にも影響が及びます。`environment: production` を指定しておけば、フィンガープリントが実際に出荷される内容を反映できます。
+`fingerprint` 任务的 [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) 字段指定 Expo Workflows 计算指纹时加载哪些环境变量。生产环境中的 `API_URL` 或功能开关等变量可能取值不同。在 Expo Build 将这些值写入构建产物时，它们可能会影响原生层。设置 `environment: production` 可以让指纹反映实际发布的内容。
 
 `build_android` と `build_ios` のジョブで使っている [`if`](/eas/workflows/syntax/#jobsjob_idif) フィールドは、真偽値の式です。`false` と評価された場合、ビルドジョブはスキップされます。`!` 演算子によって、`get-build` が一致するビルドを見つけられなかったときにだけビルドジョブが実行されます。
 
@@ -214,10 +214,10 @@ jobs:
   cmdCopy="git checkout -b release/1.0.0 && git push origin release/1.0.0"
 />
 
-EAS ダッシュボードを開いて、このワークフローの実行を探します。このフィンガープリントに対応するビルドはまだ存在しないので、`build` ジョブが実行され、`update` ジョブはグレーアウトされているはずです。
+打开 Expo 仪表盘并找到该工作流运行。由于这个 fingerprint 还没有对应的构建存在，`build` 作业应该会运行，而 `update` 作业应该会变成灰色。
 
 <ContentSpotlight
-  alt="リリースブランチによる本番実行で、fingerprint、get-build、そして Android と iOS のビルドジョブを表示している EAS Workflows ダッシュボード。"
+  alt="Expo Workflows 控制台中的发布分支生产运行，包含 fingerprint、get-build 及 Android 和 iOS 构建任务。"
   src="/static/images/tutorial/cicd/eas-workflows-production-build-jobs.png"
   className="max-w-160"
 />
@@ -231,10 +231,10 @@ Android と iOS のビルドは並列に実行されます。各ジョブが完�
   cmdCopy="git add . && git commit -m 'Update welcome text' && git push origin release/1.0.0"
 />
 
-ワークフローが実行されたら、EAS ダッシュボードで、フィンガープリントが前回のプッシュのビルドと一致していることを確認しましょう。`build` ジョブは完全にスキップされ、`update` ジョブが OTA アップデートを公開します。
+工作流运行后，请注意 Expo 仪表盘中的 fingerprint 与上一次推送时的构建匹配。`build` 作业会被完全跳过，而 `update` 作业会发布一个 OTA 更新。
 
 <ContentSpotlight
-  alt="フィンガープリントの一致によって既存のネイティブビルドを再利用し、Android と iOS の無線経由のアップデートを公開している EAS Workflows の本番実行。"
+  alt="Expo Workflows 生产运行根据匹配的指纹复用现有原生构建产物，并发布 Android 和 iOS 空中更新。"
   src="/static/images/tutorial/cicd/eas-workflows-production-update-jobs.png"
   className="max-w-160"
 />
@@ -245,7 +245,7 @@ Android と iOS のビルドは並列に実行されます。各ジョブが完�
 
 この章で作ってきたワークフローは、本番向けのアプリバイナリを作成するか、既存の本番アプリへ OTA アップデートを公開するだけのものです。[ストアへの提出の自動化](/build/automate-submissions/)は、本番リリースのワークフローでこの次によく行われるステップです。
 
-EAS Workflows は、アプリストアへの提出を自動化するための事前パッケージ済み `submit` ジョブを提供しています。使用するには、アプリストアの認証情報を EAS CLI で管理する必要があります。また、最初の Android リリース（**.aab**）を Google Play Store に手動でアップロードするなど、アプリストア側の要件も満たしておく必要があります。iOS には、Apple Developer Program への登録と署名用の認証情報の設定という、iOS 独自の準備があります。
+Expo Workflows 提供了一个预打包的 `submit` 作业，用于自动化应用商店提交。它要求我们使用 EAS CLI 管理应用商店凭据。同时，它还要求我们满足应用商店的要求，例如手动将首个 Android 版本（**.aab**）上传到 Google Play Store。iOS 也有自己需要设置的 Apple Developer Program 注册和签名凭据。
 
 アプリストア側の要件が整ったら、`build` ジョブのあとに実行される `submit_android` と `submit_ios` の 2 つのジョブをワークフローに追加できます。
 
@@ -273,9 +273,9 @@ submit_ios:
 <ProgressTracker
   currentChapterSlug="/tutorial/cicd/production"
   name="CICD_TUTORIAL"
-  chapterTitle="第 5 章：本番デプロイ"
-  summary="リリースブランチへのプッシュでトリガーされる Android と iOS の本番ワークフローを作成し、フィンガープリントでネイティブビルドと OTA アップデートを使い分け、EAS Submit がアプリストアへの提出をどう自動化するかを確認しました。"
-  nextChapterDescription="次の章では、本番デプロイをリリースブランチからバージョンタグへ切り替える方法を学びます。"
-  nextChapterTitle="タグベースのリリース"
+  chapterTitle="第 5 章：生产部署"
+  summary="创建了推送到发布分支时触发的 Android 和 iOS 生产工作流，使用指纹选择原生构建或空中更新，并了解了 Expo Submit 如何自动提交到应用商店。"
+  nextChapterDescription="下一章将介绍如何让生产部署由版本标签触发。"
+  nextChapterTitle="基于标签发布"
   nextChapterLink="/ja/tutorial/cicd/tag-based-releases"
 />

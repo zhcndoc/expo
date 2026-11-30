@@ -1,6 +1,6 @@
 ---
 title: 内部分发
-description: 了解 EAS Build 如何为你的构建提供可共享的 URL，以便你与团队进行内部共享。
+description: 了解 Expo Build 如何为你的构建提供可共享的 URL，以便你与团队进行内部共享。
 ---
 
 import { GraduationHat02DuotoneIcon } from '@expo/styleguide-icons/duotone/GraduationHat02DuotoneIcon';
@@ -9,21 +9,21 @@ import { BoxLink } from '~/ui/components/BoxLink';
 import { Collapsible } from '~/ui/components/Collapsible';
 import { Terminal } from '~/ui/components/Snippet';
 
-使用 EAS Build 设置内部发布构建只需几分钟，并提供了一种简化的方式，让你与团队和其他测试人员共享应用以收集反馈。它通过提供一个 URL 来实现这一点，允许他们将应用直接安装到自己的设备上。如果你还不确定是否要采用这种方式，并且想了解内部发布应用的所有可用选项，请参阅 [用于审核的应用发布概览](/review/overview/) 指南。
+使用 Expo Build 设置内部发布构建只需几分钟，并提供了一种简化的方式，让你与团队和其他测试人员共享应用以收集反馈。它通过提供一个 URL 来实现这一点，允许他们将应用直接安装到自己的设备上。如果你还不确定是否要采用这种方式，并且想了解内部发布应用的所有可用选项，请参阅 [用于审核的应用发布概览](/review/overview/) 指南。
 
 ## 使用内部发布
 
 要为内部发布配置构建配置文件，请将 `"distribution": "internal"` 设置在该配置文件上。当你设置此配置时，它会对构建配置文件产生以下影响：
 
-- **Android**：`gradleCommand` 的默认行为将变为生成 APK 而不是 AAB。如果你指定了自定义的 `gradleCommand`，请确保它 [生成 APK](/build-reference/apk/#configuring-a-profile-to-build-apks)，否则它将无法直接安装到 Android 设备上。此外，EAS Build 会为 APK 签名生成新的 Android keystore，或者如果包名与你的 [开发构建](/develop/development-builds/introduction/) 相同，则会使用现有的 keystore。
-- **iOS**：使用此配置文件的构建将使用 [ad hoc 或 enterprise provisioning](#overview-of-distribution-mechanisms) 之一。在使用 ad hoc provisioning 时，EAS Build 会生成一个包含设备 UDID 允许列表的 provisioning profile，只有在构建时位于该列表中的设备才能安装它。你可以通过运行 `eas device:create` 并创建一个新构建来添加设备。
+- **Android**：`gradleCommand` 的默认行为将变为生成 APK 而不是 AAB。如果你指定了自定义的 `gradleCommand`，请确保它 [生成 APK](/build-reference/apk/#configuring-a-profile-to-build-apks)，否则它将无法直接安装到 Android 设备上。此外，Expo Build 会为 APK 签名生成新的 Android keystore，或者如果包名与你的 [开发构建](/develop/development-builds/introduction/) 相同，则会使用现有的 keystore。
+- **iOS**：使用此配置文件的构建将使用 [ad hoc 或 enterprise provisioning](#overview-of-distribution-mechanisms) 之一。在使用 ad hoc provisioning 时，Expo Build 会生成一个包含设备 UDID 允许列表的 provisioning profile，只有在构建时位于该列表中的设备才能安装它。你可以通过运行 `eas device:create` 并创建一个新构建来添加设备。
 - 默认情况下，内部发布构建 URL 对任何拥有该 URL 的人都可用，每个 URL 由一个 32 字符的 UUID 标识。如果你希望仅允许已授权的 Expo 账户登录后访问这些构建，可以在你的 [项目设置](https://expo.dev/accounts/[account]/projects/[project]/settings) 中禁用 **未认证访问内部构建** 选项。
 
-有关如何配置、创建和安装构建的更多信息，请参阅下面的 EAS Build 内部发布教程：
+有关如何配置、创建和安装构建的更多信息，请参阅下面的 Expo Build 内部发布教程：
 
 <BoxLink
   title="创建并共享内部发布构建"
-  description="完整的分步指南，介绍如何使用 EAS Build 设置并共享内部发布构建。"
+  description="完整的分步指南，介绍如何使用 Expo Build 设置并共享内部发布构建。"
   href="/tutorial/eas/internal-distribution-builds/"
   Icon={GraduationHat02DuotoneIcon}
 />
@@ -38,9 +38,9 @@ import { Terminal } from '~/ui/components/Snippet';
 
 > **info** `--refresh-ad-hoc-provisioning-profile` 需要 EAS CLI 19.1.0 或更高版本。
 
-EAS 使用 App Store Connect API key 进行认证。它会读取为你的 Apple 团队在 EAS 上注册的设备，并在门户中注册任何缺失的 UDID，然后刷新 profile 的设备列表。
+Expo Build 使用 App Store Connect API 密钥进行身份验证。它会读取 Expo 服务器上为你的 Apple 团队注册的设备，在门户中注册缺失的 UDID，然后刷新描述文件中的设备列表。
 
-当你使用此标志时，EAS 会为构建目标的 Apple 平台选择所有匹配的设备：iOS 的 iPhone 和 iPad，macOS 的 Mac。
+使用此标志时，Expo Build 会为构建目标的 Apple 平台选择所有匹配的设备。iOS 对应 iPhone 和 iPad，macOS 对应 Mac。
 
 <Terminal
   cmd={[
@@ -48,15 +48,15 @@ EAS 使用 App Store Connect API key 进行认证。它会读取为你的 Apple 
   ]}
 />
 
-对于 [EAS Workflows](/eas/workflows/get-started)，请在构建任务的 `params` 中设置 `refresh_ad_hoc_provisioning_profile: true`，并保持相同的 profile 要求。请参阅 [构建任务参数](/eas/workflows/pre-packaged-jobs#build)。
+对于 [Expo Workflows](/eas/workflows/get-started)，请在构建任务的 `params` 中设置 `refresh_ad_hoc_provisioning_profile: true`，并保持相同的 profile 要求。请参阅 [构建任务参数](/eas/workflows/pre-packaged-jobs#build)。
 
-配置文件必须设置 [`"distribution": "internal"`](/eas/json/#distribution)，并使用 [由 EAS 管理的凭据](/app-signing/app-credentials/)。你至少需要通过 [`eas device:create`](/eas/cli/#eas-device-create) 注册一台设备，并通过 [环境变量](/build/building-on-ci/#optional-provide-an-asc-api-token-for-your-apple-team)（`EXPO_ASC_API_KEY_PATH`、`EXPO_ASC_KEY_ID` 和 `EXPO_ASC_ISSUER_ID`）在 CI 中提供 App Store Connect API key，或者在 EAS 中存储一个用于项目提交的 key。
+构建配置必须设置 [`"distribution": "internal"`](/eas/json/#distribution)，并使用 [由 Expo Services 管理的凭据](/app-signing/app-credentials/)。你至少需要一台通过 [`eas device:create`](/eas/cli/#eas-device-create) 注册的设备以及一个 App Store Connect API 密钥。此密钥可通过 [环境变量](/build/building-on-ci/#optional-provide-an-asc-api-token-for-your-apple-team)（`EXPO_ASC_API_KEY_PATH`、`EXPO_ASC_KEY_ID`、`EXPO_ASC_ISSUER_ID`）在 CI 中提供，也可使用 Expo Services 为该项目的提交保存的密钥。
 
-否则，在通过 [`eas device:create`](/eas/cli/#eas-device-create) 注册设备后，请以交互方式运行 [`eas build`](/eas/cli/#eas-build)，并使用你的 Apple 账户登录，以便 EAS 更新 ad hoc provisioning profile。
+否则，请使用 [`eas device:create`](/eas/cli/#eas-device-create) 注册设备后，以交互模式运行 [`eas build`](/eas/cli/#eas-build) 并登录 Apple 账户，让 Expo Build 更新 ad hoc 描述文件。
 
 ### 管理设备
 
-在 [EAS Workflows](/eas/workflows/get-started) 中，你可以暂停工作流，直到测试人员注册一个 iOS 设备，并由团队成员使用 [`apple-device-registration-request`](/eas/workflows/pre-packaged-jobs#apple-device-registration-request) 任务批准它。将其与一个设置了 `refresh_ad_hoc_provisioning_profile: true` 的 `build` 任务配对，以便将新设备包含在内部发布构建中。
+在 [Expo Workflows](/eas/workflows/get-started) 中，你可以暂停工作流，直到测试人员注册一个 iOS 设备，并由团队成员使用 [`apple-device-registration-request`](/eas/workflows/pre-packaged-jobs#apple-device-registration-request) 任务批准它。将其与一个设置了 `refresh_ad_hoc_provisioning_profile: true` 的 `build` 任务配对，以便将新设备包含在内部发布构建中。
 
 你可以通过运行以下命令查看任何使用 `eas device:create` 注册的设备：
 
@@ -86,7 +86,7 @@ EAS 使用 App Store Connect API key 进行认证。它会读取为你的 Apple 
 
 #### 重命名设备
 
-通过网站 URL/二维码添加的设备，在选择用于 EAS Build 时，默认会显示其 UDID。你可以使用以下命令为设备指定更友好的名称：
+通过网站 URL/二维码添加的设备，在选择用于 Expo Build 时，默认会显示其 UDID。你可以使用以下命令为设备指定更友好的名称：
 
 <Terminal
   cmd={['# 在 Expo 和 Apple Developer Portal 上重命名设备', '$ eas device:rename']}
@@ -109,7 +109,7 @@ Apple 提供了 [ad hoc provisioning profiles](https://help.apple.com/xcode/mac/
 
 你需要知道每台将安装你的应用的设备的 UDID（唯一设备标识符），如果你尝试与非开发者共享，这可能会比较麻烦。添加新设备将需要重新构建你的应用，或使用新的凭据 [重新签名构建](/app-signing/app-credentials/#re-signing-new-credentials)。
 
-如果你之前没有设置过 Ad Hoc 证书，正确完成设置可能会让人望而生畏；即使设置过，也依然十分繁琐。如果你使用的是针对 Expo 和 React Native 项目进行了优化的 [EAS Build](#using-internal-distribution)，我们将为你处理设置 Ad Hoc 凭据中耗时的部分。
+如果你之前没有设置过 Ad Hoc 证书，正确完成设置可能会让人望而生畏；即使设置过，也依然十分繁琐。如果你使用的是针对 Expo 和 React Native 项目进行了优化的 [Expo Build](#using-internal-distribution)，我们将为你处理设置 Ad Hoc 凭据中耗时的部分。
 
 </Collapsible>
 

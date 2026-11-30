@@ -28,31 +28,29 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 在 **src/app/\_layout.tsx** 中：
 
 1. 从 `expo-status-bar` 导入 `StatusBar`。
-2. 使用 [React 的 Fragment 组件](https://react.dev/reference/react/Fragment) 将 `StatusBar` 和现有的 `Stack` 组件分组。
+2. 在 `GestureHandlerRootView` 内、`Stack` 组件之后添加 `StatusBar` 组件。将其 `style` 属性设为 `light`，让状态栏文本和图标在深色背景上显示浅色。
 
 {/* prettier-ignore */}
 ```tsx src/app/_layout.tsx
 import { Stack } from 'expo-router';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 /* @tutinfo */
 import { StatusBar } from 'expo-status-bar';
 /* @end */
 
 export default function RootLayout() {
   return (
-    /* @tutinfo 使用 React 的 Fragment 组件将 `StatusBar` 和现有的 `Stack` 组件分组。 */
-    <>
-    /* @end */
+    <GestureHandlerRootView>
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
-      /* @tutinfo */<StatusBar style="light" />
-    </>
-    /* @end */
+      /* @tutinfo Add the `StatusBar` component with the `light` style. */<StatusBar style="light" />/* @end */
+    </GestureHandlerRootView>
   );
 }
 ```
 
-现在让我们看看应用在 Android 和 iOS 上的效果：
+看看应用现在在 Android 和 iOS 上的效果。
 
 <ContentSpotlight
   alt="Android 和 iOS 上均显示浅色样式的 StatusBar。"
@@ -74,17 +72,29 @@ export default function RootLayout() {
   className="max-w-[150px]"
 />
 
-和启动画面图片一样，**app.json** 文件中的 `"icon"` 属性用于配置应用图标的路径。默认情况下，新 Expo 项目已经将其设置为正确的 `"./assets/images/icon.png"` 路径。我们不需要做任何更改。
+与启动画面图片类似，**app.json** 文件中的`"icon"`属性配置应用图标的路径。新建 Expo 项目时，该路径默认正确指向`"./assets/images/icon.png"`。
 
-> 最终，当你为应用商店构建应用时，[Expo Application Services (EAS)](/eas/) 会使用这张图片并为每种设备创建经过优化的图标。
+新 Expo 项目还有各平台专用的图标属性，它们的优先级高于`"icon"`。
 
-你可以在 Expo Go 的多个位置看到这个图标。下面是一个在 Expo Go 的开发者菜单中显示应用图标的示例：
+- 在 Android 上，`"android.adaptiveIcon"`属性使用 **assets/images** 目录中的 **android-icon-foreground.png**、**android-icon-background.png** 和 **android-icon-monochrome.png** 文件。[下载的素材](/tutorial/create-your-first-app/#download-assets)已将这些文件替换为 StickerSmash 图标，无需更改。
+- 在 iOS 上，`"ios.icon"`属性使用 **assets/expo.icon** 文件中的默认 Expo 图标。要在 iOS 上使用我们的 **icon.png**，请从 **app.json** 移除以下`"ios"`属性。
 
-<ContentSpotlight
-  alt="Expo Go 应用中开发者菜单上的启动画面。"
-  src="/static/images/tutorial/app-icon-visible.webp"
-  className="max-w-[240px]"
-/>
+```json app.json
+{
+  "expo": {
+    "icon": "./assets/images/icon.png",
+    /* @hide ... */ /* @end */
+    "ios": {
+      "icon": "./assets/expo.icon"
+    }
+    /* @hide ... */ /* @end */
+  }
+}
+```
+
+Expo Go 不会显示我们的应用图标。构建应用后，就能在设备上看到它。详情见[应用图标](/develop/user-interface/splash-screen-and-app-icon/#app-icon)指南。
+
+> 之后为应用商店构建应用时，[Expo Services](/eas/) 会用这张图片为各个设备生成经过优化的图标。
 
 </Step>
 
@@ -96,7 +106,7 @@ export default function RootLayout() {
 
 [`expo-splash-screen`](/versions/latest/sdk/splash-screen/) 插件已经预装在每个使用 `create-expo-app` 创建的项目中。这个库提供了一个配置插件，用于配置启动画面。
 
-在 **app.json** 中，`expo-splash-screen` 插件已经配置为使用应用图标作为启动画面图片（该图片来自[可下载资源](/tutorial/create-your-first-app/#download-assets)），使用下面的代码片段，因此我们不需要做任何更改：
+在 **app.json** 中，`expo-splash-screen` 插件已配置为使用应用图标作为启动画面图片（由[可下载素材](/tutorial/create-your-first-app/#download-assets)提供）。其 `backgroundColor` 为默认的 Expo 蓝色（`#208AEF`）。将其改为 `#25292e`，使启动画面采用与应用及其图标相同的深色背景。
 
 ```json app.json
 {
@@ -105,8 +115,9 @@ export default function RootLayout() {
     [
       "expo-splash-screen",
       {
-        "image": "./assets/images/splash-icon.png"
-        /* @hide ... */ /* @end */
+        "backgroundColor": "#25292e",
+        "image": "./assets/images/splash-icon.png",
+        "imageWidth": 76
       }
     ]
   ]
@@ -116,7 +127,7 @@ export default function RootLayout() {
 不过，**要测试启动画面，我们不能使用 Expo Go 或 [开发构建](/develop/development-builds/introduction/)**。要进行测试，我们需要为应用创建预览构建或生产构建。我们建议你查看以下资源，以进一步了解启动画面的配置以及如何测试它：
 
 - [创建启动画面图标](/develop/user-interface/splash-screen-and-app-icon/#splash-screen) 指南，了解启动画面图标是如何配置的。
-- 若要了解如何创建预览构建，请参阅 EAS 教程中的 [内部分发](/tutorial/eas/internal-distribution-builds/) 指南；若要创建生产构建，请参阅 [Android](/tutorial/eas/android-production-build/) 和 [iOS](/tutorial/eas/ios-production-build/) 指南。
+- 要了解如何创建预览构建，请参阅 Expo Services 教程中的[内部分发](/tutorial/eas/internal-distribution-builds/)指南。要创建生产构建，请参阅 [Android](/tutorial/eas/android-production-build/) 和 [iOS](/tutorial/eas/ios-production-build/) 指南。
 
 </Step>
 

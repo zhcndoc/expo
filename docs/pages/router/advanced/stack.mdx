@@ -208,11 +208,9 @@ const styles = StyleSheet.create({
 
 <ReactNavigationOptions category="header" />
 
-如需更多细节和导航器相关示例，请参阅 [React Navigation 的 Native Stack Navigator 文档](https://reactnavigation.org/docs/native-stack-navigator)。
+### Header buttons
 
-### 标题栏按钮
-
-你可以使用 `headerLeft` 和 `headerRight` 选项，或 `<Stack.Toolbar>` 组件来向标题栏添加按钮。这些选项接收一个会在标题栏中渲染的 React 组件。
+You can add buttons to the header by using the `headerLeft` and `headerRight` options or `<Stack.Toolbar>` component. These options accept a React component that renders in the header.
 
 <BoxLink
   title="Stack 工具栏"
@@ -309,25 +307,23 @@ const styles = StyleSheet.create({
 
 <ReactNavigationOptions excludeCategories={['header']} />
 
-如需更多细节和导航器相关示例，请参阅 [React Navigation 的 Native Stack Navigator 文档](https://reactnavigation.org/docs/native-stack-navigator)。
+## Custom push behavior
 
-## 自定义 push 行为
+By default, the `Stack` navigator removes duplicate screens when pushing a route that is already in the stack. For example, if you push the same screen twice, the second push will be ignored. You can change this push behavior by providing a custom `getId()` function to the `<Stack.Screen>`.
 
 默认情况下，当 `Stack` 导航器在栈中 push 一个已存在的路由时，会移除重复的屏幕。例如，如果你连续 push 同一个屏幕两次，第二次 push 会被忽略。你可以通过向 `<Stack.Screen>` 提供自定义 `getId()` 函数来更改这种 push 行为。
-
-例如，下面布局结构中的 `index` 路由展示了应用中不同用户资料的列表。让我们把 `[details]` 路由改成一个[动态路由](/router/basics/notation/#square-brackets)，这样应用用户就可以导航查看某个资料的详情。
 
 <FileTree
   files={[
     'src/app/_layout.tsx',
     'src/app/index.tsx',
-    ['src/app/[details].tsx', "匹配类似 '/details1' 的动态路径"],
+    ['src/app/[details].tsx', "matches dynamic paths like '/details1'"],
   ]}
 />
 
-每次应用用户导航到不同资料时，`Stack` 导航器都会 push 一个新屏幕，但会失败。如果你提供一个每次都返回新 ID 的 `getId()` 函数，`Stack` 就会在应用用户每次导航到资料页时 push 一个新屏幕。
+The `Stack` navigator will push a new screen every time the app user navigates to a different profile but will fail. If you provide a `getId()` function that returns a new ID every time, the `Stack` will push a new screen every time the app user navigates to a profile.
 
-你可以在布局组件路由中使用 `<Stack.Screen name="[profile]" getId={}>` 组件来修改 push 行为：
+每次应用用户导航到不同资料时，`Stack` 导航器都会 push 一个新屏幕，但会失败。如果你提供一个每次都返回新 ID 的 `getId()` 函数，`Stack` 就会在应用用户每次导航到资料页时 push 一个新屏幕。
 
 ```tsx src/app/_layout.tsx
 import { Stack } from 'expo-router';
@@ -338,7 +334,7 @@ export default function Layout() {
       <Stack.Screen
         name="[profile]"
         getId={
-          /* @info 每次返回一个新 ID 都会导致每个页面被 push。 */
+          /* @info Returning a new ID every time will cause every page to push. */
           ({ params }) => String(Date.now())
           /* @end */
         }
@@ -348,17 +344,17 @@ export default function Layout() {
 }
 ```
 
-## 移除堆栈屏幕
+## Removing stack screens
 
-你可以使用不同的操作来关闭并移除堆栈中的一个或多个路由。
+There are different actions you can use to dismiss and remove one or many routes from a stack.
 
 ### `dismiss` 操作
 
+Dismisses the last screen in the closest stack. If the current screen is the only route in the stack, it will dismiss the entire stack.
+
 关闭最近的堆栈中的最后一个屏幕。如果当前屏幕是堆栈中的唯一路由，则会关闭整个堆栈。
 
-你也可以传入一个正数，表示最多关闭指定数量的屏幕。
-
-`dismiss` 与 `back` 不同，因为它针对的是最近的堆栈，而不是当前导航器。如果你有嵌套导航器，调用 `dismiss` 会让你返回多个屏幕。
+Dismiss is different from `back` as it targets the closest stack and not the current navigator. If you have nested navigators, calling `dismiss` will take you back multiple screens.
 
 {/* prettier-ignore */}
 ```tsx src/app/settings.tsx
@@ -499,7 +495,7 @@ export default function Settings() {
 
 ### 方法 1：使用 `UIDesignRequiresCompatibility`
 
-> **注意**：在 Expo Go 中不受支持。此方法是临时解决方案。从 iOS 27 开始，Apple 将移除此选项，你将无法再选择关闭 Liquid Glass 效果。
+> **注意**，Expo Go 不支持此临时解决方法。从 iOS 27 开始，Apple 会移除此选项，届时无法关闭 Liquid Glass 效果。
 
 创建一个[开发版本](/develop/development-builds/introduction/#how-would-you-like-to-build-your-development-build)，并在[应用配置](/workflow/configuration/)中将 [`UIDesignRequiresCompatibility`](https://developer.apple.com/documentation/BundleResources/Information-Property-List/UIDesignRequiresCompatibility) 属性设置为 `true`：
 

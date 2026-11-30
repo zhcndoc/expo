@@ -1,21 +1,21 @@
 ---
 title: 从 CI 触发构建
-description: 了解如何在 EAS 上从 CI 环境（例如 GitHub Actions 等）为你的应用触发构建。
+description: 了解如何从 GitHub Actions 等 CI 环境触发 Expo Build 为应用构建。
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 
-本文档概述了如何从 CI 环境（例如 GitHub Actions、Travis CI 等）为你的应用触发 EAS 构建。
+本文介绍如何从 GitHub Actions、Travis CI 等 CI 环境触发 Expo Build 为应用构建。
 
 <Prerequisites>
   <Requirement title="从本地机器成功构建一次">
-    要从 CI 环境触发 EAS 构建，你的应用需要先配置为以非交互模式使用 EAS Build。请在本地终端中针对你希望在 CI 上支持的每个平台运行 `eas build -p [all|android|ios]`，这样 `eas build` 命令就可以提示你完成任何它所需的额外配置。之后，这些配置将可用于未来的非交互式运行。
+    要从 CI 环境触发构建，必须将应用设置为可在非交互模式下使用 Expo Build。请在本地终端为每个需要 CI 支持的平台运行 `eas build -p [all|android|ios]`，这样 `eas build` 命令就能提示所需的其他配置。该配置可用于后续的非交互式运行。
 
     在本地运行一次构建可完成以下关键配置步骤：
 
-    - 通过生成 `projectId` 在 EAS 上初始化项目。
+    - 生成 `projectId`，以初始化 Expo Services 项目。
     - 添加一个定义构建配置的 **eas.json** 文件。
     - 填充原生构建所需的关键应用配置属性，例如 `android.packageName` 和 `ios.bundleIdentifier`。
     - 确保已创建构建凭据，包括 Android keystore 以及 iOS 分发证书和 provisioning profile。
@@ -25,11 +25,13 @@ import { Terminal } from '~/ui/components/Snippet';
   </Requirement>
 </Prerequisites>
 
-## 使用 EAS 工作流
+<a id="using-expo-workflows" />
 
-[EAS 工作流](/eas/workflows/get-started) 是 Expo 提供的一项 CI/CD 服务，允许你在 EAS 上运行构建以及许多其他类型的任务。你可以使用 EAS 工作流来自动化开发和发布流程，例如创建开发构建或自动构建并提交到应用商店。
+## 使用 Expo Workflows
 
-要使用 EAS 工作流创建构建，首先在 **.eas/workflows/build.yml** 中添加以下代码：
+[Expo Workflows](/eas/workflows/get-started) 是 Expo 提供的 CI/CD 服务，可以在 Expo 服务器上运行构建及其他多种作业。你可以使用 Expo Workflows 自动化开发和发布流程，例如创建开发构建，或自动构建并提交到应用商店。
+
+要使用 Expo Workflows 创建构建，请先在 **.eas/workflows/build.yml** 中添加以下代码：
 
 ```yaml
 name: 构建
@@ -52,29 +54,9 @@ jobs:
       platform: ios
 ```
 
-当有提交推送到 main 分支时，此工作流将创建 Android 和 iOS 构建。你可以在 [EAS Workflows 文档](/eas/workflows/get-started) 中了解如何修改此工作流并串联其他类型的任务。
+当有提交推送到 main 分支时，此工作流将创建 Android 和 iOS 构建。你可以在 [Expo Workflows 文档](/eas/workflows/get-started) 中了解如何修改此工作流并串联其他类型的任务。
 
 ## 为其他 CI 服务配置你的应用。
-
-{/* TODO: We can probably leave this out -- users can figure out on their own if they want to do this or use npx */}
-
-{/* ### Make EAS CLI available in your CI environment */}
-
-{/* To interact with the EAS API, we need to install EAS CLI. You can use an environment with this library preinstalled, or you can add it to the project as a development dependency. */}
-
-{/* The latter is the easiest way, but may increase the installation time. */}
-
-{/* For vendors that charge you per minute, it might be worth creating a prebuilt environment. */}
-
-{/* To install EAS CLI in your project, run: */}
-
-{/* ```sh */}
-
-{/* npm install --save-dev eas-cli */}
-
-{/* ``` */}
-
-{/* > **info** Make sure to update this dependency frequently to stay up to date with the EAS API interface. */}
 
 ### 提供个人访问令牌，以便在 CI 上使用你的 Expo 账户进行身份验证
 
@@ -96,7 +78,7 @@ jobs:
 - `EXPO_APPLE_TEAM_ID`：你的 Apple Team ID。例如，`77KQ969CHE`。
 - `EXPO_APPLE_TEAM_TYPE`：你的 Apple Team Type。有效类型为 `IN_HOUSE`、`COMPANY_OR_ORGANIZATION` 或 `INDIVIDUAL`。
 
-如果你在 CI 上使用 ad hoc provisioning 运行 [内部分发](/build/internal-distribution/) 构建，请刷新 ad hoc provisioning profile，以便包含上次构建之后添加的已注册设备。对于 `eas build`，请在 `--non-interactive` 一起传入 [`--refresh-ad-hoc-provisioning-profile`](/eas/cli/#eas-build)。对于 [EAS Workflows](/eas/workflows/get-started)，请在构建任务的 `params` 中将 `refresh_ad_hoc_provisioning_profile: true`（[构建任务参数](/eas/workflows/pre-packaged-jobs#build)）。有关要求和示例命令，请参阅 [CI 上的自动化](/build/internal-distribution/#automation-on-ci-optional)。
+如果你在 CI 上使用 ad hoc provisioning 运行 [内部分发](/build/internal-distribution/) 构建，请刷新 ad hoc provisioning profile，以便包含上次构建之后添加的已注册设备。对于 `eas build`，请在 `--non-interactive` 一起传入 [`--refresh-ad-hoc-provisioning-profile`](/eas/cli/#eas-build)。对于 [Expo Workflows](/eas/workflows/get-started)，请在构建任务的 `params` 中将 `refresh_ad_hoc_provisioning_profile: true`（[构建任务参数](/eas/workflows/pre-packaged-jobs#build)）。有关要求和示例命令，请参阅 [CI 上的自动化](/build/internal-distribution/#automation-on-ci-optional)。
 
 ### 触发新构建
 
@@ -106,9 +88,9 @@ jobs:
 
 <Terminal cmd={['$ npx eas-cli build --platform all --non-interactive --no-wait']} />
 
-这将会在 EAS 上触发一个新构建。系统会打印出一个 URL，链接到 EAS 仪表板中该构建的进度页面。
+这会在 Expo Build 上触发新的构建。命令会输出 URL，指向 Expo 仪表盘中的构建进度。
 
-> **信息** `--no-wait` 标志会在构建被触发后立即退出该步骤。在 EAS 执行构建期间，CI 执行时间不会计费。但是，只有在触发 EAS Build 成功时，你的 CI 才会报告构建任务通过。
+> **info** `--no-wait` 标志使此步骤在触发构建后退出。Expo Build 执行构建的时间不会计入 CI 费用。CI 会根据 Expo Build 是否成功触发来报告该作业是否通过。
 >
 > 如果你需要添加另一个在构建完成后运行的 CI 步骤，请移除此标志。
 
@@ -236,7 +218,7 @@ workflows:
 将以下代码片段添加到项目仓库根目录下的 **.github/workflows/eas-build.yml** 中。
 
 ```yaml .github/workflows/eas-build.yml
-name: EAS Build
+name: Expo Build
 on:
   workflow_dispatch:
   push:
@@ -252,14 +234,14 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Setup Expo and EAS
+      - name: Setup Expo and EAS CLI
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
       - name: Install dependencies
         run: npm ci
-      - name: Build on EAS
+      - name: Build with Expo Build
         run: eas build --platform all --non-interactive --no-wait
 ```
 

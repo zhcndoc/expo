@@ -8,7 +8,6 @@ import { Collapsible } from '~/ui/components/Collapsible';
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { FileTree } from '~/ui/components/FileTree';
 import { ProgressTracker } from '~/ui/components/ProgressTracker';
-import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 import { CODE } from '~/ui/components/Text';
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
@@ -31,7 +30,7 @@ Expo Router 是一个面向 React Native 和 web 应用的基于文件的路由�
 - **路由** 文件会将 React 组件作为默认导出。扩展名可以是 `.js`、`.jsx`、`.ts` 或 `.tsx`。
 - Android、iOS 和 web 共用统一的导航结构。
 
-> 上面的列表已经足够开始了。有关所有功能的完整列表，请参阅 [Expo Router 简介](/router/introduction/)。
+> 上面的列表已经足够开始了。有关所有功能的完整列表，请参阅 [Expo Router 简介](/router/introduction/#key-features)。
 
 <Step label="1">
 
@@ -142,7 +141,7 @@ const styles = StyleSheet.create({
 
 看看应用的变化。点击 `Link` 前往 `/about` 路由。
 
-<ContentSpotlight file="tutorial/01-navigating-between-screens.mp4" />
+<ContentSpotlight file="tutorial/add-navigation-navigate-between-screens.mp4" />
 
 </Step>
 
@@ -150,7 +149,7 @@ const styles = StyleSheet.create({
 
 ## 添加 not-found 路由
 
-当路由不存在时，可以使用 `+not-found` 路由来显示回退屏幕。这在移动端访问无效路由时避免应用崩溃，以及在 web 上希望显示自定义页面而不是 _404_ 错误时非常有用。Expo Router 使用一个特殊的 **+not-found.tsx** 文件来处理这种情况。
+当路由不存在时，Expo Router 会为它显示默认界面。可以使用 `+not-found` 路由，在移动端和 Web 上将该界面替换为自定义的后备界面。Expo Router 使用特殊的 **+not-found.tsx** 文件处理这种情况。
 
 1. 在 **src/app** 目录中创建一个名为 **+not-found.tsx** 的新文件，并添加 `NotFoundScreen` 组件。
 2. 添加 `Stack.Screen` 的 `options` 属性，以显示此路由的自定义屏幕标题。
@@ -194,9 +193,9 @@ const styles = StyleSheet.create({
 });
 ```
 
-要测试这一点，请在 web 浏览器中打开 `http:localhost:8081/123`，因为在浏览器中更容易更改 URL 路径。应用应该会显示 `NotFoundScreen` 组件。
+要测试这一点，请在 web 浏览器中打开 `http://localhost:8081/123`，因为在浏览器中更容易更改 URL 路径。应用应该会显示 `NotFoundScreen` 组件。
 
-<ContentSpotlight file="tutorial/02-not-found-route.mp4" />
+<ContentSpotlight file="tutorial/add-navigation-not-found-route.mp4" />
 
 </Step>
 
@@ -215,7 +214,7 @@ const styles = StyleSheet.create({
   ]}
 />
 
-为应用添加底部标签导航器，并复用现有的 Home 和 About 屏幕来创建标签布局（这是 X 或 BlueSky 等许多社交媒体应用中常见的导航模式）。同时，在根布局中使用堆栈导航器，确保 `+not-found` 路由显示在其他嵌套导航器之上。
+我们会为应用添加底部标签页导航，并复用现有的 Home 和 About 界面来创建标签页布局。这是 X 和 Bluesky 等社交应用中常见的导航模式。我们还会在根布局中使用堆栈导航器，以便让 `+not-found` 路由显示在其他嵌套导航器上方。
 
 1. 在 **src/app** 目录中添加 **(tabs)** 子目录。这个特殊目录用于对路由进行分组，并将其显示在底部标签栏中。
 2. 在该目录中创建 **(tabs)/\_layout.tsx** 文件。该文件用于定义与根布局分开的标签布局。
@@ -240,7 +239,7 @@ import { Stack } from 'expo-router';
 export default function RootLayout() {
   return (
     <Stack>
-      /* @tutinfo 这就是如何将标签导航器嵌套在堆栈导航器内部，尤其是在 Root 布局由父级堆栈导航器组成时。我们还将 `headerShown` 选项设置为 `false`，以隐藏标签导航器的标题。否则，每个屏幕都会显示两个标题。 */
+      /* @tutinfo これは、特に Root レイアウトが親のスタックナビゲーターで構成されている場合に、タブナビゲーターをスタックナビゲーターの内部にネストする方法です。また、`(tabs)` ルートのスタックヘッダーを非表示にするため、`headerShown` オプションを `false` に設定しています。そうしないと、タブの上にルート名 `(tabs)` を表示するヘッダーが表示されてしまいます。 */
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       /* @end */
     </Stack>
@@ -248,29 +247,37 @@ export default function RootLayout() {
 }
 ```
 
-在 **(tabs)/\_layout.tsx** 中添加 `Tabs` 组件，以定义底部标签布局。
+在 **(tabs)/\_layout.tsx** 中添加 `NativeTabs` 组件，定义底部标签页布局。[原生标签页](/router/advanced/native-tabs/) 在 Android 和 iOS 上使用各平台的原生标签栏。
 
 {/* prettier-ignore */}
 ```tsx src/app/(tabs)/_layout.tsx
-import { Tabs } from 'expo-router';
+import { NativeTabs } from 'expo-router/native-tabs';
 
 export default function TabLayout() {
   return (
-    <Tabs>
-      /* @tutinfo `Tabs.Screen` 组件的行为与 `Stack.Screen` 组件类似，并且接收相同的属性。唯一的区别在于设备上的导航模式。 */
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="about" options={{ title: 'About' }} />
+    <NativeTabs>
+      /* @tutinfo 各 `NativeTabs.Trigger` は、`name` プロパティで指定したルートのタブを追加します。`NativeTabs.Trigger.Label` はタブのテキストを設定します。 */
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="about">
+        <NativeTabs.Trigger.Label>About</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       /* @end */
-    </Tabs>
+    </NativeTabs>
   );
 }
 ```
 
+原生标签页不会为界面添加标题栏，因此 Home 和 About 界面将不再显示标题栏。Web 上的标签页会以标签列表的形式显示在页面顶部。
+
+> **info** 在 Web 上，浏览器控制台可能记录水合错误“A tree hydrated but some attributes of the server rendered HTML didn't match the client properties”。这是 Expo Router 在服务端渲染时的已知问题（[expo/expo#52249](https://github.com/expo/expo/issues/52249)），标签页仍可正常工作，教程代码无需修改。
+
 看看带有新底部标签的应用。
 
 <ContentSpotlight
-  alt="所有平台上显示的底部标签导航器"
-  src="/static/images/tutorial/03-bottom-tab-navigator.webp"
+  alt="各平台上显示的底部标签页导航"
+  src="/static/images/tutorial/add-navigation-bottom-tab-navigator.webp"
   className="max-w-[720px]"
 />
 
@@ -278,109 +285,100 @@ export default function TabLayout() {
 
 <Step label="5">
 
-## 安装 @expo/vector-icons
+## 更新底部标签导航器的外观
 
-要安装 `@expo/vector-icons` 库，请在终端中按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 停止开发服务器，然后运行以下命令。
+目前底部标签页导航与应用的样式不一致。例如，标签页没有显示图标，标签栏的颜色也与应用的背景色不同。
 
-<Terminal
-  cmd={{
-    npm: ['$ npx expo install @expo/vector-icons'],
-    yarn: ['$ yarn expo install @expo/vector-icons'],
-    pnpm: ['$ pnpm expo install @expo/vector-icons'],
-    bun: ['$ bun expo install @expo/vector-icons'],
-  }}
+修改 **src/app/(tabs)/\_layout.tsx** 文件，添加标签栏图标。
+
+1. 在各个 `NativeTabs.Trigger` 中添加 `NativeTabs.Trigger.Icon` 组件。`md` 属性接受 Android 所用的 [Material Symbols](https://fonts.google.com/icons) 名称。`sf` 属性接受 iOS 所用的 [SF Symbols](https://developer.apple.com/sf-symbols/) 名称。
+2. 向 `sf` 属性传入包含 `default` 和 `selected` 键的对象。标签页处于活动状态时，iOS 会显示 `selected` 图标。
+3. 给 `NativeTabs` 组件添加 `tintColor` 属性并设为 `#ffd33d`，以更改当前标签页的图标和标签颜色。
+
+{/* prettier-ignore */}
+```tsx src/app/(tabs)/_layout.tsx
+import { NativeTabs } from 'expo-router/native-tabs';
+
+export default function TabLayout() {
+  return (
+    <NativeTabs
+      /* @tutinfo `tintColor` プロパティは、アクティブなタブのアイコンとラベルの色を変更します。この色はアプリの後の部分でも使用します。 */
+      tintColor="#ffd33d"
+      /* @end */
+    >
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+        /* @tutinfo `md` プロパティは Android のアイコンを設定し、`sf` プロパティは iOS のアイコンを設定します。 */
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'house', selected: 'house.fill' }}
+          md="home"
+        />
+        /* @end */
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="about">
+        <NativeTabs.Trigger.Label>About</NativeTabs.Trigger.Label>
+        /* @tutinfo */
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'info.circle', selected: 'info.circle.fill' }}
+          md="info"
+        />
+        /* @end */
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}
+```
+
+这些图标无需额外安装。在 Android 上，默认模板中的 `expo-symbols` 库提供 Material Symbols。在 iOS 上，SF Symbols 由系统提供。在 Web 上，标签页只显示标签。
+
+接着用 `backgroundColor` 属性更改标签栏的背景色。
+
+```tsx src/app/(tabs)/_layout.tsx
+<NativeTabs tintColor="#ffd33d" backgroundColor="#25292e">
+```
+
+`backgroundColor` 属性会在 Android 和 Web 上把标签栏背景设为 `#25292e`。在 iOS 26 及更高版本中，`backgroundColor` 不生效。标签栏使用 Liquid Glass，随设备的浅色或深色外观变化。
+
+现在，应用已经添加了自定义底部标签导航器。
+
+<ContentSpotlight
+  alt="自定义底部标签页导航"
+  src="/static/images/tutorial/add-navigation-tab-navigator-complete.webp"
+  className="max-w-[720px]"
 />
-
-安装完成后，运行 `npx expo start` 重启开发服务器。
 
 </Step>
 
 <Step label="6">
 
-## 更新底部标签导航器的外观
+<a id="android-のリップルとインジケーターの色を更新する" />
 
-目前，底部标签导航器在所有平台上外观相同，但它与应用的样式并不匹配。例如，标签栏和标题栏没有显示自定义图标，底部标签的背景色也与应用背景色不一致。
+## 更新 Android 上的涟漪和指示器颜色
 
-修改 **src/app/(tabs)/\_layout.tsx** 文件，添加标签栏图标。
+在 Android 上，标签栏仍使用默认 Material 3 主题中的两种颜色。按下标签页时会显示涟漪效果，当前标签页会在其图标后显示指示器。这两种颜色都与应用的配色不符。
 
-1. 从 [`@expo/vector-icons`](/guides/icons/#expovector-icons)（一个包含流行图标集的库）导入 `Ionicons` 图标集。
-2. 为 `index` 和 `about` 两个路由都添加 `tabBarIcon`。这个函数接收 `focused` 和 `color` 作为参数，并渲染一个图标组件。你可以从图标集中指定自定义图标名称。
-3. 为 `Tabs` 组件添加 `screenOptions.tabBarActiveTintColor`，并将值设为 `#ffd33d`。这会改变激活状态下标签栏图标和标签文字的颜色。
+为 **src/app/(tabs)/\_layout.tsx** 中的 `NativeTabs` 组件添加 `indicatorColor` 和 `rippleColor` 属性。
 
 {/* prettier-ignore */}
 ```tsx src/app/(tabs)/_layout.tsx
-import { Tabs } from 'expo-router';
-/* @tutinfo 导入 `Ionicons` 图标集。*/
-import Ionicons from '@expo/vector-icons/Ionicons';
-/* @end */
-
-export default function TabLayout() {
-  return (
-    <Tabs
-      /* @tutinfo 可用于自定义标签栏的 `screenOptions` 有很多。这里我们将活动标签的颜色改为自定义值，这个值也会在应用后面的部分中使用。 */
-      screenOptions={{
-        tabBarActiveTintColor: '#ffd33d',
-      }}
-      /* @end */
-    >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color, focused }) => (
-            /* @tutinfo 使用 `focused` 参数可以在标签处于活动或非活动状态时更改图标和标签的行为。*/
-            <Ionicons name={focused ? 'home-sharp' : 'home-outline'} color={color} size={24} />
-            /* @end */
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="about"
-        options={{
-          title: 'About',
-          tabBarIcon: ({ color, focused }) => (
-            /* @tutinfo */
-            <Ionicons name={focused ? 'information-circle' : 'information-circle-outline'} color={color} size={24}/>
-            /* @end */
-          ),
-        }}
-      />
-    </Tabs>
-  );
-}
-```
-
-再使用 `screenOptions` 属性来更改标签栏和标题栏的背景色。
-
-```tsx src/app/(tabs)/_layout.tsx
-<Tabs
-  screenOptions={{
-    tabBarActiveTintColor: '#ffd33d',
-    headerStyle: {
-      backgroundColor: '#25292e',
-    },
-    headerShadowVisible: false,
-    headerTintColor: '#fff',
-    tabBarStyle: {
-      backgroundColor: '#25292e',
-    },
-  }}
+<NativeTabs
+  tintColor="#ffd33d"
+  backgroundColor="#25292e"
+  /* @tutinfo どちらの色も、アクティブなタブの黄色 `#ffd33d` に透明度を加えたものです。 */
+  indicatorColor="rgba(255, 211, 61, 0.2)"
+  rippleColor="rgba(255, 211, 61, 0.3)"
+  /* @end */
 >
 ```
 
 在上面的代码中：
 
-- 使用 `headerStyle` 属性将标题栏背景设置为 `#25292e`。同时使用 `headerShadowVisible` 禁用标题栏阴影。
-- 使用 `headerTintColor` 将 `#fff` 应用于标题栏标签
-- 使用 `tabBarStyle.backgroundColor` 将 `#25292e` 应用于标签栏
+- `indicatorColor` 设置 Android 上当前标签页背后指示器的颜色，以及 Web 上当前标签页的背景色。
+- `rippleColor` 设置用户在 Android 上按下标签页时显示的涟漪效果颜色。
 
-现在，应用已经添加了自定义底部标签导航器。
+现在，涟漪和指示器都使用当前标签页的黄色。
 
-<ContentSpotlight
-  alt="自定义底部标签导航器"
-  src="/static/images/tutorial/04-tab-navigator-complete.webp"
-  className="max-w-[720px]"
-/>
+<ContentSpotlight file="tutorial/add-navigation-ripple-and-indicator-colors.mp4" />
 
 </Step>
 

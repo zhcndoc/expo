@@ -1,0 +1,158 @@
+---
+title: SplitButtonLayout
+description: 用于并排放置主要操作与打开相关操作的按钮的 Jetpack Compose SplitButtonLayout 组件。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { ComponentExample } from '~/ui/components/ComponentExample';
+
+Expo UI SplitButtonLayout 对应 Jetpack Compose 官方的 [`SplitButtonLayout`](https://kotlinlang.org/api/compose-multiplatform/material3/androidx.compose.material3/-split-button-layout.html) API。它将主要操作的前置按钮与后置按钮并排放置，后置按钮通常用于打开相关操作的菜单。两个按钮高度相同。
+
+## 安装
+
+<APIInstallSection />
+
+## 用法
+
+<a id="split-button-with-a-menu" />
+
+### 带菜单的拆分按钮
+
+`SplitButtonLayout` 有两个插槽，分别是 `SplitButtonLayout.LeadingButton` 和 `SplitButtonLayout.TrailingButton`。在前置插槽放入 `SplitButtonLeadingButton`。要通过后置按钮打开菜单，请在后置插槽放入 [`DropdownMenu`](./dropdownmenu)，并使用 `SplitButtonTrailingButton` 作为菜单触发器。菜单会在按钮下方打开。菜单展开时，将后置按钮设为 `checked`，Material 3 会改变选中按钮的形状以表示菜单已打开。
+
+<ComponentExample
+  title="SplitButtonWithMenu.tsx"
+  src="/static/images/expo-ui/examples/splitbuttonlayout-menu-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/splitbuttonlayout-menu-android-dark.webp"
+  alt="Send 拆分按钮的后置按钮已选中，下方菜单含有 Schedule send">
+
+```tsx
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  Host,
+  Icon,
+  SplitButtonLayout,
+  SplitButtonLeadingButton,
+  SplitButtonTrailingButton,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import { rotate } from '@expo/ui/jetpack-compose/modifiers';
+import { useState } from 'react';
+
+const DROP_DOWN_ICON = require('./assets/arrow_drop_down.xml');
+
+export default function SplitButtonWithMenu() {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <Host matchContents>
+      <SplitButtonLayout>
+        <SplitButtonLayout.LeadingButton>
+          <SplitButtonLeadingButton
+            onClick={() => console.log('Send')}>
+            <Text>Send</Text>
+          </SplitButtonLeadingButton>
+        </SplitButtonLayout.LeadingButton>
+        <SplitButtonLayout.TrailingButton>
+          <DropdownMenu
+            expanded={expanded}
+            onDismissRequest={() => setExpanded(false)}>
+            <DropdownMenu.Trigger>
+              <SplitButtonTrailingButton
+                checked={expanded}
+                onCheckedChange={setExpanded}>
+                <Icon
+                  source={DROP_DOWN_ICON}
+                  contentDescription="Send options"
+                  modifiers={[rotate(expanded ? 180 : 0)]}
+                />
+              </SplitButtonTrailingButton>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Items>
+              <DropdownMenuItem onClick={() => setExpanded(false)}>
+                <DropdownMenuItem.Text>
+                  <Text>Schedule send</Text>
+                </DropdownMenuItem.Text>
+              </DropdownMenuItem>
+            </DropdownMenu.Items>
+          </DropdownMenu>
+        </SplitButtonLayout.TrailingButton>
+      </SplitButtonLayout>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+插槽也接受其他内容。例如，可以将后置按钮包在 [`TooltipBox`](./tooltip) 中，以便长按时显示提示。
+
+<a id="full-width-split-button" />
+
+### 占满宽度的拆分按钮
+
+布局先测量后置按钮，并将剩余宽度分配给前置按钮。对布局和前置按钮均应用 `fillMaxWidth()`，让拆分按钮填满容器。
+
+<ComponentExample
+  title="FullWidthSplitButton.tsx"
+  src="/static/images/expo-ui/examples/splitbuttonlayout-full-width-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/splitbuttonlayout-full-width-android-dark.webp"
+  alt="占满宽度的 Squash and merge 拆分按钮，末尾有下拉箭头按钮">
+
+```tsx
+import {
+  Host,
+  Icon,
+  SplitButtonLayout,
+  SplitButtonLeadingButton,
+  SplitButtonTrailingButton,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import { fillMaxWidth } from '@expo/ui/jetpack-compose/modifiers';
+
+const DROP_DOWN_ICON = require('./assets/arrow_drop_down.xml');
+
+export default function FullWidthSplitButton() {
+  return (
+    <Host
+      matchContents={{ vertical: true }}
+      style={{ width: '100%' }}>
+      <SplitButtonLayout modifiers={[fillMaxWidth()]}>
+        <SplitButtonLayout.LeadingButton>
+          <SplitButtonLeadingButton
+            onClick={() => console.log('Merge')}
+            modifiers={[fillMaxWidth()]}>
+            <Text>Squash and merge</Text>
+          </SplitButtonLeadingButton>
+        </SplitButtonLayout.LeadingButton>
+        <SplitButtonLayout.TrailingButton>
+          <SplitButtonTrailingButton checked={false}>
+            <Icon
+              source={DROP_DOWN_ICON}
+              contentDescription="Merge options"
+            />
+          </SplitButtonTrailingButton>
+        </SplitButtonLayout.TrailingButton>
+      </SplitButtonLayout>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+## 接口
+
+```tsx
+import { SplitButtonLayout } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/splitbuttonlayout"
+  apiName="SplitButtonLayout"
+/>

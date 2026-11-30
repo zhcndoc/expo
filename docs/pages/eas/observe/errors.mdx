@@ -1,17 +1,19 @@
 ---
 title: 错误报告
 sidebar_title: 错误
-description: 记录应用中的 JavaScript 错误和原生崩溃，并在 EAS Observe 控制面板中调查堆栈跟踪
+description: 记录应用中的 JavaScript 错误和原生崩溃，并在 Expo Observe 控制面板中调查堆栈跟踪
 ---
 
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
 
-> **重要**：EAS Observe 中的错误报告目前处于[预览](/more/release-statuses/#preview)阶段，且要求使用 SDK 57 或更高版本。原生崩溃还要求使用 `expo-observe` 57.0.21 或更高版本。EAS Update 的源映射等功能仍在开发中。
+> **important** Expo Observe 的错误报告功能处于[预览阶段](/more/release-statuses/#preview)，需要 SDK 57 或更高版本。原生崩溃还需要 `expo-observe` 57.0.21 或更高版本。更多即将上线的功能见[后续计划](#still-to-come)。
 
-`expo-observe` 库会记录应用中的 JavaScript 错误和原生崩溃，以及性能指标。错误会保存在设备上，批量处理，并在下一次刷新时发送。它们会显示在 EAS Observe 信息中心的 **Errors** 页面中。
+`expo-observe` 库会记录应用中的 JavaScript 错误和原生崩溃，以及性能指标。错误会保存在设备上，批量处理，并在下一次刷新时发送。它们会显示在 Expo Observe 信息中心的 **Errors** 页面中。
 
 <ContentSpotlight
-  alt="EAS Observe 信息中心的 Errors 页面，显示无崩溃会话图表和不同错误的列表。"
+  alt="Expo Observe 信息中心的 Errors 页面，显示无崩溃会话图表和不同错误的列表。"
   src="/static/images/expo-observe/observe-errors-light.webp"
   darkSrc="/static/images/expo-observe/observe-errors-dark.webp"
 />
@@ -95,18 +97,20 @@ async function handleSync() {
 
 原生崩溃会在 JavaScript 作出响应之前终止应用，因此报告会写入设备，并在下次启动应用时发送。使用 `expo-observe` 57.0.21 或更高版本时，Android 和 iOS 上的原生崩溃会自动记录，无需进行任何设置。它们会在信息中心中标记为 **Native** 来源。
 
-在 Android 上，EAS Observe 会记录未捕获的 Java 和 Kotlin 异常，包括 `Caused by` 链。在 Android 11 及更高版本上，它还会读取操作系统为你的应用保留的崩溃记录，因此可以涵盖原生代码中的崩溃，例如 `SIGSEGV` 和 `SIGABRT`。
+在 Android 上，Expo Observe 会记录未捕获的 Java 和 Kotlin 异常，包括 `Caused by` 链。在 Android 11 及更高版本上，它还会读取操作系统为你的应用保留的崩溃记录，因此可以涵盖原生代码中的崩溃，例如 `SIGSEGV` 和 `SIGABRT`。
 
-在 iOS 上，EAS Observe 使用 MetricKit 收集系统为你的应用生成的崩溃报告。这些报告涵盖 `EXC_BAD_ACCESS` 和 `EXC_BREAKPOINT` 等 Mach 异常，以及 `SIGSEGV`、`SIGBUS` 和 `SIGTRAP` 等 Unix 信号。在 iOS 17 及更高版本上，这些报告还涵盖未捕获的 Objective-C 和 Swift 异常。
+在 iOS 上，Expo Observe 使用 MetricKit 收集系统为你的应用生成的崩溃报告。这些报告涵盖 `EXC_BAD_ACCESS` 和 `EXC_BREAKPOINT` 等 Mach 异常，以及 `SIGSEGV`、`SIGBUS` 和 `SIGTRAP` 等 Unix 信号。在 iOS 17 及更高版本上，这些报告还涵盖未捕获的 Objective-C 和 Swift 异常。
 
 > **注意：** tvOS 和 iOS 模拟器上不会记录原生崩溃。任一平台上都不会记录应用程序无响应（ANR）事件和内存不足导致的终止。
+
+<a id="investigate-an-error" />
 
 ## 调查错误
 
 点击列表中的错误即可打开其详情页面。该页面会显示错误发生的频率、影响的用户数、首次和最后一次出现的时间，以及错误在不同平台上的分布。
 
 <ContentSpotlight
-  alt="EAS Observe 信息中心的错误详情页面，显示原生崩溃的堆栈跟踪，以及崩溃前的会话记录。"
+  alt="Expo Observe 信息中心的错误详情页面，显示原生崩溃的堆栈跟踪，以及崩溃前的会话记录。"
   src="/static/images/expo-observe/observe-error-details-light.webp"
   darkSrc="/static/images/expo-observe/observe-error-details-dark.webp"
 />
@@ -123,11 +127,11 @@ async function handleSync() {
 
 ## 符号化的堆栈跟踪
 
-在生产应用中，JavaScript 会被打包并压缩。堆栈跟踪指向生成的包中的行和列位置，而不是源文件中的位置。源映射可将这些位置转换回源代码中的位置。如果某个构建已存储源映射，信息中心就会显示每个堆栈帧对应的原始文件、行和列，并在堆栈跟踪旁链接到发生错误的构建。
+在生产应用中，JavaScript 会打包并压缩。堆栈跟踪指向生成的程序包中的行号和列号。源映射可以将这些位置还原到源文件。保存了构建或更新的源映射后，控制台会显示每个堆栈帧的原始文件、行号和列号，并在堆栈跟踪旁链接到发生错误的构建或更新。
 
-如果构建未存储源映射，信息中心会原样显示报告的堆栈跟踪。此时堆栈帧会引用压缩包中的位置，例如 `index.android.bundle:1:481231`，因此很难将其映射回你的代码。
+如果没有保存构建或更新的源映射，控制台会直接显示上报的堆栈跟踪。堆栈帧指向压缩后的程序包位置，例如 `index.android.bundle:1:481231`，难以对应回源代码。
 
-### 使用 EAS Build 上传源映射
+### 使用 Expo Build 上传源映射
 
 要为每个构建存储源映射，请在 **eas.json** 中的构建配置文件内将 `uploadSourceMaps` 设为 `true`：
 
@@ -141,17 +145,125 @@ async function handleSync() {
 }
 ```
 
-启用此设置后，EAS Build 会上传应用 JavaScript 打包时生成的源映射。此后，该构建报告的所有错误都可以进行符号化。无需更改应用代码。
+启用此设置后，Expo Build 会上传应用 JavaScript 打包时生成的源映射。此后，该构建报告的所有错误都可以进行符号化。无需更改应用代码。
 
-> **注意**：上传源映射要求 EAS CLI 版本为 22.0.0 或更高版本，且仅适用于在 EAS Build 服务器上运行的构建。使用 `eas build --local` 创建的本地构建不会上传源映射。
+> **info** 上传源映射需要 EAS CLI 22.0.0 或更高版本，且仅适用于在 Expo Build 服务器上执行的构建。通过 `eas build --local` 创建的本地构建不会上传源映射。
 
 源映射中嵌入的源代码（`sourcesContent`）会在上传前移除。只会存储文件名和位置映射。如果上传失败，构建仍会完成，并在构建日志中显示警告。
 
+<a id="upload-source-maps-with-expo-update" />
+
+### 使用 Expo Update 上传源映射
+
+> **info** 为更新上传源映射需要 EAS CLI 24.9.0 或更高版本。
+
+要保存更新的源映射，请在 `eas update` 命令中传入 `--upload-source-maps`。
+
+<Terminal cmd={['$ eas update --upload-source-maps']} />
+
+使用此标志时，EAS CLI 会上传打包更新的 JavaScript 时生成的 Android 和 iOS 源映射，以便对该更新的 JavaScript 堆栈跟踪进行符号化。
+
 ### 原生堆栈跟踪
 
-源映射仅适用于 JavaScript。信息中心不会对原生堆栈跟踪进行符号化。
+源映射仅适用于 JavaScript。原生堆栈帧需要相应二进制文件的调试符号。
 
-在 Android 上，Java 和 Kotlin 异常中的堆栈帧已包含类、方法和行号。在 iOS 上，堆栈帧会在发生崩溃的设备上解析为符号名称，因此你可以看到函数名称，但看不到文件名或行号。无法解析的堆栈帧会显示为二进制文件名称和偏移量，例如 `MyApp + 19160`。
+在 Android 上，Java 和 Kotlin 异常的堆栈帧已包含类名、方法名和行号。
+
+在 iOS 上，设备会将系统库中的帧解析为符号名。控制台会以二进制文件名和偏移量显示应用及其内置框架中的帧，例如 `MyApp + 19160`。要查看这些帧的函数名、文件和行号，请将应用的调试符号（dSYM）文件上传到 Expo Observe。
+
+> **info** 原生崩溃符号化在 SDK 57 中至少需要 `expo-observe` 57.0.25，在 SDK 58 中至少需要 58.0.5。更早版本的崩溃报告不包含二进制文件的通用唯一标识符（UUID），而 Expo Observe 需要使用这些标识符查找调试符号。
+
+<a id="about-debug-symbols" />
+
+#### 关于调试符号
+
+Xcode 构建应用的发布版本时，会将每个二进制文件的调试信息写入单独的 **.dSYM** 包。应用本身和 Xcode 编译的每个框架各有一个包。Hermes 等预构建框架在归档中没有对应的包。请从框架的发布者处下载 dSYM，并将其添加到待上传的 **.zip** 文件。二进制文件及其 dSYM 共用一个 UUID。原生崩溃报告会列出堆栈跟踪中涉及的二进制文件 UUID，Expo Observe 以此查找匹配的 dSYM 文件。
+
+每次构建都会生成新的 UUID，因此请上传每个发布版本的 dSYM 文件。符号化在查看崩溃时执行，因此也适用于以前记录的崩溃。
+
+<a id="find-the-debug-symbols" />
+
+#### 查找调试符号
+
+dSYM 文件的位置取决于应用的构建方式。
+
+##### Expo Build
+
+Expo Build 使用 fastlane 归档应用。归档时，fastlane 会将归档中的所有 dSYM 压缩到 **ios/build/&lt;app name&gt;.app.dSYM.zip**。要保留这个文件，请在 **eas.json** 的构建配置文件中将它添加到 `buildArtifactPaths`。
+
+```json eas.json
+{
+  "build": {
+    "production": {
+      "buildArtifactPaths": ["ios/build/*.app.dSYM.zip"]
+    }
+  }
+}
+```
+
+构建完成后，从构建详情页面下载构建产物。如果下载的是 **.tar.gz** 归档，请解压获取 **.app.dSYM.zip** 文件。
+
+<a id="local-builds" />
+
+##### 本地构建
+
+使用 `eas build --local` 时，同样适用 `buildArtifactPaths` 设置。EAS CLI 将构建产物写入运行命令的目录，与 **.ipa** 文件放在一起。如果模式仅匹配一个文件，构建产物就是 **.app.dSYM.zip** 文件本身，文件名会改为 **build-&lt;timestamp&gt;.zip**。请省略 `--output`。传入此标志会使 EAS CLI 将 **.ipa** 文件和构建产物写入同一路径，导致其中一个文件覆盖另一个。
+
+<a id="xcode-archives" />
+
+##### Xcode 归档
+
+在 Xcode 中归档应用后，可在归档中找到 dSYM 文件。
+
+<Step label="1">
+
+在 Xcode 中打开 **Window** > **Organizer**，选择 **Archives**。
+
+</Step>
+
+<Step label="2">
+
+右键点击该构建的归档，选择 **Show in Finder**。
+
+</Step>
+
+<Step label="3">
+
+右键点击 **.xcarchive** 文件，选择 **Show Package Contents**。
+
+</Step>
+
+<Step label="4">
+
+将 **dSYMs** 文件夹压缩成 **.zip** 文件。
+
+</Step>
+
+<a id="upload-the-debug-symbols" />
+
+#### 上传调试符号
+
+<Step label="1">
+
+在 [**Observe** > **Errors**](https://expo.dev/accounts/[account]/projects/[project]/observe/errors) 中打开一条原生崩溃记录。如果堆栈跟踪中的二进制文件缺少调试符号，上方会显示 **Missing debug symbols** 等警告。
+
+</Step>
+
+<Step label="2">
+
+点击 **Upload debug symbols**。对话框会列出每个需要调试符号的二进制文件和它的 UUID，并显示相应符号是 **Uploaded** 还是 **Missing**。
+
+</Step>
+
+<Step label="3">
+
+选择 **.zip** 文件并点击 **Upload**。Expo Observe 会读取 dSYM 文件并保存符号。处理完成后，堆栈跟踪会显示函数名、文件和行号，旁边会出现 **Symbolicated** 标签。
+
+</Step>
+
+**.dSYM** 包可位于 **.zip** 文件中的任意层级。压缩文件不能超过 1 GB，最多包含 1,000 个 dSYM 文件，且不能设置密码。dSYM 文件解压后的总大小最多为 2 GB，超过限制时请分成多个 **.zip** 文件。只有有权发布到项目的成员才能上传或删除调试符号。
+
+要在发生崩溃前上传调试符号，或查看和删除以前上传的文件，请前往 [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols)。
 
 ## 查看错误
 
@@ -169,9 +281,49 @@ async function handleSync() {
 
 可按来源、严重程度（**Fatal** 或 **Non-fatal**）、平台、环境和版本筛选列表。致命错误会在应用下次启动时报告，因此最近发生的崩溃可能需要一段时间才会显示。
 
+<a id="trigger-a-workflow-for-a-new-error" />
+
+## 发现新错误时触发工作流
+
+使用 [`on.observe.new_error`](/eas/workflows/syntax/#onobservenew_error) 可在 Expo Observe 检测到新错误分组时启动 [Expo Workflows](/eas/workflows/introduction/) 运行。例如，可以通知团队或启动调查。
+
+[连接项目的 GitHub 仓库](/eas/workflows/get-started/#automate-workflows-with-github-events)，然后将此文件添加到仓库默认分支的 **.eas/workflows** 目录。
+
+```yaml .eas/workflows/review-observe-error.yml
+name: Review a new Observe error
+
+on:
+  observe:
+    new_error:
+      environments: [production]
+      platforms: [android, ios]
+      if: ${{ observe.event.severity == 'fatal' }}
+
+jobs:
+  error_details:
+    type: doc
+    params:
+      md: |
+        # New fatal error
+        - Type: ${{ observe.event.exception.type }}
+        - Message: ${{ observe.event.exception.message }}
+        - Environment: ${{ observe.event.environment }}
+        - Platform: ${{ observe.event.platform }}
+  review:
+    needs: [error_details]
+    type: require-approval
+```
+
+此工作流显示错误详情并等待审批，匹配生产环境中 Android 和 iOS 上新出现的严重错误。省略 `environments`、`platforms` 或 `if` 即可移除对应筛选条件。
+
+是否为新错误由项目、环境和错误指纹决定，平台和应用版本不影响判断。同一组错误重复发生时不会启动另一次运行。添加工作流也不会为已有错误分组启动运行。
+
+筛选规则见[触发器参考](/eas/workflows/syntax/#onobservenew_error)，完整的事件字段见 [`observe` 上下文](/eas/workflows/syntax/#observe)。事件上下文不包含堆栈跟踪。
+
+<a id="still-to-come" />
+
 ## 后续功能
 
 错误报告目前处于预览阶段，以下功能尚不可用：
 
-- **EAS Update 的源映射**：运行 OTA 更新的应用发生错误时，会显示未经符号化的堆栈跟踪。
-- **原生崩溃的符号化**：目前尚不支持上传调试符号，例如 Android ProGuard 映射和 iOS dSYM。
+- **Android 符号化**目前尚不支持上传 Android ProGuard 和 R8 映射文件。

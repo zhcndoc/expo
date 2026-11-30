@@ -1,7 +1,7 @@
 ---
 title: 工作流 REST API
 sidebar_title: REST API
-description: 使用 EAS REST API 从您自己的系统触发工作流并检查其状态。
+description: 使用 Expo Services REST API 在自己的系统中触发工作流并检查其状态。
 ---
 
 import { Dataflow03Icon } from '@expo/styleguide-icons/outline/Dataflow03Icon';
@@ -9,11 +9,11 @@ import { Dataflow03Icon } from '@expo/styleguide-icons/outline/Dataflow03Icon';
 import { BoxLink } from '~/ui/components/BoxLink';
 import { Terminal } from '~/ui/components/Snippet';
 
-EAS REST API 提供了用于触发工作流和读取运行详情的端点。所有端点都位于 `https://api.expo.dev` 下。请求和响应均为 JSON。
+Expo Services REST API 提供用于触发工作流和读取运行详情的端点。所有端点均位于 `https://api.expo.dev` 下，请求和响应使用 JSON。
 
 ## 身份验证
 
-这两个端点都需要 EAS 访问令牌，并作为 bearer token 通过 `Authorization` 标头发送。
+这两个端点都需要在 `Authorization` 请求头中以 Bearer 令牌形式提供 Expo 访问令牌。
 
 对于生产集成，请在拥有该项目的账户上创建一个 [机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)，并为其分配一个限定范围的角色。这样，该令牌就代表机器人用户，而不是某个人。你可以撤销它，而不会影响任何用户。一个 [个人访问令牌](/accounts/programmatic-access/#personal-access-tokens) 也可用于一次性脚本。
 
@@ -33,8 +33,8 @@ POST /v2/workflows/dispatch
 ### 请求正文
 
 | 字段        | 类型           | 必需 | 描述                                                                                                                         |
-| ---------- | -------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `appId`    | string (UUID)  | 是   | EAS 项目 ID。可在项目页面找到，或在 [app config](/workflow/configuration/) 中的 `extra.eas.projectId` 下找到。              |
+| ---------- | ------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `appId`    | string (UUID)  | 是   | Expo Services 项目 ID。可在项目页面找到，或在 [app config](/workflow/configuration/) 中的 `extra.eas.projectId` 下找到。              |
 | `gitRef`   | string         | 是   | 分支名（`main`）、标签（`v1.0.0`）、提交 SHA，或完整引用（`refs/heads/main`、`refs/tags/v1.0.0`）。                       |
 | `fileName` | string         | 是   | 仅工作流文件名，例如 **deploy.yml**。不要包含 **.eas/workflows/** 前缀或任何其他路径段。                                       |
 | `inputs`   | object         | 否   | 工作流文件中 `on.workflow_dispatch.inputs` 下声明的输入值。会根据声明的 schema 进行验证。                                     |
@@ -75,6 +75,8 @@ POST /v2/workflows/dispatch
 | 400  | 请求正文未通过 schema 验证，或者 `inputs` 与工作流声明的 schema 不匹配。                          |
 | 403  | 该令牌无权访问给定的 `appId`。                                                                    |
 | 404  | 链接仓库中不存在该 Git 引用，或者该引用上未找到工作流文件。                                       |
+
+<a id="get-a-workflow-run" />
 
 ## 获取工作流运行
 
@@ -123,7 +125,8 @@ GET /v2/workflows/runs/:workflowRunId
 
 | 值               | 含义                                                                  |
 | ---------------- | --------------------------------------------------------------------- |
-| `new`            | 运行已进入队列，但尚未开始。                                          |
+| `new` | Expo Workflows 已创建运行，等待启动。 |
+| `waiting` | 运行正在等待其并发组中的另一次运行。 |
 | `in-progress`    | 至少有一个作业正在运行。                                              |
 | `action-required` | 运行已暂停，正在等待人工操作，例如批准。                              |
 | `success`        | 运行已完成，并且所有作业都成功。终态。                                |
@@ -143,7 +146,7 @@ GET /v2/workflows/runs/:workflowRunId
 | `canceled`       | 作业已取消。终态。                                                    |
 | `skipped`        | 由于必需的上游作业未成功，作业已被跳过。                               |
 
-`outputs` 包含作业在工作流文件中通过 `outputs:` 设置的任何值。任何被引用的 secret 都会在响应中显示为占位符。`type: build` 的作业包含 `buildId`，而 `type: submission` 的作业包含 `submissionId`。每个 ID 都链接到对应的 EAS Build 或 EAS Submit 记录。
+`outputs` 包含作业在工作流文件中通过 `outputs:` 设置的任何值。任何被引用的 secret 都会在响应中显示为占位符。`type: build` 的作业包含 `buildId`，而 `type: submission` 的作业包含 `submissionId`。每个 ID 都链接到对应的 Expo Build 或 Expo Submit 记录。
 
 ### 示例
 

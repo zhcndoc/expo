@@ -143,8 +143,10 @@ try {
 import { File } from 'expo-file-system';
 
 try {
-  const file = new File.pickFileAsync();
-  console.log(file.textSync());
+  const result = await File.pickFileAsync();
+  if (!result.canceled) {
+    console.log(result.result.textSync());
+  }
 } catch (error) {
   console.error(error);
 }
@@ -187,7 +189,9 @@ await src.write(await response.bytes());
 
 <Collapsible summary="预览文件">
 
-使用 `File.preview()` 通过平台的文件预览流程打开本地文件。目前 Android 和 iOS 支持文件预览。在 iOS 上，这会显示 Quick Look，它支持许多常见文件类型，例如 PDF、图像、文本文件、CSV 文件和 Office 文档。在 Android 上，这会打开 `ACTION_VIEW` intent，因此支持情况取决于设备上安装的、能够处理该文件 MIME 类型的应用。
+使用 `File.preview()` 通过平台的文件预览流程打开本地文件。文件预览目前支持 Android 和 iOS。在 iOS 上，这会展示 Quick Look，它支持许多常见文件类型，例如 PDF、图片、文本文件、CSV 文件和 Office 文档。在 Android 上，这会打开一个支持文件 MIME 类型的已安装应用。
+
+`File.preview()` 和 `File.canPreview()` 接受 `File` 或有序的 `File[]`。对于单个文件，也可以直接调用 `file.preview()` 和 `file.canPreview()`。
 
 ```ts example.ts
 import { File, Paths } from 'expo-file-system';
@@ -197,16 +201,32 @@ const file = await File.downloadFileAsync(
   new File(Paths.cache, 'sample.pdf')
 );
 
-if (await file.canPreview()) {
-  await file.preview({ title: 'Sample PDF' });
+if (await File.canPreview(file)) {
+  await File.preview(file, { title: 'Sample PDF' });
 }
 ```
 
-`mimeType` 选项默认为文件的 `type` 属性。如果文件扩展名无法正确识别类型，请显式传入 `mimeType`，尤其是在 Android 上，因为系统会使用 MIME 类型查找兼容的应用。当 Android 无法解析 MIME 类型时，`canPreview()` 会解析为 `false`，而 `preview()` 会拒绝。
+**仅 iOS 支持多个文件。** 以下示例会先打开笔记，然后允许用户导航到 PDF：
 
-如果文件无效或无法读取，`canPreview()` 会拒绝。当文件不存在或平台无法预览该文件时，它会解析为 `false`。
+```ts example.ts
+const notes = new File(Paths.cache, 'notes.txt');
+await notes.write('Notes about the PDF');
+const files = [file, notes];
 
-`preview()` 会在原生预览显示出来或交由其他应用处理后解析。文件不存在、无法读取或没有可用预览时，它会拒绝。它不会等待用户关闭查看器。
+if (await File.canPreview(files)) {
+  await File.preview(files, { initialIndex: 1 });
+}
+```
+
+`initialIndex` 从零开始，默认为 `0`。包含一个文件的数组在两个平台上都有效。在 Android 上，传递多个文件会使 `File.canPreview()` 解析为 `false`，并使 `File.preview()` 拒绝。
+
+传递多个文件时，`File.preview()` 会拒绝 `title` 或 `mimeType`；`File.canPreview()` 会拒绝 `mimeType`。对于单个文件，`mimeType` 默认使用文件的 `type` 属性。如果文件扩展名未能正确识别类型，请显式传入 `mimeType`，尤其是在 Android 上。
+
+如果平台不支持预览，或者检查的文件不存在或类型不受支持，`File.canPreview()` 会返回 `false`。
+遇到无效或不可读取的文件时会拒绝。`File.preview()` 在任何文件无法预览或 `initialIndex` 无效时都会拒绝。
+两个方法都不接受空数组。
+
+`File.canPreview()` 在不支持预览、检查的文件缺失或文件不受支持时解析为 `false`。遇到无效或无法读取的文件时会拒绝。任一文件无法预览或 `initialIndex` 无效时，`File.preview()` 会拒绝。两个方法都会拒绝空数组。
 
 如果应用中使用分享面板很有帮助，可以在预览失败时将其与 [`expo-sharing`](./sharing/) 组合使用：
 
@@ -275,11 +295,11 @@ try {
   file.create();
   console.log(file.uri); // '${documentDirectory}/example.txt'
   const copiedFile = new File(Paths.cache, 'example-copy.txt');
-  file.copy(copiedFile);
+  await file.copy(copiedFile); // or `file.copySync(copiedFile);` for synchronous call
   console.log(copiedFile.uri); // '${cacheDirectory}/example-copy.txt'
-  file.move(Paths.cache);
+  await file.move(Paths.cache); // or `file.moveSync(Paths.cache);` for synchronous call
   console.log(file.uri); // '${cacheDirectory}/example.txt'
-  file.move(new Directory(Paths.cache, 'newFolder'));
+  await file.move(new Directory(Paths.cache, 'newFolder'));
   console.log(file.uri); // '${cacheDirectory}/newFolder/example.txt'
 } catch (error) {
   console.error(error);

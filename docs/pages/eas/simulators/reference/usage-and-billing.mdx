@@ -1,0 +1,74 @@
+---
+title: Expo Simulators 用量、限制和计费
+sidebar_title: 用量和计费
+description: 了解如何访问 Expo Simulators、会话可以运行多久、会话如何排队，以及如何控制用量。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+
+Expo Simulators 是 Expo Services 的一部分。要控制用量，请在使用完毕后停止每个会话，并设置最长运行时长。
+
+<a id="access" />
+
+## 访问权限
+
+Starter、Production 和 Enterprise 套餐可以使用 Expo Simulators。检查当前项目的账户：
+
+<Terminal cmd={['$ eas simulator:availability --json']} />
+
+检查操作是只读的，无需启动设备，也不消耗用量。如果 `available` 为 `false`，`eas simulator:start` 会失败并给出指向该账户账单页面的链接。请升级到付费套餐，或在付款逾期时更新账单信息。如果账户使用 Enterprise 年度套餐，请联系 Expo 客户经理。
+
+<a id="session-duration-limits" />
+
+## 会话时长限制
+
+只有付费套餐才能启动会话。每个会话的最长运行时长为 115 分钟。达到该时长后，Expo Simulators 会停止会话。
+
+未指定最长运行时长时，会话采用 115 分钟的上限。要缩短时限，可在 EAS CLI 中使用 `--max-duration-minutes`，或在 REST API 中使用 `maxDurationMinutes`。设置为超过 115 分钟的值会返回错误。
+
+会话就绪后开始计时。运行会话的作业有强制时限，为会话最长运行时长加五分钟。
+
+<a id="concurrency-and-queueing" />
+
+## 并发与排队
+
+会话作为 Expo Services 作业运行，占用账户的作业并发额度。账户没有空闲并发额度时，会话进入队列。EAS CLI 会显示会话已排队或正在等待空闲并发额度。排队时间不计入 15 分钟的启动超时。
+
+<a id="control-usage" />
+
+## 控制用量
+
+可使用这些方法减少用量：
+
+| 方法 | 命令或字段 |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| 使用完毕后停止每个会话 | `eas simulator:stop` 或 `POST /v2/device-run-sessions/:id/stop` |
+| 设置最长运行时长 | `--max-duration-minutes` 或 `maxDurationMinutes` |
+| 停止空闲会话 | `--max-idle-time-minutes` 或 `maxIdleTimeMinutes` |
+| 查找仍在运行的会话 | `eas simulator:list --status new --status queued --status starting --status in-progress` |
+
+agent-device、Argent 或 Appium 的控制操作会重置空闲计时器。在 iOS 上，浏览器输入和某些 `simulator:control` 操作（例如启动应用和截图）也会重置计时。仅观看预览时，计时器继续运行。参阅 [Expo Simulators 会话的运行时长](/eas/simulators/how-it-works/session-lifetime/)。
+
+> **warning** 使用 `--non-interactive` 时，命令返回后会话仍会运行。CI 作业结束后，会话也会继续运行。除非显式停止，会话会运行到达到最长时长，或达到已设置的空闲时限。
+
+每次有人打开会话创建链接，Expo Simulators 都会启动一个新会话。参阅 [分享正在运行的 Expo Simulators 会话或从链接启动会话](/eas/simulators/how-to/hand-off-a-session/#start-a-session-from-a-link)。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="检查访问权限会消耗用量吗？">
+
+`eas simulator:availability` 仅以只读方式查询账户状态。
+
+</Collapsible>
+
+<Collapsible summary="关闭终端后，会话会停止吗？">
+
+终端关闭后，会话会继续运行。EAS CLI 在交互模式下连接到会话时，按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 可停止会话。通过 `--non-interactive` 或 `--json` 启动的会话会一直运行，直到你执行 `eas simulator:stop`，或者会话达到最长时长或空闲时限。
+
+</Collapsible>
+
+</FAQ>

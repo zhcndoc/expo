@@ -1,13 +1,19 @@
 ---
-title: 重定向
-description: 了解如何在 Expo Router 中重定向 URL。
+title: 重定向和重写
+description: 了解如何在 Expo Router 应用和服务器中重定向和重写 URL。
 ---
 
-你可以根据某些应用内条件将请求重定向到不同的 URL。Expo Router 支持多种不同的重定向模式。
+可以把传入请求重定向或重写为另一个 URL。Expo Router 在应用内导航和服务端请求中均支持此功能。
 
-## 使用 `Redirect` 组件
+<a id="in-app-redirects" />
 
-你可以使用 `Redirect` 组件立即从特定屏幕进行重定向：
+## 应用内重定向
+
+<a id="using-redirect" />
+
+### 使用 `<Redirect>`
+
+可以用 [`<Redirect>`](/versions/latest/sdk/router/link/#redirect) 立即从指定界面重定向。
 
 ```tsx
 import { View, Text } from 'react-native';
@@ -34,9 +40,11 @@ export default function Page() {
 }
 ```
 
-## 使用 `useRouter` 钩子
+<a id="using-userouter" />
 
-你也可以通过 `useRouter` 钩子以命令式方式进行重定向：
+### 使用 `useRouter`
+
+也可使用 [`useRouter`](/versions/latest/sdk/router/#userouter) Hook 以命令式方式重定向。
 
 ```tsx
 import { Text } from 'react-native';
@@ -55,3 +63,207 @@ function MyScreen() {
   return <Text>我的屏幕</Text>;
 }
 ```
+
+<a id="server-redirects" />
+
+## 服务端重定向
+
+使用 `expo-router` 配置插件的 `redirects` 选项，在[应用配置](/workflow/configuration/)中为已经从 **app** 目录删除的路由设置重定向。服务器根据请求 URL 匹配各条规则，然后返回重定向状态码和 `Location` 响应头。
+
+> **info** 如果重定向依赖请求头或 Cookie 等请求属性，请使用[中间件](/router/web/middleware/)。
+
+```json app.json
+{
+  "plugins": [
+    [
+      "expo-router",
+      {
+        "redirects": [
+          {
+            "source": "/redirect/from/here",
+            "destination": "/to/this/route"
+          },
+          {
+            "source": "/or/redirect/from/here",
+            "destination": "https://to.this.site"
+          }
+        ]
+      }
+    ]
+  ]
+}
+```
+
+重定向规则的属性见 API 参考中的 [`RedirectConfig`](/versions/latest/sdk/router/#redirectconfig-1)。
+
+<a id="rules" />
+
+### 规则
+
+`source` 和 `destination` 使用 URL 路径。目录路由无需附加 `/index` 后缀，API 路由无需附加 `+api`。
+
+<a id="permanent-redirects" />
+
+### 永久重定向
+
+资源具有新的永久 URL 时，将 `permanent` 设为 `true`。之后客户端应在所有请求中使用 `destination`，并且可以缓存重定向。默认值为 `false`，表示资源暂时位于另一个 URL。
+
+```json app.json
+{
+  "plugins": [
+    [
+      "expo-router",
+      {
+        "redirects": [
+          {
+            "source": "/old-pricing",
+            "destination": "/pricing",
+            "permanent": true
+          }
+        ]
+      }
+    ]
+  ]
+}
+```
+
+状态码取决于 `permanent` 和请求方法。
+
+| 请求方法 | `permanent: false`（默认） | `permanent: true` |
+| -------------- | ---------------------------- | ----------------- |
+| `GET`, `HEAD`  | 302                          | 301               |
+| 其他方法 | 307 | 308 |
+
+<a id="dynamic-segments" />
+
+### 动态路由段
+
+`source` 和 `destination` 可以使用[动态路由语法](/router/basics/notation/#square-brackets)。如果一个路由段名称同时出现在 `source` 和 `destination` 中，它会保留原值。
+
+```json app.json
+{
+  "plugins": [
+    [
+      "expo-router",
+      {
+        "redirects": [
+          {
+            "source": "/redirect/[slug]",
+            "destination": "/target/[slug]"
+          }
+        ]
+      }
+    ]
+  ]
+}
+```
+
+仅出现在 `source` 中的路由段会成为目标 URL 的查询参数。
+
+```json app.json
+{
+  "plugins": [
+    [
+      "expo-router",
+      {
+        "redirects": [
+          {
+            "source": "/redirect/[fruit]/[vegetable]/[meat]",
+            "destination": "/target/[vegetable]/[fruit]"
+          }
+        ]
+      }
+    ]
+  ]
+}
+```
+
+按照上述规则，服务器将 `/redirect/apple/carrot/beef` 重定向到 `/target/carrot/apple?meat=beef`。
+
+全匹配路由段匹配路径的其余部分。
+
+```json app.json
+{
+  "plugins": [
+    [
+      "expo-router",
+      {
+        "redirects": [
+          {
+            "source": "/redirect/docs/[...path]",
+            "destination": "/guides/[...path]"
+          }
+        ]
+      }
+    ]
+  ]
+}
+```
+
+按照上述规则，服务器将 `/redirect/docs/router/intro` 重定向到 `/guides/router/intro`。
+
+<a id="http-methods" />
+
+### HTTP 方法
+
+要只重定向特定 HTTP 方法，请将它们列在 `methods` 中。界面请求使用 `GET` 方法。支持 `GET`、`POST`、`PUT`、`DELETE`、`PATCH`、`OPTIONS` 和 `HEAD`。
+
+```json app.json
+{
+  "plugins": [
+    [
+      "expo-router",
+      {
+        "redirects": [
+          {
+            "source": "/redirect/[slug]",
+            "destination": "/target/[slug]",
+            "methods": ["POST"]
+          }
+        ]
+      }
+    ]
+  ]
+}
+```
+
+<a id="server-rewrites" />
+
+## 服务端重写
+
+> **warning** 重写仅适用于 `web.output: "server"`，静态输出不支持此功能。应用内行为见[应用中的服务端规则](#server-rules-in-the-app)。
+
+使用 `expo-router` 配置插件的 `rewrites` 选项，便可在另一个 URL 上提供某条路由。服务器处理针对 `source` 的请求时，会将它视为对 `destination` 的请求。浏览器中的 URL 保持原样，服务器也不会发送重定向状态码。
+
+```json app.json
+{
+  "plugins": [
+    [
+      "expo-router",
+      {
+        "rewrites": [
+          {
+            "source": "/rewrite/from/here",
+            "destination": "/to/this/route"
+          }
+        ]
+      }
+    ]
+  ]
+}
+```
+
+重写规则的属性见 API 参考中的 [`RewriteConfig`](/versions/latest/sdk/router/#rewriteconfig)。重定向的[规则](#rules)也适用于重写，但重写的 `destination` 不能是外部 URL。
+
+动态路由段的工作方式与[重定向](#dynamic-segments)相同。
+
+<a id="server-rules-in-the-app" />
+
+## 应用中的服务端规则
+
+Android、iOS 和 Web 应用在运行时从应用配置读取 `redirects` 和 `rewrites` 规则，并将它们应用于初始 URL、收到的深度链接以及每次导航调用，例如 `router.push()` 或点击 `Link`。这可使服务端请求和应用内导航保持一致。应用内行为有以下差异。
+
+- 应用将重写规则视为重定向规则。导航到重写规则的 `source` 会转到 `destination`，URL 随之变化。
+- 应用会忽略 `permanent` 和 `methods`，因为应用内没有 HTTP 响应。
+- 如果 `destination` 是外部 URL，应用会交给设备的 URL 处理程序打开。
+- 应用会丢弃仅在 `source` 中出现的动态路由段，不会将其加入查询参数。

@@ -1,0 +1,216 @@
+---
+title: 在远程 Android 或 iOS 模拟器上安装应用
+sidebar_title: 安装应用
+description: 在 Expo Simulators 会话中安装 Expo Build 构建产物、与指纹匹配的构建产物、应用归档、Expo Go 或本地构建产物。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+import { Tab, Tabs } from '~/ui/components/Tabs';
+
+新的 Expo Simulators 会话会启动一台空白设备。要安装应用，请向 `eas simulator:start` 提供 **应用来源**。Expo Simulators 会在会话就绪前下载、安装并启动应用。也可以启动空白会话，再通过控制工具安装本地构建。
+
+<a id="choose-an-application-source" />
+
+## 选择应用来源
+
+| 应用来源 | 启动标志 | 用途 |
+| -------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Expo Build 构建 ID | `--build-id <id>` | 指定一个 Expo Build 构建产物。 |
+| Expo Build 构建指纹 | `--build-fingerprint <hash>` | 安装与传入的指纹哈希匹配、已完成且未过期的最新构建产物。 |
+| 应用归档 URL | `--application-archive-url <url>` | 安装由其他系统构建并发布到某个 URL 的应用。 |
+| Expo Go | `--expo-go` | 在 Expo Go 中测试项目。参阅 [在远程模拟器的 Expo Go 中测试项目](/eas/simulators/works-with/expo-go/)。 |
+| 启动后安装本地构建 | 无需启动标志 | 安装计算机上的 **.app**、**.apk** 或 iOS 模拟器 **.ipa**。参阅 [安装本地构建](#install-a-local-build)。 |
+
+四种启动标志互斥，最多传入一种。未指定应用来源时，会话会启动一台空白设备。
+
+<a id="build-a-simulator-compatible-app" />
+
+## 构建与模拟器兼容的应用
+
+远程设备是虚拟模拟器，请以模拟器为目标进行构建：
+
+| 平台 | 所需构建产物 | 无法安装的格式 |
+| -------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Android | **.apk**。参阅 [使用 Expo Build 构建 APK](/build-reference/apk/)。 | **.aab**。 |
+| iOS | iOS 模拟器构建。使用 Expo Build 时，设置 [`ios.simulator: true`](/build-reference/simulators/)。 | 实体设备构建，例如面向实体设备的 **.ipa**。 |
+
+此 Expo Build 配置为两个平台生成可安装的构建产物：
+
+```json eas.json
+{
+  "build": {
+    "remote-device": {
+      "ios": {
+        "simulator": true
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}
+```
+
+iOS 模拟器构建无需签名，因此 Expo Build 无需凭据即可构建。详情请参阅 [在 Expo Simulators 上安装哪种构建产物](/eas/simulators/how-it-works/builds-and-bundles/)。
+
+<a id="install-an-expo-build" />
+
+## 安装 Expo Build 构建产物
+
+请在启动会话 **之前** 创建构建产物。构建所需时间可能长于会话的最长运行时长或空闲时限：
+
+<Terminal cmd={['$ eas build --platform ios --profile remote-device --non-interactive']} />
+
+记录输出中的构建 ID。要查找已有的 iOS 模拟器构建产物，请列出已完成的构建：
+
+<Terminal
+  cmd={['$ eas build:list --platform ios --simulator --status finished --json --non-interactive']}
+/>
+
+对于 Android，请省略 `--simulator`，此标志仅与 `--platform ios` 一起使用时生效。从列表中选取 APK 构建：
+
+<Terminal
+  cmd={['$ eas build:list --platform android --status finished --json --non-interactive']}
+/>
+
+然后将构建 ID 传给启动命令：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --build-id <build-id> --name "Release build review" --non-interactive',
+  ]}
+/>
+
+对于 Android，请在 `eas build` 和 `eas simulator:start` 命令中使用 `--platform android`。Android 构建产物必须是 APK。
+
+<a id="install-the-build-that-matches-a-fingerprint" />
+
+## 安装与指纹匹配的构建产物
+
+[指纹](/versions/latest/sdk/fingerprint/) 是项目原生部分的哈希。`eas simulator:start` 要求你提供指纹。要获取当前项目的哈希，请使用为远程设备构建所用的配置运行 `eas fingerprint:generate`：
+
+<Terminal
+  cmd={[
+    '$ eas fingerprint:generate --platform ios --build-profile remote-device --non-interactive',
+  ]}
+/>
+
+命令会输出 `Fingerprint generated: <hash>`。传入该哈希可安装具有相同指纹、已完成且未过期的最新构建产物。在 iOS 上，该构建必须面向 iOS 模拟器：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --build-fingerprint <fingerprint-hash> --name "Fingerprint build review" --non-interactive',
+  ]}
+/>
+
+只要指纹匹配即可使用时，请传入指纹。需要某次特定构建时，请使用 `--build-id`。在 Android 上，Expo Simulators 可以选择任意分发类型的构建，因此请使用生成 APK 的构建配置。
+
+<a id="install-from-an-application-archive-url" />
+
+## 从应用归档 URL 安装
+
+传入可直接返回文件的 HTTP 或 HTTPS URL。远程设备会在会话启动时下载一次文件：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --application-archive-url "https://example.com/MyApp.tar.gz" --name "Archive review" --non-interactive',
+  ]}
+/>
+
+对于 iOS，请使用 gzip 压缩的 tar 文件（**.tar.gz** 或 **.tgz**），其中包含 **.app** 目录，或在根目录包含 **.app** bundle 的内容。安装 **.zip** 或 **.app.zip** 归档会失败。对于 Android，请使用 **.apk** 的 URL。安装 **.aab** 会失败。签名 URL 可在有效期内使用。
+
+<a id="pass-launch-arguments-and-open-a-url" />
+
+## 传入启动参数并打开 URL
+
+使用应用来源时，还可以传入启动参数和应用启动后要打开的 URL：
+
+<Terminal
+  cmdCopy={`eas simulator:start --platform ios --type agent-device --build-id <build-id> --launch-arg "-UITestMode" --launch-arg "1" --open-url "myapp://profile/42" --name "Profile screen review" --non-interactive`}
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --build-id <build-id> \\',
+    '    --launch-arg "-UITestMode" --launch-arg "1" \\',
+    '    --open-url "myapp://profile/42" \\',
+    '    --name "Profile screen review" --non-interactive',
+  ]}
+/>
+
+为每个参数传入一次 `--launch-arg`。Expo Simulators 按照传入顺序提供参数。`--launch-arg` 和 `--open-url` 都需要应用来源。省略应用来源时，命令会提示 `Launch options require an application source` 并失败。
+
+在 iOS 的 agent-device 或 Argent 会话中，Expo Simulators 会尝试预先批准自定义 URL scheme。批准成功后可跳过系统的 **打开方式** 对话框。在其他会话类型中，或批准失败时，可能会显示该对话框。请在浏览器预览中或通过控制工具接受。
+
+<a id="install-a-local-build" />
+
+## 安装本地构建
+
+要安装计算机上的构建产物，请先启动一个空白会话，再通过控制工具上传：
+
+<Tabs>
+
+<Tab label="agent-device">
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --name "Local build review" --non-interactive',
+    '$ eas simulator:exec npx agent-device@latest install com.example.app ./path/to/MyApp.app --platform ios',
+    '$ eas simulator:exec npx agent-device@latest open com.example.app --platform ios',
+  ]}
+/>
+
+在 Android 上，请使用 Android 包名、APK 路径和 `--platform android`。
+
+</Tab>
+
+<Tab label="Argent">
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type argent --name "Local build review" --non-interactive',
+    '$ eas simulator:exec argent run list-devices',
+    '$ eas simulator:exec argent run reinstall-app --udid <udid> --bundleId com.example.app --appPath ./MyApp.app',
+  ]}
+/>
+
+使用 `list-devices` 返回的已启动设备的唯一设备标识符（UDID）。`reinstall-app` 工具会将本地 bundle 上传到远程会话。这需要 Argent 0.16.0 或更高版本。
+
+</Tab>
+
+</Tabs>
+
+本地上传大型构建产物需要更长时间。如果构建产物已有 URL，可以让远程设备下载：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest install-from-source "https://expo.dev/artifacts/eas/<artifact>.tar.gz" --platform ios',
+  ]}
+/>
+
+在 iOS 会话中，还可以通过 [`eas simulator:control app.install`](/eas/simulators/how-to/control-with-eas-cli/#install-an-app) 安装包含 iOS 模拟器构建的 **.ipa** 文件。
+
+## 查找应用标识符
+
+控制工具命令使用应用标识符。对于 Expo 项目，可从解析后的应用配置读取：
+
+<Terminal cmd={['$ npx expo config --json']} />
+
+Android 使用 `android.package`，iOS 使用 `ios.bundleIdentifier`。对于其他工具链，使用构建系统分配的包名或 bundle identifier。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="为什么应用显示旧代码的效果？">
+
+发布构建包含构建时的 JavaScript。更改源文件后，已发布的构建产物仍使用原有代码。请创建新构建，使用指纹匹配的构建，或使用通过 Metro 加载代码的开发构建。参阅 [通过 Metro 在远程模拟器上使用 Fast Refresh](/eas/simulators/how-to/iterate-on-your-code/)。
+
+</Collapsible>
+
+<Collapsible summary="可以通过 Appium 会话安装应用吗？">
+
+可以。启动标志会为所有会话类型安装并启动应用，包括 `appium`。参阅 [在远程 Android 或 iOS 模拟器上运行 Appium 测试](/eas/simulators/works-with/appium/)。
+
+</Collapsible>
+
+</FAQ>

@@ -140,11 +140,11 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 }
 ```
 
-使用 [EAS Build](/build/setup/) 构建你的 iOS 应用，它会确保该 entitlement 自动向 Apple 注册。
+使用 [Expo Build](/build/setup/) 构建你的 iOS 应用，它会确保该 entitlement 自动向 Apple 注册。
 
 <Collapsible summary="手动原生配置">
 
-如果你没有使用 EAS 或 [Continuous Native Generation](/workflow/continuous-native-generation)（`npx expo prebuild`），你必须为你的 bundle identifier [手动配置](/build-reference/ios-capabilities#manual-setup) **Associated Domains** 功能。
+如果未使用 Expo Build 或 [持续原生生成](/workflow/continuous-native-generation)（`npx expo prebuild`），必须为 bundle identifier [手动配置](/build-reference/ios-capabilities#manual-setup) **Associated Domains** 功能。
 
 如果你通过 [Apple Developer Console](/build-reference/ios-capabilities#apple-developer-console) 启用，那么请确保在你的 **ios/[app]/[app].entitlements** 文件中添加以下 entitlements：
 
@@ -191,20 +191,27 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 如果你正在构建一个 [使用 Expo Router 的静态渲染网站](/router/web/static-rendering)，那么请将 HTML 标签添加到 [**src/app/+html.js** 文件](/router/web/static-rendering#root-html) 的 `<head>` 组件中。
 
 ```tsx src/app/+html.tsx
+import { useServerDocumentContext } from 'expo-router/html';
 import { type PropsWithChildren } from 'react';
 
 export default function Root({ children }: PropsWithChildren) {
+  const { headNodes, bodyNodes, htmlAttributes, bodyAttributes } = useServerDocumentContext();
+
   return (
-    <html lang="en">
+    <html lang="en" {...htmlAttributes}>
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-        /* @info 将 <CODE><ITUNES_ID></CODE> 替换为你应用的 iTunes ID。 */
+        /* @info Replace <CODE><ITUNES_ID></CODE> with your app's iTunes ID. */
         <meta name="apple-itunes-app" content="app-id=<ITUNES_ID>" />
         /* @end */
-        {/* 其他 head 元素... */}
+        {/* Other head elements... */}
+        {headNodes}
       </head>
-      <body>{children}</body>
+      <body {...bodyAttributes}>
+        {children}
+        {bodyNodes}
+      </body>
     </html>
   );
 }

@@ -1,0 +1,211 @@
+---
+title: 启动远程 Android 或 iOS 模拟器会话
+sidebar_title: 启动会话
+description: 通过 EAS CLI、REST API 或 expo.dev 启动 Expo Simulators 会话，然后确认远程设备已就绪。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+import { Tab, Tabs } from '~/ui/components/Tabs';
+
+Expo Simulators **会话** 是一台在 Expo 基础设施上限时运行的远程 Android 或 iOS 模拟器。要启动会话，请运行 `eas simulator:start`，指定平台和会话类型。命令会等待设备就绪，然后将连接详情写入 **.env.eas-simulator**。
+
+本页介绍启动会话的四种方式，以及确认会话已就绪的方法。如果是首次使用，请参阅包括账户设置的 [开始使用 Expo Simulators](/eas/simulators/get-started/)。
+
+<a id="choose-how-to-start-the-session" />
+
+## 选择启动会话的方式
+
+| 启动方式 | 适用场景 |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [EAS CLI](/eas/simulators/reference/cli/) | 你在终端中工作，或智能体在项目目录中工作。 |
+| [REST API](/eas/simulators/reference/rest-api/) | 你自己的服务或 CI 系统直接通过 HTTP 创建会话。 |
+| [会话创建链接](/eas/simulators/how-to/hand-off-a-session/#start-a-session-from-a-link) | 从拉取请求、CI 结果或内部工具启动浏览器预览。 |
+| [expo.dev](#start-a-session-on-expodev) | 从浏览器中的项目 **模拟器会话** 页面启动会话。 |
+
+<a id="start-a-session-with-eas-cli" />
+
+## 通过 EAS CLI 启动会话
+
+从项目目录运行命令。传入平台、[会话类型](/eas/simulators/reference/session-types/) 和描述会话用途的名称：
+
+<Tabs>
+
+<Tab label="安卓">
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform android --type agent-device --name "Checkout flow screenshots" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+<Tab label="iOS">
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --name "Checkout flow screenshots" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+</Tabs>
+
+启动命令执行以下步骤：
+
+1. 创建会话并输出 expo.dev 上的会话页面 URL。
+2. 等待会话排队。排队时间不计入启动超时。
+3. 等待设备和控制工具启动，最多等待 15 分钟。
+4. 写入 **.env.eas-simulator** 并输出连接说明。
+
+如果会话在就绪前停止或失败，命令会报告失败并提供会话页面链接。如果启动超时，EAS CLI 会停止会话。
+
+> **warning** 使用 `--non-interactive` 时，远程设备在命令返回后会继续运行，直到你将其停止、达到最长运行时长，或达到已设置的空闲时限。参阅 [Expo Simulators 会话的运行时长](/eas/simulators/how-it-works/session-lifetime/)。
+
+<a id="stay-attached-or-return-immediately" />
+
+### 保持连接或立即返回
+
+| 模式 | 行为 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 交互式 | 命令保持连接，直到会话结束。按一次 <kbd>Ctrl</kbd> + <kbd>C</kbd> 停止会话。这是交互式终端中的默认模式。 |
+| `--non-interactive` | 会话就绪后命令返回。稍后使用 `eas simulator:stop` 停止会话。设置了 `CI` 或没有终端时，默认使用此模式。 |
+| `--json` | 行为与 `--non-interactive` 相同，输出是供脚本和智能体使用的 JSON 对象。 |
+
+<a id="add-an-app-a-device-or-limits" />
+
+### 指定应用、设备或限制
+
+可以向同一命令添加更多标志：
+
+| 目标 | 标志 | 更多信息 |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 在启动时安装并打开应用 | `--build-id`、`--build-fingerprint`、`--application-archive-url` 或 `--expo-go` 之一 | [安装应用](/eas/simulators/how-to/install-your-app/) |
+| 选择设备型号 | Android 使用 `--device <avd-profile>`，iOS 使用 `--device "<name-or-UDID>"` | [设备](/eas/simulators/reference/devices/) |
+| 选择 Android 版本和镜像变体 | `--system-image "<system-image-package>"` | [设备](/eas/simulators/reference/devices/) |
+| 自动停止会话 | `--max-duration-minutes <minutes>`、`--max-idle-time-minutes <minutes>` | [会话生命周期](/eas/simulators/how-it-works/session-lifetime/) |
+| 将会话与其他会话分组 | 每个标签分别传入 `--tag <tag>` | [管理会话](/eas/simulators/how-to/organize-sessions/) |
+| 通过计算机转发设备网络流量 | `--egress local` | [网络检查](/eas/simulators/how-it-works/network-inspection/) |
+
+<a id="start-a-session-with-the-rest-api" />
+
+## 通过 REST API 启动会话
+
+使用 [Expo 访问令牌](/accounts/programmatic-access/) 发送 `POST` 请求。请求会在设备就绪前返回：
+
+<Terminal
+  cmdCopy={`curl -X POST "https://api.expo.dev/v2/device-run-sessions" -H "Authorization: Bearer $EXPO_TOKEN" -H "Content-Type: application/json" -d '{"appId":"<project-id>","platform":"ios","type":"agent-device","name":"Checkout flow screenshots","maxDurationMinutes":30}'`}
+  cmd={[
+    `$ curl -X POST "https://api.expo.dev/v2/device-run-sessions" \\`,
+    `    -H "Authorization: Bearer $EXPO_TOKEN" \\`,
+    `    -H "Content-Type: application/json" \\`,
+    `    -d '{"appId":"<project-id>","platform":"ios","type":"agent-device","name":"Checkout flow screenshots","maxDurationMinutes":30}'`,
+  ]}
+/>
+
+保存响应中的 `data.id`。然后每五秒轮询一次，直到会话就绪。参阅 [获取会话](/eas/simulators/reference/rest-api/#get-a-session)。
+
+<a id="start-a-session-on-expodev" />
+
+## 在 expo.dev 上启动会话
+
+打开项目的 **模拟器会话** 页面并选择 **新建模拟器**。**创建新模拟器** 对话框包含以下字段：
+
+| 字段 | 选项 |
+| ---------------- | ----------------------------------------------------------------------------------------- |
+| 会话名称 | 可选。最多 255 个字符。 |
+| 平台 | Android 或 iOS。默认为 iOS。 |
+| 控制工具 | **Agent Device**、**Argent** 或 **Appium**。默认为 **Agent Device**。 |
+| 构建来源 | 可选。**最新应用构建**、**Expo Go**、**从 URL 获取** 或 **上传构建文件**。 |
+| 设备 | 可选。参阅 [Expo Simulators 设备](/eas/simulators/reference/devices/)。 |
+| Metro URL | 可选。使用 `EXPO_UNSTABLE_TUNNEL_V2=1 npx expo start --tunnel` 获得的 Metro 隧道 URL。 |
+| 高级选项 | 启动参数和标签。 |
+
+上传的构建文件不得超过 1 GB。Android 上传 APK，iOS 上传 iOS 模拟器的 **.tar.gz** 归档。对话框使用默认的 115 分钟最长运行时长，且未设置空闲时限。启动会话需要 Developer 或更高角色。
+
+<a id="confirm-that-the-session-is-ready" />
+
+## 确认会话已就绪
+
+会话在进入运行中状态并提供连接详情时即为就绪。请检查这两项：
+
+<Tabs>
+
+<Tab label="EAS CLI">
+
+<Terminal cmd={['$ eas simulator:get --json --non-interactive']} />
+
+`status` 为 `IN_PROGRESS` 且存在 `remoteConfig` 时，即可继续。
+
+</Tab>
+
+<Tab label="REST API">
+
+<Terminal
+  cmd={[
+    '$ curl "https://api.expo.dev/v2/device-run-sessions/$SESSION_ID" -H "Authorization: Bearer $EXPO_TOKEN"',
+  ]}
+/>
+
+`data.status` 为 `in-progress` 且 `data.remoteConfig` 的值不为 `null` 时，即可继续。
+
+</Tab>
+
+</Tabs>
+
+EAS CLI 使用大写表示状态，例如 `IN_PROGRESS`。REST API 返回小写状态，例如 `in-progress`。
+
+请通过状态确认设备是否正在运行。**.env.eas-simulator** 可能包含已停止会话的 ID。
+
+<a id="start-a-second-session-safely" />
+
+## 启动第二个会话
+
+即使 **.env.eas-simulator** 已包含会话 ID，`eas simulator:start` 默认也会创建新会话。命令会替换该文件，之前的远程会话则继续运行。EAS CLI 会输出警告，其中包含停止先前会话的命令。
+
+要让启动命令在已有会话时失败，请传入 `--no-force`：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --name "Checkout flow screenshots" --no-force --non-interactive',
+  ]}
+/>
+
+要从一个目录同时运行多个会话，参阅 [EAS CLI 和智能体如何选择 Expo Simulators 会话](/eas/simulators/how-it-works/agent-targeting/)。
+
+<a id="stop-the-session" />
+
+## 停止会话
+
+使用完毕后停止每个会话：
+
+<Terminal cmd={['$ eas simulator:stop']} />
+
+命令会停止 **.env.eas-simulator** 中的会话。传入 `--id <session-id>` 可停止其他会话。对已停止的会话运行 `simulator:stop` 也会成功，因此可以重复运行此命令。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="启动会话需要多长时间？">
+
+启动时间取决于可用资源。会话可能需要先排队，然后等待设备启动。EAS CLI 会显示会话何时排队。15 分钟的启动超时从会话离开队列时开始计算。
+
+</Collapsible>
+
+<Collapsible summary="没有本地 Expo 项目也可以启动会话吗？">
+
+可以。REST API、expo.dev 和会话创建链接仅需要一个 Expo Services 项目。EAS CLI 还需要包含 **package.json** 和存有 Expo Services 项目 ID 的应用配置的项目目录。参阅 [在 Expo Simulators 上运行原生 Android 或 iOS 应用](/eas/simulators/works-with/native-ios-and-android/)。
+
+</Collapsible>
+
+<Collapsible summary="关闭终端后，会话会停止吗？">
+
+关闭终端后，会话会继续运行，即使 EAS CLI 原本保持连接。会话会持续运行，直到你停止它，或达到最长运行时长或空闲时限。
+
+</Collapsible>
+
+</FAQ>

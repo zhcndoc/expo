@@ -1,7 +1,7 @@
 ---
-title: EAS Workflows 中的环境变量
+title: Expo Workflows 中的环境变量
 sidebar_title: 环境变量
-description: EAS Workflows 作业中可用的环境变量参考，包括 env 上下文和其他工作器变量。
+description: Expo Workflows 作业中可用的环境变量参考，包括 env 上下文和其他工作器变量。
 ---
 
 import { Dataflow03Icon } from '@expo/styleguide-icons/outline/Dataflow03Icon';
@@ -30,16 +30,16 @@ jobs:
 作业中可用的变量合并自三个来源。当同一个名称在多个来源中定义时，列表中位置更高的来源优先：
 
 | 来源                                                                     | 描述                                                                                                                            |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [作业 `env`](/eas/workflows/syntax/#jobsjob_idenv)                          | 使用 `env` 键在作业上设置的变量。这些变量是纯文本，直接定义在工作流文件中。                      |
 | [**eas.json** 构建配置文件 `env`](/build/eas-json/#environment-variables) | 对于 [`build`](/eas/workflows/pre-packaged-jobs/#build) 作业，`eas.json` 中由 `params.profile` 选择的配置文件里的 `env`。  |
-| [EAS 环境变量](/eas/environment-variables/)                   | 在 EAS 上为作业的[环境](#the-job-environment)（`production`、`preview` 或 `development`）存储的变量名称和值。 |
+| [Expo Services 环境变量](/eas/environment-variables/) | 存储在 Expo Services 中，对应作业的 [环境](#the-job-environment)（`production`、`preview` 或 `development`）的变量名和值。 |
 
 除此之外，工作器还会设置一些[附加变量](#additional-environment-variables)，例如 `EAS_BUILD_ID` 和 `CI`。请避免使用 `EAS_` 前缀命名自己的变量，以免这些变量被覆盖。
 
 ## 作业环境
 
-作业可以读取哪些 EAS 环境变量取决于其[环境](/eas/workflows/syntax/#jobsjob_idenvironment)：`production`（默认）、`preview` 或 `development`。只有分配给该环境的变量才会向作业公开。
+作业能够读取哪些 Expo Services 环境变量，取决于其 [环境](/eas/workflows/syntax/#jobsjob_idenvironment)，可以是 `production`（默认）、`preview` 或 `development`。作业只能访问分配给该环境的变量。
 
 每种作业以不同方式解析其环境：
 
@@ -48,7 +48,7 @@ jobs:
 - [`maestro`](/eas/workflows/pre-packaged-jobs/#maestro) 和 [`maestro-cloud`](/eas/workflows/pre-packaged-jobs/#maestro-cloud) 作业默认为 `preview`。
 - 其他作业默认为 `production`。
 
-显式设置 [`jobs.<job_id>.environment`](/eas/workflows/syntax/#jobsjob_idenvironment) 可以覆盖默认值，并使作业与其配套的构建配置文件保持同步。有关为作业选择环境的更多详细信息，请参阅[在 EAS Workflows 中使用环境变量](/eas/environment-variables/usage/#using-environment-variables-in-eas-workflows)。
+显式设置 [`jobs.<job_id>.environment`](/eas/workflows/syntax/#jobsjob_idenvironment) 可以覆盖默认值，并使作业与其配套的构建配置文件保持同步。有关为作业选择环境的更多详细信息，请参阅[在 Expo Workflows 中使用环境变量](/eas/environment-variables/usage/#using-environment-variables-in-expo-workflows)。
 
 ## `${{ env }}` 上下文
 
@@ -59,19 +59,19 @@ jobs:
   notify:
     type: slack
     params:
-      # 读取 SLACK_WEBHOOK_URL EAS 环境变量。
+      # Reads the SLACK_WEBHOOK_URL Expo Services environment variable.
       webhook_url: ${{ env.SLACK_WEBHOOK_URL }}
-      message: '部署已完成'
+      message: 'Deploy finished'
 ```
 
 插值会在两个地方发生，这会影响 `${{ env.NAME }}` 可以解析出的内容：
 
-- **作业配置**（`params`、`if`、`outputs` 以及 `env` 本身的值）会在作业分派给工作器之前进行插值。在此时，`env` 包含已解析的[环境](#the-job-environment)所对应的 [EAS 环境变量](/eas/environment-variables/)。额外的工作器变量和作业自身的 `env` 值在此时尚不可用。
-- **`run` 命令**会在工作器上进行插值，此时 `env` 反映完整的运行时环境：EAS 环境变量、作业的 `env`，以及[额外变量](#additional-environment-variables)。
+- **作业配置**（`params`、`if`、`outputs` 及 `env` 的值本身）会在作业分派给工作器之前插值。此时，`env` 包含解析出的 [环境](#the-job-environment) 的 [Expo Services 环境变量](/eas/environment-variables/)。工作器的其他变量及作业自身的 `env` 值此时尚不可用。
+- **`run` 命令** 在工作器上插值。此时，`env` 反映完整的运行时环境，包括 Expo Services 环境变量、作业的 `env` 和 [其他变量](#additional-environment-variables)。
 
 因此，应在 `run` 步骤中读取诸如 `EAS_BUILD_ID` 的变量，而不是在作业的 `params` 中读取。在 `run` 步骤中，`${{ env.EAS_BUILD_ID }}` 和 `$EAS_BUILD_ID` 是等价的。
 
-> **info** 从类型为 secret 或 sensitive 的 EAS 环境变量中插值的值，会在工作流日志中被隐藏。
+> **info** 来自 Expo Services 中 Secret 或 Sensitive 类型环境变量的插值会在工作流日志中遮蔽。
 
 ## 上下文变量
 
@@ -83,40 +83,42 @@ jobs:
 
 触发工作流的 GitHub 事件中的字段。使用 `eas workflow:run` 启动运行时，`event_name` 为 `workflow_dispatch`，其他字段为空。
 
+传入 `--git-branch` 和 `--git-commit-hash` 时，`event_name` 为 `push`。`sha` 和 `commit_message` 来自提交，`ref`、`ref_name` 和 `ref_type` 来自分支。`repository` 和 `repository_owner` 仍为空。由于未设置 `event` 字段，应从 [`inputs`](#inputs) 上下文读取运行输入。`github.event.inputs` 此时不可用。
+
 ```js
 github {
-  triggering_actor,   // 触发运行的用户，例如 jonexpo
-  event_name,         // 'pull_request'、'push'、'schedule' 或 'workflow_dispatch'
-  sha,                // 提交 SHA
-  ref,                // 完整 ref，例如 refs/heads/main
-  ref_name,           // 短 ref，例如 main
-  ref_type,           // 'branch'、'tag' 或 'other'
-  commit_message,     // 仅适用于 push 和 schedule 事件
-  label,              // 标签名称，适用于 pull_request_labeled 事件
-  repository,         // 例如 expo/expo
-  repository_owner,   // 例如 expo
-  event {             // 完整的 GitHub webhook 负载
+  triggering_actor,   // User who triggered the run, e.g. jonexpo
+  event_name,         // 'pull_request', 'push', 'schedule', or 'workflow_dispatch'
+  sha,                // Commit SHA
+  ref,                // Full ref, e.g. refs/heads/main
+  ref_name,           // Short ref, e.g. main
+  ref_type,           // 'branch', 'tag', or 'other'
+  commit_message,     // Only for push and schedule events
+  label,              // Label name, for pull_request_labeled events
+  repository,         // e.g. expo/expo
+  repository_owner,   // e.g. expo
+  event {             // Full GitHub webhook payload
     action,
-    head_commit { message, id },   // 仅适用于 push 和 schedule 事件
+    head_commit { message, id },   // Only for push and schedule events
     pull_request {
       number,
       title,
       body,
-      state,          // 'open' 或 'closed'
+      state,          // 'open' or 'closed'
       draft,
       merged,
       html_url,
       user { login },
-      labels,         // { name } 数组
-      head { ref, sha },   // 源分支
-      base { ref, sha },   // 目标分支
+      labels,         // Array of { name }
+      head { ref, sha },   // Source branch
+      base { ref, sha },   // Target branch
       created_at,
       updated_at,
       merged_at,
-      // ... 以及 GitHub Pull Request webhook 负载中的其他字段
+      // ... and other fields from the GitHub Pull Request webhook payload
     },
-    inputs,           // workflow_dispatch 输入
-    schedule,         // 计划运行所使用的 Cron 表达式
+    inputs,           // workflow_dispatch or workflow_call inputs
+    schedule,         // Cron expression, for scheduled runs
     number,
   }
 }
@@ -126,7 +128,7 @@ github {
 
 ### `inputs`
 
-使用 [`workflow_dispatch`](/eas/workflows/syntax/#onworkflow_dispatchinputs) 手动启动工作流时提供的输入记录。以其他方式触发工作流时为空。
+记录通过 [`workflow_dispatch`](/eas/workflows/syntax/#onworkflow_dispatchinputs) 手动启动工作流时提供的输入。在 [被调用的运行](/eas/workflows/reusable-workflows/#context-of-a-called-run) 中，它包含该运行的输入。由其他触发器启动时为空。
 
 ```yaml
 jobs:
@@ -178,13 +180,13 @@ jobs:
 
 ```js
 metadata {
-  buildProfile,     // 来自 eas.json 的构建配置，例如 production
-  appVersion,       // 应用版本，例如 1.0.0
-  appBuildVersion,  // 构建号（iOS）或版本代码（Android）
-  sdkVersion,       // Expo SDK 版本，例如 54.0.0
-  runtimeVersion,   // EAS Update 的运行时版本
-  gitCommitHash,    // 执行构建所依据的 Git 提交
-  distribution,     // 'store' 或 'internal'
+  buildProfile,     // Build profile from eas.json, e.g. production
+  appVersion,       // App version, e.g. 1.0.0
+  appBuildVersion,  // Build number (iOS) or version code (Android)
+  sdkVersion,       // Expo SDK version, e.g. 54.0.0
+  runtimeVersion,   // Runtime version for Expo Update
+  gitCommitHash,    // Git commit the build ran against
+  distribution,     // 'store' or 'internal'
 }
 ```
 
@@ -194,10 +196,10 @@ metadata {
 
 ```js
 workflow {
-  id,        // 工作流运行的 ID
-  name,      // 工作流名称
-  filename,  // 工作流文件的名称，例如 deploy.yml
-  url,       // EAS 控制面板中该运行的 URL
+  id,        // ID of the workflow run
+  name,      // Name of the workflow
+  filename,  // Name of the workflow file, e.g. deploy.yml
+  url,       // URL of the run on the Expo dashboard
 }
 ```
 
@@ -257,6 +259,12 @@ jobs:
 
 有关填充各字段的事件域和完整示例，请参阅语法指南中的 [`app_store_connect`](/eas/workflows/syntax/#app_store_connect)。
 
+### `observe`
+
+触发 [`on.observe.new_error`](/eas/workflows/syntax/#onobservenew_error) 工作流的错误事件。可在触发条件和作业中通过 `observe.event` 读取错误的严重级别、环境、平台、指纹和异常详情。重试运行时也能使用此上下文，手动启动工作流时则无法使用。
+
+完整字段参考见 [`observe`](/eas/workflows/syntax/#observe)。完整示例见 [出现新错误时触发工作流](/eas/observe/errors/#trigger-a-workflow-for-a-new-error)。
+
 ## 额外的环境变量
 
 除了你设置的变量外，工作器还会在虚拟机（VM）上运行的每个作业中提供多个变量，例如 `EAS_BUILD_ID`、`EAS_BUILD_PROJECT_ID` 和 `CI`。这些变量在运行时读取，因此请在 `run` 步骤中引用它们。完整列表请参见[内置环境变量](/eas/environment-variables/usage/#built-in-environment-variables)。
@@ -291,13 +299,13 @@ jobs:
 ```
 
 <BoxLink
-  title="EAS 环境变量"
-  description="为项目的环境创建和管理环境变量及机密信息。"
+  title="Expo Services 环境变量"
+  description="为项目的各个环境创建并管理环境变量和 Secret。"
   href="/eas/environment-variables/"
 />
 
 <BoxLink
-  title="EAS Workflows 语法"
+  title="Expo Workflows 语法"
   description="工作流中可用的完整插值上下文和函数集参考。"
   href="/eas/workflows/syntax/#interpolation"
   Icon={Dataflow03Icon}

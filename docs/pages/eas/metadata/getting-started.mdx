@@ -1,22 +1,44 @@
 ---
-title: 开始使用 EAS Metadata
+title: 开始使用 Expo Metadata
 sidebar_title: 开始使用
-description: 了解如何使用 EAS Metadata 从命令行自动化并维护你的应用商店展示信息。
+description: 了解如何使用 Expo Metadata 从命令行自动化并维护你的应用商店展示信息。
 ---
 
 import { EasMetadataIcon } from '@expo/styleguide-icons/custom/EasMetadataIcon';
 
+import { AgentPrompt } from '~/ui/components/AgentPrompt';
 import { BoxLink } from '~/ui/components/BoxLink';
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 
-> **重要** **EAS Metadata** 处于 [测试版](/more/release-statuses/#beta) 阶段，并且可能会有破坏性变更。
+<AgentPrompt
+  title="使用 AI 智能体设置 Expo Metadata"
+  description="将这段提示词粘贴到 Claude、Cursor、Codex 或其他智能体中。">
 
-EAS Metadata 让你可以通过命令行自动化并维护你的应用商店展示信息。它使用一个包含所有必需应用信息的 [**store.config.json**](./config.mdx#static-store-config) 文件，而不是通过多个不同的表单来完成。它还会通过内置验证尝试找出可能导致应用被拒的常见问题。
+```text wrap
+Set up Expo Metadata for my iOS app. Use https://docs.expo.dev/eas/metadata/getting-started.md as the source for each command.
+
+1. Check that EAS CLI is installed and up to date. If it is not, run `npm install -g eas-cli`.
+2. Check that I am logged in with `eas whoami`. If I am not, stop and ask me to run `eas login` or to set `EXPO_TOKEN`. Do not print a token.
+3. If the project has no eas.json, ask me to run `eas build:configure --platform ios` in my terminal, because the command asks questions. Continue when eas.json exists.
+4. The store config is store.config.json in the project root, unless the `metadataPath` property in eas.json sets another path. If the store config does not exist, ask me if the app is already on App Store Connect. If it is, run `eas metadata:pull --non-interactive`. If it is not, create the store config from the example on the page.
+5. If `eas metadata:pull` or `eas metadata:push` fails with "No App Store Connect API Key found", stop. Ask me to run the same command without `--non-interactive` in my terminal, because it asks me to sign in to my Apple Developer account. Do not ask for my Apple ID or password.
+6. Ask me which app information to change. Update the store config. Use https://docs.expo.dev/eas/metadata/schema.md for the field names.
+7. Run `eas metadata:lint` and fix each error that it reports.
+8. Ask me if a new binary of this app version is uploaded to App Store Connect and processed. If it is not, stop and tell me to upload one first.
+9. Run `eas metadata:push --non-interactive`. If some items fail to upload, fix them in the store config and run the command again.
+10. Give me the App Store Connect link from the command output. Tell me which commands you ran and which fields you changed.
+```
+
+</AgentPrompt>
+
+> **重要** **Expo Metadata** 处于 [测试版](/more/release-statuses/#beta) 阶段，并且可能会有破坏性变更。
+
+Expo Metadata 让你可以通过命令行自动化并维护你的应用商店展示信息。它使用一个包含所有必需应用信息的 [**store.config.json**](./config.mdx#static-store-config) 文件，而不是通过多个不同的表单来完成。它还会通过内置验证尝试找出可能导致应用被拒的常见问题。
 
 <Prerequisites>
   <Requirement title="Apple App Store 上的一个应用">
-    EAS Metadata 当前仅支持 Apple App Store。你需要有一个在 Apple 注册的应用来管理其元数据。
+    Expo Metadata 当前仅支持 Apple App Store。你需要有一个在 Apple 注册的应用来管理其元数据。
   </Requirement>
 </Prerequisites>
 
@@ -30,7 +52,7 @@ EAS Metadata 让你可以通过命令行自动化并维护你的应用商店展�
 
 <Terminal cmd={['$ eas metadata:pull']} />
 
-如果你的应用还没有上架，EAS Metadata 不能为你生成 store config。请改为创建一个新的 store config 文件。
+如果你的应用还没有上架，Expo Metadata 不能为你生成 store config。请改为创建一个新的 store config 文件。
 
 ```json store.config.json
 {
@@ -51,7 +73,7 @@ EAS Metadata 让你可以通过命令行自动化并维护你的应用商店展�
 }
 ```
 
-> 默认情况下，EAS Metadata 使用你项目根目录下的 **store.config.json** 文件。你可以通过设置 **eas.json** 中的 [`metadataPath`](/eas/json/#metadatapath) 属性来更改此文件的名称和位置。
+> 默认情况下，Expo Metadata 使用你项目根目录下的 **store.config.json** 文件。你可以通过设置 **eas.json** 中的 [`metadataPath`](/eas/json/#metadatapath) 属性来更改此文件的名称和位置。
 
 ## 更新 store config
 
@@ -69,7 +91,7 @@ EAS Metadata 让你可以通过命令行自动化并维护你的应用商店展�
 
 <Terminal cmd={['$ eas metadata:push']} />
 
-如果 EAS Metadata 在你的商店配置中发现任何问题，在运行此命令时会向你发出警告。当没有错误时，或者你确认即使存在潜在问题也要继续推送时，它会尽可能多地尝试上传。
+如果 Expo Metadata 在你的商店配置中发现任何问题，在运行此命令时会向你发出警告。当没有错误时，或者你确认即使存在潜在问题也要继续推送时，它会尽可能多地尝试上传。
 
 当商店配置部分失败时，你可以修改商店配置后重试。`eas metadata:push` 可用于重试推送缺失的项目。
 
@@ -78,13 +100,13 @@ EAS Metadata 让你可以通过命令行自动化并维护你的应用商店展�
 <BoxLink
   title="自定义 store config"
   href="/eas/metadata/config"
-  description="自定义 store config，以便将 EAS Metadata 调整为你偏好的工作流程。"
+  description="自定义 store config，以便将 Expo Metadata 调整为你偏好的工作流程。"
   Icon={EasMetadataIcon}
 />
 
 <BoxLink
   title="Store config 模式"
   href="/eas/metadata/schema"
-  description="探索 EAS Metadata 提供的所有可配置选项。"
+  description="探索 Expo Metadata 提供的所有可配置选项。"
   Icon={EasMetadataIcon}
 />

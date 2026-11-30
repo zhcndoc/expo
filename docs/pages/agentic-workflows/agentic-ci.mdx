@@ -1,0 +1,404 @@
+---
+title: 使用 AI 智能体测试拉取请求
+sidebar_title: 智能体 CI
+description: 添加智能体工作流，让编码智能体在 Expo Simulators 会话中测试每个拉取请求并发布测试结论与证据。
+---
+
+import { Cloud01Icon } from '@expo/styleguide-icons/outline/Cloud01Icon';
+import { Star06Icon } from '@expo/styleguide-icons/outline/Star06Icon';
+
+import { AgentPrompt } from '~/ui/components/AgentPrompt';
+import { BoxLink } from '~/ui/components/BoxLink';
+import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+import { Tab, Tabs } from '~/ui/components/Tabs';
+
+Agentic CI 是一种自动化工作流，编码智能体会在远程 Android 或 iOS 模拟器上测试拉取请求（PR）。智能体测试 PR 中所描述的改动，随后在 PR 中报告测试结论和证据。
+
+<a id="how-agentic-ci-works" />
+
+## Agentic CI 的运行方式
+
+有人向 `main` 发起 PR 时，Agentic CI 工作流会执行以下步骤：
+
+1. 查找原生代码相同的应用构建产物，或创建新的构建产物。然后将 PR 的 JavaScript 添加到构建产物中。
+2. 使用该构建产物启动 Expo Simulators 会话。
+3. 编码智能体阅读 PR、在应用中测试改动并写下结论。
+4. 工作流在 PR 上发布结论。评论包含会话录屏、截图和该构建产物的浏览器预览链接。
+
+Agentic CI 补充脚本测试。即使没有脚本覆盖 PR 所描述的行为，它也会对其进行测试。要了解各部分如何协作，请参阅 [智能体工作流简介](/agentic-workflows/introduction/)。
+
+下图展示了一条结论为 `PASS` 的 Agentic CI 评论：
+
+<ContentSpotlight
+  alt="GitHub 拉取请求中的 Agentic CI 评论，包含 PASS 结论以及会话录屏、智能体报告和浏览器预览的链接"
+  src="/static/images/eas-workflows/agentic-ci-comment.webp"
+  darkSrc="/static/images/eas-workflows/agentic-ci-comment-dark.webp"
+/>
+
+<AgentPrompt
+  title="使用 AI 智能体添加 Agentic CI"
+  description="将此提示粘贴到 Claude、Cursor、Codex 或其他智能体中。">
+
+```text wrap
+Add the Agentic CI workflow to my Expo project. Use https://docs.expo.dev/agentic-workflows/agentic-ci.md as the source for each step and each file.
+
+1. Check each step on https://docs.expo.dev/agentic-workflows/setup.md, except the GitHub token step. Do each step that is not done. Use the version of .eas/agents/run-agent.sh for the agent that I name, and the version of .eas/agents/start-session.sh for the controller that I name: agent-device or Argent.
+2. Create each file that the page shows, at the same path and with the same content.
+3. When a step needs a token, an account, or a choice, stop and ask me. Do not print or save a token.
+4. Run `eas workflow:validate` on each workflow file that you added.
+5. Commit the files, but do not push them. Tell me which files you added.
+```
+
+</AgentPrompt>
+
+## 设置你的项目
+
+按照 [为智能体工作流设置项目](/agentic-workflows/setup/) 的步骤完成一次项目设置。Agentic CI 可以跳过 GitHub 令牌步骤。参阅 [智能体可以做什么](/agentic-workflows/setup/#what-the-agent-can-do) 了解适用于智能体的限制。
+
+<a id="add-the-agentic-ci-workflow" />
+
+## 添加 Agentic CI 工作流
+
+<Step label="1">
+
+### 添加工作流
+
+使用你要测试的平台对应的文件。
+
+<Tabs>
+
+<Tab label="安卓">
+
+```yaml .eas/workflows/agentic-ci.yml
+name: Agentic CI (Android)
+
+on:
+  pull_request:
+    branches: ['main']
+    types: ['opened', 'reopened', 'synchronize', 'ready_for_review']
+    if: ${{ !github.event.pull_request.draft }}
+
+jobs:
+  fingerprint:
+    type: fingerprint
+    environment: preview
+
+  get_build:
+    type: get-build
+    needs: [fingerprint]
+    params:
+      platform: android
+      profile: preview
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  build:
+    type: build
+    needs: [get_build]
+    if: ${{ !needs.get_build.outputs.build_id }}
+    params:
+      platform: android
+      profile: preview
+
+  repack:
+    type: repack
+    needs: [get_build]
+    if: ${{ needs.get_build.outputs.build_id }}
+    params:
+      build_id: ${{ needs.get_build.outputs.build_id }}
+      profile: preview
+
+  check:
+    needs: [get_build]
+    after: [build, repack]
+    environment: preview
+    env:
+      BUILD_ID: ${{ after.build.outputs.build_id || after.repack.outputs.build_id }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_BODY: ${{ github.event.pull_request.body || 'The pull request has no description.' }}
+    outputs:
+      verdict: ${{ steps.check.outputs.verdict }}
+      session_url: ${{ steps.check.outputs.session_url }}
+      build_id: ${{ steps.check.outputs.build_id }}
+      commit: ${{ steps.check.outputs.commit }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - id: check
+        name: Test the pull request on a remote Android Emulator
+        run: |
+          set -euo pipefail
+          source .eas/agents/start-session.sh android "$BUILD_ID" "PR check" agentic-ci
+          {
+            cat .eas/agents/check-pr.md
+            printf '\n## Pull request\n\n%s\n\n%s\n\n' "$PR_TITLE" "$PR_BODY"
+            cat agent-output/device.md
+          } > agent-output/prompt.md
+
+          env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+            timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
+
+          set-output verdict "$(head -n 1 agent-output/evidence/verdict.md 2> /dev/null || echo 'FAIL: The agent did not write a verdict.')"
+          set-output session_url "$(node -p 'require("/tmp/session.json").deviceRunSessionUrl')"
+          set-output build_id "$BUILD_ID"
+          set-output commit "$(git rev-parse --short HEAD)"
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: agentic-ci-evidence
+          path: agent-output/evidence/**/*
+
+  comment:
+    type: github-comment
+    after: [check]
+    params:
+      payload: |
+        ## Agentic CI (Android)
+
+        **Verdict:** ${{ after.check.outputs.verdict || 'FAIL: The check job did not finish. See the workflow run.' }}
+
+        **Commit:** ${{ after.check.outputs.commit || 'unknown' }}
+
+        - [Session recording](${{ after.check.outputs.session_url }})
+        - [Agent report and screenshots](${{ workflow.url }})
+        - [Try this build in your browser](https://expo.dev/accounts/${{ account.name }}/projects/${{ app.slug }}/simulator-sessions/create?buildId=${{ after.check.outputs.build_id }})
+
+  result:
+    after: [check]
+    if: ${{ !startsWith(after.check.outputs.verdict, 'PASS') }}
+    steps:
+      - run: |
+          echo "The verdict of the agent is not PASS. See the comment on the pull request."
+          exit 1
+```
+
+</Tab>
+
+<Tab label="iOS">
+
+```yaml .eas/workflows/agentic-ci.yml
+name: Agentic CI (iOS)
+
+on:
+  pull_request:
+    branches: ['main']
+    types: ['opened', 'reopened', 'synchronize', 'ready_for_review']
+    if: ${{ !github.event.pull_request.draft }}
+
+jobs:
+  fingerprint:
+    type: fingerprint
+    environment: preview
+
+  get_build:
+    type: get-build
+    needs: [fingerprint]
+    params:
+      platform: ios
+      profile: preview
+      simulator: true
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  build:
+    type: build
+    needs: [get_build]
+    if: ${{ !needs.get_build.outputs.build_id }}
+    params:
+      platform: ios
+      profile: preview
+
+  repack:
+    type: repack
+    needs: [get_build]
+    if: ${{ needs.get_build.outputs.build_id }}
+    params:
+      build_id: ${{ needs.get_build.outputs.build_id }}
+      profile: preview
+
+  check:
+    needs: [get_build]
+    after: [build, repack]
+    environment: preview
+    env:
+      BUILD_ID: ${{ after.build.outputs.build_id || after.repack.outputs.build_id }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_BODY: ${{ github.event.pull_request.body || 'The pull request has no description.' }}
+    outputs:
+      verdict: ${{ steps.check.outputs.verdict }}
+      session_url: ${{ steps.check.outputs.session_url }}
+      build_id: ${{ steps.check.outputs.build_id }}
+      commit: ${{ steps.check.outputs.commit }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - id: check
+        name: Test the pull request on a remote iOS Simulator
+        run: |
+          set -euo pipefail
+          source .eas/agents/start-session.sh ios "$BUILD_ID" "PR check" agentic-ci
+          {
+            cat .eas/agents/check-pr.md
+            printf '\n## Pull request\n\n%s\n\n%s\n\n' "$PR_TITLE" "$PR_BODY"
+            cat agent-output/device.md
+          } > agent-output/prompt.md
+
+          env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+            timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
+
+          set-output verdict "$(head -n 1 agent-output/evidence/verdict.md 2> /dev/null || echo 'FAIL: The agent did not write a verdict.')"
+          set-output session_url "$(node -p 'require("/tmp/session.json").deviceRunSessionUrl')"
+          set-output build_id "$BUILD_ID"
+          set-output commit "$(git rev-parse --short HEAD)"
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: agentic-ci-evidence
+          path: agent-output/evidence/**/*
+
+  comment:
+    type: github-comment
+    after: [check]
+    params:
+      payload: |
+        ## Agentic CI (iOS)
+
+        **Verdict:** ${{ after.check.outputs.verdict || 'FAIL: The check job did not finish. See the workflow run.' }}
+
+        **Commit:** ${{ after.check.outputs.commit || 'unknown' }}
+
+        - [Session recording](${{ after.check.outputs.session_url }})
+        - [Agent report and screenshots](${{ workflow.url }})
+        - [Try this build in your browser](https://expo.dev/accounts/${{ account.name }}/projects/${{ app.slug }}/simulator-sessions/create?buildId=${{ after.check.outputs.build_id }})
+
+  result:
+    after: [check]
+    if: ${{ !startsWith(after.check.outputs.verdict, 'PASS') }}
+    steps:
+      - run: |
+          echo "The verdict of the agent is not PASS. See the comment on the pull request."
+          exit 1
+```
+
+</Tab>
+
+</Tabs>
+
+要测试两个平台，请用不同名称添加两个文件，例如 **agentic-ci-android.yml** 和 **agentic-ci-ios.yml**。每个工作流会分别发布评论。
+
+工作流会在向 `main` 发起 PR 时运行。如果基准分支使用其他名称，请更改 `branches`。草稿 PR 在准备好供审阅后才会触发工作流。
+
+各作业执行以下任务：
+
+- `fingerprint`、`get_build`、`build` 和 `repack` 为远程设备查找或创建构建产物。`repack` 将 PR 中的 JavaScript 添加到已有构建产物。
+- `check` 使用构建产物启动会话并运行智能体。随后停止会话并上传智能体报告和截图。
+- `comment` 使用 [`github-comment`](/eas/workflows/pre-packaged-jobs/#github-comment) 作业在 PR 中发布结论。
+- 结论为 `PASS` 以外的值时，`result` 会使运行失败。
+
+</Step>
+
+<Step label="2">
+
+<a id="add-the-prompt" />
+
+### 添加提示
+
+`check` 作业将 PR 的标题、说明及 **agent-output/device.md** 加到此提示末尾：
+
+```md .eas/agents/check-pr.md|wrap
+You check a pull request in this project on a remote Android Emulator or iOS Simulator. The app of the pull request is installed and open on the device. The title and the description of the pull request, and the details of the device, are at the end of this prompt.
+
+1. Read the title and the description. Find two to four behaviors that the pull request changes. You can also read the source code of the project with your file tools.
+2. Test each behavior as a user does. Run only the shell command in the Device section. If a command is denied, continue with the command of the Device section.
+3. Save a screenshot before and after each important action.
+4. Write the file agent-output/evidence/verdict.md. Line 1 is "PASS: <one sentence>" or "FAIL: <one sentence>". Then write one section for each behavior. Tell what you did, what you saw, and the names of the screenshots.
+
+If the element list and a screenshot do not agree, report both. Then look closer at the element that the pull request describes.
+
+Write FAIL when you are not sure. Do not change the files of the project.
+```
+
+要为智能体提供应用的相关信息，例如如何通过引导页面，请将这些信息添加到 **.eas/agents/app-facts.md**。参阅 [添加设备控制工具](/agentic-workflows/setup/#add-the-device-controller)。
+
+</Step>
+
+<Step label="3">
+
+<a id="push-the-workflow" />
+
+### 推送工作流
+
+<Terminal
+  cmd={[
+    '$ git add .eas/workflows/agentic-ci.yml .eas/agents/check-pr.md',
+    '$ git commit -m "Add Agentic CI"',
+    '$ git push',
+  ]}
+/>
+
+</Step>
+
+<a id="open-a-pull-request" />
+
+## 发起拉取请求
+
+向 `main` 发起包含用户可见改动的 PR。在标题和说明中描述改动，因为智能体会据此进行测试。Expo Workflows 随后会启动工作流。
+
+首次运行需要创建构建产物，因此耗时更长。原生代码保持一致时，后续运行会复用该构建产物。
+
+每次运行需要构建或重新打包、使用至多 30 分钟的 Expo Simulators 会话，以及消耗智能体的模型 token。为减少用量，请先发起草稿 PR，并在需要检查时将其标记为可供审阅。
+
+<a id="read-the-result" />
+
+## 查看结果
+
+运行结束后，PR 会收到一条 **Agentic CI** 评论：
+
+<ContentSpotlight
+  alt="GitHub 拉取请求中的 Agentic CI 评论，包含 PASS 结论以及会话录屏、智能体报告和浏览器预览的链接"
+  src="/static/images/eas-workflows/agentic-ci-comment.webp"
+  darkSrc="/static/images/eas-workflows/agentic-ci-comment-dark.webp"
+/>
+
+评论由以下部分组成：
+
+- **结论：** `PASS` 或 `FAIL` 以及智能体的一句话说明。
+- **提交：** 智能体测试的提交的短哈希。
+- **会话录屏：** expo.dev 上的会话页面，其中包含会话的屏幕录制。
+- **智能体报告和截图：** expo.dev 上的工作流运行。报告和截图包含在此次运行的产物中。
+- **在浏览器中试用此构建产物：** 此链接使用构建产物启动新会话并打开浏览器预览。每次点击都会启动一个新会话。
+
+要打开这些链接，请登录有权查看项目的 Expo 账户。
+
+结论为 `PASS` 以外的值时，`result` 作业会失败，工作流运行会显示失败。要再次测试 PR，请向其分支推送新提交。每次运行都会更新同一条评论，因此评论只显示最近一次运行的结果。
+
+> **warning** 智能体的结论可能有误。提示中的内容或遗漏的信息都可能导致 `FAIL`，即使应用功能正常。误报为 `FAIL` 也会导致 PR 检查失败。将此检查设为必需前，请查看几次运行的证据。与其他报告一样，必须由人员审阅证据并作出判断。要解决误报的 `FAIL`，请将应用的相关信息添加到 **.eas/agents/app-facts.md**。参阅 [添加设备控制工具](/agentic-workflows/setup/#add-the-device-controller)。
+
+<a id="next-steps" />
+
+## 下一步
+
+<BoxLink
+  title="使用 AI 智能体根据议题实现功能"
+  description="Issue to PR：编码智能体根据 GitHub 议题编写改动并发起拉取请求，由 Agentic CI 完成测试。"
+  href="/agentic-workflows/issue-to-pr/"
+  Icon={Star06Icon}
+/>
+
+<BoxLink
+  title="在 CI 中运行 Expo Simulators 会话"
+  description="从 GitHub Actions、Expo Workflows 或其他 CI 系统启动和使用会话，结束时务必停止会话。"
+  href="/eas/simulators/how-to/run-in-ci/"
+  Icon={Cloud01Icon}
+/>
+
+<BoxLink
+  title="收集截图、录屏和日志"
+  description="从远程设备收集证据并下载会话产物。"
+  href="/eas/simulators/how-to/capture-evidence/"
+  Icon={Cloud01Icon}
+/>

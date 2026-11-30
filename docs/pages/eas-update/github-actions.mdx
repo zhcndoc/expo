@@ -1,7 +1,7 @@
 ---
 title: GitHub Action 用于 PR 预览
 sidebar_title: GitHub PR 预览
-description: 了解如何使用 GitHub Actions 自动发布带有 EAS Update 的更新。
+description: 了解如何使用 GitHub Actions 自动发布带有 Expo Update 的更新。
 ---
 
 import { Step } from '~/ui/components/Step';
@@ -30,38 +30,38 @@ on: pull_request
 
 jobs:
   update:
-    name: EAS Update
+    name: Expo Update
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     steps:
-      - name: 检查 EXPO_TOKEN
+      - name: Check for EXPO_TOKEN
         run: |
           if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
-            echo "你必须在此仓库的 secrets 中提供一个与该项目的 Expo 账号关联的 EXPO_TOKEN secret。了解更多：https://docs.expo.dev/eas-update/github-actions"
+            echo "You must provide an EXPO_TOKEN secret linked to this project's Expo account in this repo's secrets. Learn more: https://docs.expo.dev/eas-update/github-actions"
             exit 1
           fi
 
-      - name: 检出仓库
+      - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: 设置 Node
+      - name: Setup Node
         uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: yarn
 
-      - name: 设置 EAS
+      - name: Setup EAS CLI
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: 安装依赖项
+      - name: Install dependencies
         run: yarn install
 
-      - name: 创建预览
+      - name: Create preview
         uses: expo/expo-github-action/preview@v8
         with:
           command: eas update --auto
@@ -92,7 +92,7 @@ jobs:
 
 </Step>
 
-现在你的 GitHub Action 应该已经设置好了。每当开发者创建一个 pull request 时，这个 action 都会构建一个更新并发布它，使所有能够访问 EAS 分支的构建审阅者都可以使用它。
+现在 GitHub Action 应已设置完毕。开发者每次创建拉取请求，此操作都会构建并发布更新。所有拥有可访问该 Expo Update 分支的构建产物的审查者都可以获取更新。
 
 > 某些仓库或组织可能需要显式启用 GitHub Workflows，并允许第三方 Actions。
 

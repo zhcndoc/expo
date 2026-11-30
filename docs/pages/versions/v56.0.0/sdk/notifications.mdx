@@ -22,30 +22,629 @@ import { PlatformTags } from '~/ui/components/Tag/PlatformTags';
 
 原文内容已经是简体中文，无需翻译。
 
-在 iOS 上，通知类别还允许你进一步自定义通知。对于每个类别，你可以设置用户可执行的交互操作，并配置一些选项，例如当用户为你的应用关闭通知预览时显示的占位文本。
+<BoxLink
+  title="通知指南"
+  description="不要错过我们关于如何设置、发送和处理推送通知的指南。"
+  href="/push-notifications/overview/"
+  Icon={NotificationBoxIcon}
+/>
 
-## 平台特定指南
+> **warning** Push notifications (remote notifications) functionality provided by `expo-notifications` is unavailable in Expo Go on Android from SDK 53. A [development build](/develop/development-builds/introduction/) is required to use push notifications. Local notifications (in-app notifications) remain available in Expo Go.
 
-### 处理通知渠道&ensp;<PlatformTags platforms={['android 8+']} />
+## 功能
 
-从 Android 8.0（API 级别 26）开始，所有通知都必须分配到一个渠道。对于每个渠道，
-你可以设置应用于该渠道中所有通知的视觉和听觉行为。
-然后，用户可以更改这些设置，并决定来自你的应用的哪些通知渠道应当具有干扰性或完全可见，
-正如 [Android 开发者文档](https://developer.android.com/training/notify-user/channels) 所述。
+- Schedule a one-off notification for a specific date or some time from now
+- Schedule a notification repeating in some time interval (or a calendar date match on iOS)
+- 获取并设置应用角标图标数字
+- 获取原生设备推送令牌，以便你可以使用 FCM（适用于 Android）和 APNs（适用于 iOS）发送推送通知
+- 获取 Expo 推送令牌，以便你可以使用 [Expo Push Service](/push-notifications/sending-notifications/) 发送推送通知
+- Listen to incoming notifications in the foreground and background
+- 监听与通知的交互
+- Handle notifications when the app is in the foreground
+- Imperatively dismiss notifications from Notification Center/tray
+- 创建、更新和删除 [Android 通知渠道](https://developer.android.com/develop/ui/views/notifications/channels)
+- 为 Android 上的通知设置自定义图标和颜色。
 
-如果你没有指定通知渠道，`expo-notifications` 会为你创建一个回退渠道，名为 **Miscellaneous**。
-我们建议你始终确保为应用设置带有说明性名称的合适渠道，并始终将通知发送到这些渠道。
+## 安装
 
-> 对于不支持此功能的平台（Android 8.0（26）以下版本和 iOS），调用这些方法不会产生任何作用。
+<APIInstallSection />
 
-### 自定义通知图标和颜色&ensp;<PlatformTags platforms={['android']} />
+<br />
+Then proceed to [configuration](#configuration) to set up the [config plugin](#app-config) and
+obtain the [credentials](#credentials) for push notifications.
 
-你可以通过使用 [Expo Prebuild](/workflow/continuous-native-generation) 与 [`expo-notifications` 配置插件](#configurable-properties) 来为项目中的通知配置 `icon` 和 `color` 键。这些都是构建时设置，因此你需要使用 `eas build -p android` 或 `npx expo run:android` 重新编译原生 Android 应用才能看到更改。
+### 已知问题 <PlatformTags platforms={['android']} />
 
 对于通知图标，请确保你遵循 [Google 的设计指南](https://m2.material.io/design/iconography/product-icons.html#design-principles)
 （图标必须是全白色且背景透明），否则它可能不会按预期显示。
 
-你也可以直接在 [`NotificationContentInput`](#notificationcontentinput) 的 `color` 属性下，针对**每条通知**设置自定义通知颜色。
+- 图标可能缺失
+- Fade animation may not run
+- Only the background color may flash briefly
+
+This issue only affects debug builds and does not occur in release builds. To workaround it, test notification launches in release mode (`npx expo run:android --variant release`) for accurate behavior.
+
+## 用法
+
+Check out the example Snack below to see Notifications in action. Push notifications work on physical devices, Android emulators with Google Play services, and iOS simulators on Xcode 14 or later (macOS 13+, iOS 16+).
+
+<SnackInline label='推送通知' dependencies={['expo-constants', 'expo-notifications']}>
+
+```tsx
+import { useState, useEffect } from 'react';
+import { Text, View, Button, Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
+export default function App() {
+  const [expoPushToken, setExpoPushToken] = useState('');
+  const [channels, setChannels] = useState<Notifications.NotificationChannel[]>([]);
+  const [notification, setNotification] = useState<Notifications.Notification | undefined>(
+    undefined
+  );
+
+  useEffect(() => {
+    registerForPushNotificationsAsync().then(token => token && setExpoPushToken(token));
+
+    if (Platform.OS === 'android') {
+      Notifications.getNotificationChannelsAsync().then(value => setChannels(value ?? []));
+    }
+    const notificationListener = Notifications.addNotificationReceivedListener(notification => {
+      setNotification(notification);
+    });
+
+    const responseListener = Notifications.addNotificationResponseReceivedListener(response => {
+      console.log(response);
+    });
+
+    return () => {
+      notificationListener.remove();
+      responseListener.remove();
+    };
+  }, []);
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'space-around',
+      }}>
+      <Text>Your expo push token: {expoPushToken}</Text>
+      <Text>{`Channels: ${JSON.stringify(
+        channels.map(c => c.id),
+        null,
+        2
+      )}`}</Text>
+      <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <Text>Title: {notification && notification.request.content.title} </Text>
+        <Text>Body: {notification && notification.request.content.body}</Text>
+        <Text>Data: {notification && JSON.stringify(notification.request.content.data)}</Text>
+      </View>
+      <Button
+        title="Press to schedule a notification"
+        onPress={async () => {
+          await schedulePushNotification();
+        }}
+      />
+    </View>
+  );
+}
+
+async function schedulePushNotification() {
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: "You've got mail! 📬",
+      body: 'Here is the notification body',
+      data: { data: 'goes here', test: { test1: 'more data' } },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: 2,
+    },
+  });
+}
+
+async function registerForPushNotificationsAsync() {
+  let token;
+
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('myNotificationChannel', {
+      name: 'A channel is needed for the permissions prompt to appear',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#FF231F7C',
+    });
+  }
+
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  let finalStatus = existingStatus;
+  if (existingStatus !== 'granted') {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+  if (finalStatus !== 'granted') {
+    alert('Failed to get push token for push notification!');
+    return;
+  }
+  // Learn more about projectId:
+  // https://docs.expo.dev/push-notifications/push-notifications-setup/#configure-projectid
+  // Expo Services projectId is used here.
+  try {
+    const projectId =
+      Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
+    if (!projectId) {
+      throw new Error('Project ID not found');
+    }
+    token = (
+      await Notifications.getExpoPushTokenAsync({
+        projectId,
+      })
+    ).data;
+    console.log(token);
+  } catch (e) {
+    token = `${e}`;
+  }
+
+  return token;
+}
+```
+
+</SnackInline>
+
+### 向用户展示本地（应用内）通知
+
+```ts
+import * as Notifications from 'expo-notifications';
+
+// First, set the handler that will cause the notification
+// to show the alert
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
+// Second, call scheduleNotificationAsync()
+Notifications.scheduleNotificationAsync({
+  content: {
+    title: 'Look at that notification',
+    body: "I'm so proud of myself!",
+  },
+  trigger: null,
+});
+```
+
+### 使用导航处理推送通知
+
+If you'd like to deep link to a specific screen in your app when you receive a push notification, you can configure either of Expo's navigation systems to do that.
+
+<Tabs>
+
+<Tab label="Expo Router">
+
+You can use Expo Router's [built-in deep linking](/router/basics/core-concepts/#2-all-pages-have-a-url) to handle incoming URLs from push notifications. Simply configure the root layout to listen for incoming and initial notification events.
+
+```tsx app/_layout.tsx
+import { useEffect } from 'react';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
+
+function useNotificationObserver() {
+  useEffect(() => {
+    function redirect(notification: Notifications.Notification) {
+      const url = notification.request.content.data?.url;
+      if (typeof url === 'string') {
+        /* @info Push the URL. You may want to verify the format before navigating. */
+        router.push(url);
+        /* @end */
+      }
+    }
+
+    /* @info Handle the initial push notification. */
+    const response = Notifications.getLastNotificationResponse();
+    if (response?.notification) {
+      redirect(response.notification);
+    }
+
+    /* @info Listen for runtime notifications. */
+    const subscription = Notifications.addNotificationResponseReceivedListener(response => {
+      /* @end */
+      redirect(response.notification);
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+}
+
+export default function Layout() {
+  /* @info Observe at the root. Ensure this layout never returns **null** or the navigation will go unhandled. */
+  useNotificationObserver();
+  /* @end */
+
+  return <Slot />;
+}
+```
+
+</Tab>
+
+<Tab label="React Navigation">
+
+React Navigation's manual [linking configuration](https://reactnavigation.org/docs/navigation-container#linking) can be configured to handle incoming redirects from push notifications:
+
+```tsx App.tsx
+import React from 'react';
+import { Linking } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { NavigationContainer } from '@react-navigation/native';
+
+export default function App() {
+  return (
+    <NavigationContainer
+      linking={{
+        config: {
+          // Configuration for linking
+        },
+        async getInitialURL() {
+          // First, you may want to do the default deep link handling
+          // Check if app was opened from a deep link
+          const url = await Linking.getInitialURL();
+
+          if (url != null) {
+            return url;
+          }
+
+          // Handle URL from expo push notifications
+          const response = Notifications.getLastNotificationResponse();
+
+          return response?.notification.request.content.data.url;
+        },
+        subscribe(listener) {
+          const onReceiveURL = ({ url }: { url: string }) => listener(url);
+
+          // Listen to incoming links from deep linking
+          const eventListenerSubscription = Linking.addEventListener('url', onReceiveURL);
+
+          // Listen to expo push notifications
+          const subscription = Notifications.addNotificationResponseReceivedListener(response => {
+            const url = response.notification.request.content.data.url;
+
+            // Any custom logic to see whether the URL needs to be handled
+            //...
+
+            // Let React Navigation handle the URL
+            listener(url);
+          });
+
+          return () => {
+            // Clean up the event listeners
+            eventListenerSubscription.remove();
+            subscription.remove();
+          };
+        },
+      }}>
+      {/* Your app content */}
+    </NavigationContainer>
+  );
+}
+```
+
+See more details on [React Navigation documentation](https://reactnavigation.org/docs/deep-linking/#third-party-integrations).
+
+</Tab>
+
+</Tabs>
+
+## 配置
+
+### 凭据
+
+Follow the [setup guide](/push-notifications/push-notifications-setup/#get-credentials-for-development-builds).
+
+### 应用配置
+
+通过 [Expo Build](/build/introduction) 或 `npx expo run:[android|ios]` 构建时，可在应用配置（**app.json** 或 **app.config.js**）中使用内置的 [配置插件](/config-plugins/introduction/) 配置 `expo-notifications`。该插件支持设置以下属性。它们无法在运行时更改，需要重新构建应用二进制文件才能生效：
+
+<ConfigPluginProperties
+  properties={[
+    {
+      name: 'icon',
+      platform: 'android',
+      description:
+        'Local path to an image to use as the icon for push notifications. 96x96 all-white png with transparency.',
+    },
+    {
+      name: 'color',
+      default: '#ffffff',
+      platform: 'android',
+      description:
+        'Tint color for the push notification image when it appears in the notification tray.',
+    },
+    {
+      name: 'defaultChannel',
+      platform: 'android',
+      description: 'Default channel for FCMv1 notifications.',
+    },
+    {
+      name: 'sounds',
+      description:
+        'Array of local paths to sound files (.wav recommended) that can be used as custom notification sounds. Sound will not be played when focus mode does not permit it or silent mode is on.',
+    },
+    {
+      name: 'enableBackgroundRemoteNotifications',
+      default: 'false',
+      platform: 'ios',
+      description:
+        'Whether to enable background remote notifications, as described in [Apple documentation](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app). This updates the `UIBackgroundModes` key in the `Info.plist` to include `remote-notification`.',
+    },
+  ]}
+/>
+
+Here is an example of using the config plugin in the app config file:
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./local/assets/notification_icon.png",
+          "color": "#ffffff",
+          "defaultChannel": "default",
+          "sounds": [
+            "./local/assets/notification_sound.wav",
+            "./local/assets/notification_sound_other.wav"
+          ],
+          "enableBackgroundRemoteNotifications": false
+        }
+      ]
+    ]
+  }
+}
+```
+
+> The iOS APNs entitlement is _always_ set to 'development'. Xcode automatically changes this to 'production' in the archive generated by a release build.
+> [Learn more](https://stackoverflow.com/a/42293632/4047926).
+
+<ConfigReactNative>
+
+Learn how to configure the native projects in the [installation instructions in the `expo-notifications` repository](https://github.com/expo/expo/tree/main/packages/expo-notifications#installation-in-bare-react-native-projects).
+
+</ConfigReactNative>
+
+## 权限
+
+### Android
+
+- On Android, this module requires permission to subscribe to the device boot. It's used to set up scheduled notifications when the device (re)starts.
+  The `RECEIVE_BOOT_COMPLETED` permission is added automatically through the library's **AndroidManifest.xml**.
+
+- Starting from Android 12 (API level 31), to schedule a notification that triggers at an exact time, you need to add
+  `<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>` to **AndroidManifest.xml**.
+  Read more about the [exact alarm permission](https://developer.android.com/about/versions/12/behavior-changes-12#exact-alarm-permission).
+
+- On Android 13, app users must opt-in to receive notifications via a permissions prompt automatically triggered by the operating system.
+  This prompt will not appear until at least one notification channel is created. The `setNotificationChannelAsync` must be called before
+  `getDevicePushTokenAsync` or `getExpoPushTokenAsync` to obtain a push token. You can read more about the new notification permission behavior for Android 13
+  in the [official documentation](https://developer.android.com/develop/ui/views/notifications/notification-permission#new-apps).
+
+<AndroidPermissions permissions={['RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM']} />
+
+### iOS
+
+No usage description is required, see [notification-related permissions](#fetch-information-about-notifications-related-permissions).
+
+### 解释 iOS 权限响应
+
+On iOS, permissions for sending notifications are a little more granular than they are on Android. This is why you should rely on the `NotificationPermissionsStatus`'s `ios.status` field, instead of the root `status` field.
+
+This value will be one of the following, accessible under `Notifications.IosAuthorizationStatus`:
+
+- `NOT_DETERMINED`: The user hasn't yet made a choice about whether the app is allowed to schedule notifications
+- `DENIED`：应用未被授权安排或接收通知
+- `AUTHORIZED`: The app is authorized to schedule or receive notifications
+- `PROVISIONAL`：应用被临时授权发布不打扰用户的通知
+- `EPHEMERAL`: The app is authorized to schedule or receive notifications for a limited amount of time
+
+## 通知事件监听器
+
+Notification events include incoming notifications, interactions your users perform with notifications (this can be tapping on a notification, or interacting with it via [notification categories](#manage-notification-categories-interactive-notifications)), and rare occasions when your notifications may be dropped.
+
+Several listeners are exposed and documented in the [Push notification behaviors](/push-notifications/what-you-need-to-know/#push-notification-behaviors) section.
+
+## 无头（后台）通知
+
+See the [definition](/push-notifications/what-you-need-to-know/#headless-background-notifications) of Headless Background Notifications in the [What you need to know](/push-notifications/what-you-need-to-know) guide.
+
+要在应用处于后台或未运行时处理通知，你需要执行以下操作：
+
+- 将 `expo-task-manager` 包添加到你的项目中。
+- [配置后台通知](#background-notification-configuration)。
+- In your application code, set up a [background task](#registertaskasynctaskname) to run when the notification is received.
+
+Then send a push notification which:
+
+- 仅包含 `data` 键（不包含 `title`、`body`）
+- Has `_contentAvailable: true` set for iOS — see the [Expo push notification service payload format](/push-notifications/sending-notifications/#message-request-format)
+
+### 后台通知配置&ensp;<PlatformTags platforms={["ios"]} />
+
+To be able to use headless (background) notifications push notifications on iOS, the `remote-notification` value needs to be present in the `UIBackgroundModes` array in your app's **Info.plist** file.
+
+**If you're using [CNG](/workflow/continuous-native-generation/)**, set the [`enableBackgroundRemoteNotifications` property](#configurable-properties) of the config plugin to true, and the correct configuration will be applied automatically by prebuild.
+
+<Collapsible summary="在 iOS 上手动配置 UIBackgroundModes">
+
+If you're not using Continuous Native Generation ([CNG](/workflow/continuous-native-generation/)) or you're using a native iOS project, then you'll need to add the following to your **Expo.plist** file:
+
+```xml ios/project-name/Supporting/Expo.plist
+<key>UIBackgroundModes</key>
+<array>
+  <string>remote-notification</string>
+</array>
+```
+
+</Collapsible>
+
+## Additional information
+
+### 设置自定义通知声音
+
+To add custom push notification sounds to your app, add the `expo-notifications` plugin to your **app.json** file and then under the `sounds` key, provide an array of local paths to sound files that can be used as custom notification sounds. These local paths are local to your project.
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "sounds": ["local/path/to/mySoundFile.wav"]
+        }
+      ]
+    ]
+  }
+}
+```
+
+After building your app, the array of files will be available for use in both [`NotificationContentInput`](#notificationcontentinput) and [`NotificationChannelInput`](#notificationchannelinput).
+You only need to provide the base filename. Here's an example using the config above:
+
+```ts
+await Notifications.setNotificationChannelAsync('new_emails', {
+  name: 'E-mail notifications',
+  importance: Notifications.AndroidImportance.HIGH,
+  sound: 'mySoundFile.wav', // Provide ONLY the base filename
+});
+
+await Notifications.scheduleNotificationAsync({
+  content: {
+    title: "You've got mail! 📬",
+    sound: 'mySoundFile.wav', // Provide ONLY the base filename
+  },
+  trigger: {
+    type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+    seconds: 2,
+    channelId: 'new_emails',
+  },
+});
+```
+
+You can also manually add notification files to your Android and iOS projects if you prefer:
+
+<Collapsible summary="在 Android 上手动添加通知声音">
+
+On Androids 8.0+, playing a custom sound for a notification requires more than setting the `sound` property on the `NotificationContentInput`.
+You will also need to configure the `NotificationChannel` with the appropriate `sound`, and use it when sending/scheduling the notification.
+
+For the example below to work, you would place your **email_sound.wav** file in **android/app/src/main/res/raw/**.
+
+```ts
+// Prepare the notification channel
+await Notifications.setNotificationChannelAsync('new_emails', {
+  name: 'E-mail notifications',
+  importance: Notifications.AndroidImportance.HIGH,
+  sound: 'email_sound.wav', // <- for Android 8.0+, see channelId property below
+});
+
+// Eg. schedule the notification
+await Notifications.scheduleNotificationAsync({
+  content: {
+    title: "You've got mail! 📬",
+    body: 'Open the notification to read them all',
+    sound: 'email_sound.wav', // <- for Android below 8.0
+  },
+  trigger: {
+    type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+    seconds: 2,
+    channelId: 'new_emails', // <- for Android 8.0+, see definition above
+  },
+});
+```
+
+</Collapsible>
+
+<Collapsible summary="在 iOS 上手动添加通知声音">
+
+On iOS, all that's needed is to place your sound file in your Xcode project (see the screenshot below),
+and then specify the sound file in your `NotificationContentInput`, like this:
+
+```ts
+await Notifications.scheduleNotificationAsync({
+  content: {
+    title: "You've got mail! 📬",
+    body: 'Open the notification to read them all',
+    sound: 'notification.wav',
+  },
+  trigger: {
+    // ...
+  },
+});
+```
+
+<ContentSpotlight
+  alt="notification.wav inside of app resources in Xcode project organizer"
+  src="/static/images/notification-sound-ios.jpeg"
+  className="max-w-[305px]"
+/>
+
+</Collapsible>
+
+### 推送通知负载规范
+
+See [Message request format](/push-notifications/sending-notifications/#message-request-format).
+
+### 管理交互式通知的通知类别
+
+Notification categories allow you to create interactive push notifications, so that a user can respond directly to the incoming notification
+either via buttons or a text response. A category defines the set of actions a user can take, and then those actions are applied to a notification
+by specifying the `categoryIdentifier` in the [`NotificationContent`](#notificationcontent).
+
+<ContentSpotlight
+  src="/static/images/sdk/notifications/categories.webp"
+  className="max-w-[800px]"
+  alt="Android 和 iOS 上的通知类别图片"
+/>
+
+On iOS, notification categories also allow you to customize your notifications further. With each category, you can set the interactive actions a user can take and configure things like the placeholder text to display when the user disables notification previews for your app.
+
+## 平台特定指南
+
+### Handling notification channels&ensp;<PlatformTags platforms={['android 8+']} />
+
+Starting in Android 8.0 (API level 26), all notifications must be assigned to a channel. For each channel,
+you can set the visual and auditory behavior that is applied to all notifications in that channel.
+Then, users can change these settings and decide which notification channels from your app should be intrusive or visible at all,
+as [Android developer docs](https://developer.android.com/training/notify-user/channels) states.
+
+If you do not specify a notification channel, `expo-notifications` will create a fallback channel for you, named **Miscellaneous**.
+We encourage you to always ensure appropriate channels with informative names are set up for the application and to always send notifications to these channels.
+
+> 对于不支持此功能的平台（Android 8.0（26）以下版本和 iOS），调用这些方法不会产生任何效果。
+
+### 自定义通知图标和颜色&ensp;<PlatformTags platforms={['android']} />
+
+You can configure the `icon` and `color` keys for notification in the project by using the [`expo-notifications` config plugin](#configurable-properties) with [Expo Prebuild](/workflow/continuous-native-generation). These are build-time settings, so you'll need to recompile your native Android app with `eas build -p android` or `npx expo run:android` to see the changes.
+
+For your notification icon, make sure you follow [Google's design guidelines](https://m2.material.io/design/iconography/product-icons.html#design-principles)
+(the icon must be all white with a transparent background) or else it may not be displayed as intended.
+
+You can also set a custom notification color **per-notification** directly in your [`NotificationContentInput`](#notificationcontentinput) under the `color` attribute.
 
 ## API
 

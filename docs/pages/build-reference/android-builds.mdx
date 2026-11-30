@@ -1,13 +1,13 @@
 ---
 title: Android 构建流程
-description: 了解 Android 项目如何在 EAS Build 上构建。
+description: 了解 Android 项目如何在 Expo Build 上构建。
 ---
 
-此页面描述了使用 EAS Build 构建 Android 项目的过程。如果你对构建服务的实现细节感兴趣，可以阅读这篇文章。
+此页面描述了使用 Expo Build 构建 Android 项目的过程。如果你对构建服务的实现细节感兴趣，可以阅读这篇文章。
 
 ## 构建流程
 
-让我们更详细地了解使用 EAS Build 构建 Android 项目的各个步骤。我们会先在你的本地机器上运行一些步骤来准备项目，然后再在远程服务上构建项目。
+让我们更详细地了解使用 Expo Build 构建 Android 项目的各个步骤。我们会先在你的本地机器上运行一些步骤来准备项目，然后再在远程服务上构建项目。
 
 ### 本地步骤
 
@@ -15,14 +15,14 @@ description: 了解 Android 项目如何在 EAS Build 上构建。
 
 1. 如果在 **eas.json** 中将 `cli.requireCommit` 设置为 `true`，则检查 git index 是否干净 - 这意味着没有未提交的更改。如果不干净，EAS CLI 会提供一个选项，让你提交本地更改，或者中止构建过程。
 1. 准备构建所需的凭据，除非 `builds.android.PROFILE_NAME.withoutCredentials` 被设置为 `true`。
-   - 根据 `builds.android.PROFILE_NAME.credentialsSource` 的值，凭据将从本地 **credentials.json** 文件或 EAS 服务器中获取。如果选择了 `remote` 模式但尚未存在任何凭据，则会提示你生成新的 keystore。
+   - 根据 `builds.android.PROFILE_NAME.credentialsSource` 的值，凭据将从本地 **credentials.json** 文件或 Expo 服务器中获取。如果选择了 `remote` 模式但尚未存在任何凭据，则会提示你生成新的 keystore。
 
-1. 创建一个包含仓库副本的 tarball。实际行为取决于你所使用的 [VCS workflow](https://expo.fyi/eas-vcs-workflow)。
-1. 将项目 tarball 上传到一个私有的 Google Cloud Storage（GCS）bucket，并将构建请求发送到 EAS Build。
+1. 创建包含仓库副本的 tarball。具体行为取决于所用的[版本控制工作流](/build-reference/project-upload/#version-control-workflows)。
+1. 将项目 tarball 上传到一个私有的 Google Cloud Storage（GCS）bucket，并将构建请求发送到 Expo Build。
 
 ### 远程步骤
 
-接下来，这是 EAS Build 接收到你的请求后发生的事情：
+接下来，这是 Expo Build 接收到你的请求后发生的事情：
 
 1. 为构建创建一个新的 Docker 容器。
    - 每次构建都会获得自己全新的容器，其中安装了所有构建工具（Java JDK、Android SDK、NDK 等）。
@@ -62,7 +62,7 @@ Android 要求你使用证书对应用进行签名。该证书存储在你的 ke
 
 ### 配置 Gradle
 
-你的应用二进制文件需要使用 keystore 进行签名。由于我们是在远程服务器上构建项目，因此我们必须想出一种方式，为 Gradle 提供凭据；出于安全原因，这些凭据不会提交到你的仓库中。在远程步骤之一中，我们会将签名配置注入到你的 **build.gradle** 中。EAS Build 创建 **android/app/eas-build.gradle** 文件，其内容如下：
+你的应用二进制文件需要使用 keystore 进行签名。由于我们是在远程服务器上构建项目，因此我们必须想出一种方式，为 Gradle 提供凭据；出于安全原因，这些凭据不会提交到你的仓库中。在远程步骤之一中，我们会将签名配置注入到你的 **build.gradle** 中。Expo Build 创建 **android/app/eas-build.gradle** 文件，其内容如下：
 
 {/* prettier-ignore */}
 ```groovy android/app/eas-build.gradle
@@ -120,7 +120,7 @@ tasks.whenTaskAdded {
 
 ```
 
-最重要的部分是 `release` 签名配置。它配置为从项目根目录下的 **credentials.json** 文件中读取 keystore 和密码。尽管你不需要自己创建这个文件，但在构建运行之前，EAS Build 会为你创建并填充好你的凭据。
+最重要的部分是 `release` 签名配置。它配置为从项目根目录下的 **credentials.json** 文件中读取 keystore 和密码。尽管你不需要自己创建这个文件，但在构建运行之前，Expo Build 会为你创建并填充好你的凭据。
 
 这个文件会像这样在 **android/app/build.gradle** 中导入：
 

@@ -72,6 +72,39 @@ export default function WorkletPhoneMaskExample() {
 }
 ```
 
+<a id="worklet-callbacks" />
+
+### Worklet 回调
+
+[`onHingeChange`](modifiers/#onhingechangehandler) 等报告变化的修饰符可以接收普通函数，在 JavaScript 线程上运行，也可以接收由 `useWorkletCallback` 返回的回调，在 UI 线程上同步运行。配合 `useNativeState`，可以在每次变化时更新视图，无需触发 React 渲染。
+
+```tsx WorkletHingeExample.tsx
+import {
+  Host,
+  Text,
+  useNativeState,
+  useWorkletCallback,
+  VStack,
+} from '@expo/ui/swift-ui';
+import { onHingeChange } from '@expo/ui/swift-ui/modifiers';
+
+export default function WorkletHingeExample() {
+  const isFullyOpen = useNativeState(false);
+  const onHinge = useWorkletCallback((_, newContext) => {
+    'worklet';
+    isFullyOpen.value = newContext.hinge?.status === 'fullyOpen';
+  });
+
+  return (
+    <Host matchContents>
+      <VStack modifiers={[onHingeChange(onHinge)]}>
+        <Text>Fold the device</Text>
+      </VStack>
+    </Host>
+  );
+}
+```
+
 ## API
 
 ```tsx

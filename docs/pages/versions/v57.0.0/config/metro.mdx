@@ -11,24 +11,487 @@ import { DiffBlock, Terminal } from '~/ui/components/Snippet';
 
 原文内容已经是简体中文，无需翻译。
 
-```js
-// 手动确保 `./my-module.js` 被包含在相对于该模块的正确位置。
-const myModule = await import(/* @metro-ignore */ './my-module.js');
-```
+## 环境变量
 
 Expo CLI 会跳过 `./my-module.js` 依赖，并假定开发者已将其手动添加到输出 bundle 中。在内部，这用于导出自定义服务器代码，该代码会根据请求在文件之间动态切换。请避免在原生 bundle 中使用这种语法，因为在启用 Hermes 的 React Native 中，`import()` 通常不可用。
 
-许多 React 库都附带了 Webpack 的 `/* webpackIgnore: true */` 注释来实现类似的行为。为了弥合这一差距，我们也增加了对 Webpack 注释的支持，但建议你在应用中使用 Metro 对应的写法。
+EAS CLI 使用不同的环境变量机制，调用 Expo CLI 执行编译和打包时除外。详情参阅 [Expo Services 中的环境变量](/eas/environment-variables/)。
 
-## ES 模块解析
+If you are migrating an older project, then you should ignore local env files by adding the following to your **.gitignore**:
 
-> 本节适用于从 SDK 53 开始的所有平台。
+```sh .gitignore
+# local env files
+.env*.local
+```
 
-Metro 使用不同的解析策略分别解析 ES Module `import` 和 CommonJS `require`。
+### 禁用 dotenv 文件
 
 在之前，Metro 采用的是经典的 Node.js 模块解析策略（与 v12 之前的 Node.js 版本一致），并做了一些扩展以支持 ES Modules。在这种解析策略中，Metro 从 `node_modules`、JS 文件中解析模块，并可选择省略扩展名，例如 `.js`，同时使用诸如 `main`、`module` 和 `react-native` 等 `package.json` 字段。
 
-现在，随着现代 ES Modules 解析策略的引入，Metro 会先从 `node_modules` 中解析模块，然后匹配不同的 `package.json` 字段，例如 `exports`、[包公开的子路径嵌套映射](https://nodejs.org/api/packages.html#conditional-exports) 和 `main`。
+<Terminal
+  cmd={[
+    '# All users can run cross-env, followed by the Expo CLI command',
+    '$ npx cross-env EXPO_NO_DOTENV=1 expo start',
+    '# Alternatively, macOS and Linux users can define the environment variable, then run npx, followed by the Expo CLI command',
+    '$ EXPO_NO_DOTENV=1 npx expo start',
+  ]}
+/>
+
+### Disabling `EXPO_PUBLIC_`-prefixed client environment variables
+
+Environment variables prefixed with `EXPO_PUBLIC_` will be exposed to the app at build-time. For example, `EXPO_PUBLIC_API_KEY` will be available as `process.env.EXPO_PUBLIC_API_KEY`.
+
+Client environment variable inlining can be disabled with the environment variable `EXPO_NO_CLIENT_ENV_VARS=1`, this must be defined before any bundling is performed.
+
+<Terminal
+  cmd={[
+    '# All users can run cross-env, followed by the Expo CLI command',
+    '$ npx cross-env EXPO_NO_CLIENT_ENV_VARS=1 expo start',
+    '# Alternatively, macOS and Linux users can define the environment variable, then run npx, followed by the Expo CLI command',
+    '$ EXPO_NO_CLIENT_ENV_VARS=1 npx expo start',
+  ]}
+/>
+
+## CSS
+
+> **info** CSS support is under development and currently only works on web.
+
+Expo supports CSS in your project. You can import CSS files from any component. CSS Modules are also supported.
+
+CSS support is enabled by default. You can disable the feature by setting `isCSSEnabled` in the Metro config.
+
+```js metro.config.js
+/** @type {import('expo/metro-config').MetroConfig} */
+const config = getDefaultConfig(__dirname, {
+  // Disable CSS support.
+  isCSSEnabled: false,
+});
+```
+
+### 全局 CSS
+
+> **warning** Global styles are web-only, usage will cause your application to diverge visually on native.
+
+You can import a CSS file from any component. The CSS will be applied to the entire page.
+
+这里，我们将为类名 `.container` 定义一个全局样式：
+
+```css styles.css
+.container {
+  background-color: red;
+}
+```
+
+We can then use the class name in our component by importing the stylesheet and using `.container`:
+
+```jsx App.js|collapseHeight=470
+import './styles.css';
+import { View } from 'react-native';
+
+export default function App() {
+  return (
+    <>
+      {/* Use `className` to assign the style with React DOM components. */}
+      <div className="container">Hello World</div>
+
+      {/* Use `style` with the following syntax to append class names in React Native for web. */}
+      <View
+        style={{
+          $$css: true,
+          _: 'container',
+        }}>
+        Hello World
+      </View>
+    </>
+  );
+}
+```
+
+You can also import stylesheets that are vendored in libraries, just like you would any node module:
+
+```js index.js
+// Applies the styles app-wide.
+import 'emoji-mart/css/emoji-mart.css';
+```
+
+- 在原生平台上，所有全局样式表都会被自动忽略。
+- Hot reloading is supported for global stylesheets, simply save the file and the changes will be applied.
+
+> **warning** When using Expo Router, always import global CSS in your root **\_layout.tsx**. Expo Router traverses the dependency graph starting from the root layout. Importing CSS in a nested layout causes **node_modules** CSS to load before your custom styles, which can break your intended style order.
+
+### CSS Modules
+
+> **warning** CSS Modules for native are under development and currently only work on web.
+
+CSS Modules are a way to scope CSS to a specific component. This is useful for avoiding naming collisions and for ensuring that styles are only applied to the intended component.
+
+In Expo, CSS Modules are defined by creating a file with the `.module.css` extension. The file can be imported from any component. The exported value is an object with the class names as keys and the web-only scoped names as the values. The import `unstable_styles` can be used to access `react-native-web`-safe styles.
+
+CSS Modules support platform extensions to allow you to define different styles for different platforms. For example, you can define a `module.ios.css` and `module.android.css` file to define styles for Android and iOS respectively. You'll need to import without the extension, for example:
+
+<DiffBlock source="/static/diffs/config/metro-unversioned/css-modules-import.diff" />
+
+Flipping the extension, for example, `App.ios.module.css` will not work and result in a universal module named `App.ios.module`.
+
+> You cannot pass styles to the `className` prop of a React Native or React Native for web component. Instead, you must use the `style` prop.
+
+```jsx App.js|collapseHeight=470
+import styles, { unstable_styles } from './App.module.css';
+
+export default function Page() {
+  return (
+    <>
+      <Text
+        style={{
+          // This is how react-native-web class names are applied
+          $$css: true,
+          _: styles.text,
+        }}>
+        Hello World
+      </Text>
+      <Text style={unstable_styles.text}>Hello World</Text>
+      {/* Web-only usage: */}
+      <p className={styles.text}>Hello World</p>
+    </>
+  );
+}
+```
+
+```css App.module.css
+.text {
+  color: red;
+}
+```
+
+- 在 web 上，所有 CSS 值都可用。CSS 不会像 React Native Web 的 `StyleSheet` API 那样被处理或自动添加前缀。你可以使用 `postcss.config.js` 为你的 CSS 自动添加前缀。
+- CSS Modules use [lightningcss](https://github.com/parcel-bundler/lightningcss) under the hood, check [the issues](https://github.com/parcel-bundler/lightningcss/issues) for unsupported features.
+
+### PostCSS
+
+可以通过在项目根目录添加 `postcss.config.json` 文件来自定义 [PostCSS](https://github.com/postcss/postcss)。该文件应导出一个返回 PostCSS 配置对象的函数。例如：
+
+```json postcss.config.json
+{
+  "plugins": {
+    "tailwindcss": {}
+  }
+}
+```
+
+Both `postcss.config.json` and `postcss.config.js` are supported, but `postcss.config.json` enables better caching.
+
+Expo CLI automatically handles CSS vendor prefixes with built-in support for [browserslist](https://browsersl.ist/). Avoid adding `autoprefixer` as this duplicates the functionality and slows down bundling.
+
+#### 更新后重置缓存
+
+更改 Post CSS 或 `browserslist` 配置后，需要清除 Metro 缓存：
+
+<Terminal
+  cmd={['$ npx expo start --clear', '$ npx expo export --clear']}
+  cmdCopy="npx expo start --clear && npx expo export --clear"
+/>
+
+### browserslist
+
+Expo 通过基于 Rust 的 CSS 解析器自动支持 [browserslist](https://browsersl.ist/)。你可以通过在 **package.json** 文件中添加 **browserslist** 字段来自定义 CSS 厂商前缀和浏览器支持。例如：
+
+```json package.json
+{
+  "browserslist": [">0.2%", "not dead", "not op_mini all"]
+}
+```
+
+### SASS
+
+Expo Metro 对 SCSS/SASS 提供 _部分_ 支持。
+
+要进行设置，请在项目中安装 `sass` 包：
+
+<Terminal cmd={['$ yarn add -D sass']} />
+
+然后，确保在 **metro.config.js** 文件中已完成 [CSS 设置](#css)。
+
+- 安装了 `sass` 后，不带扩展名的模块将按以下顺序解析：`scss`、`sass`、`css`。
+- Only use the intended syntax with `sass` files.
+- 目前不支持从 scss/sass 文件内部导入其他文件。
+
+### Tailwind
+
+> **info** Standard Tailwind CSS supports only web platform. For universal support, use a library such as [NativeWind](https://www.nativewind.dev/) or [Uniwind](https://uniwind.dev/), which allow creating styled React Native components with Tailwind CSS.
+
+<BoxLink
+  title="Tailwind CSS"
+  description="了解如何在你的 Expo 项目中配置和使用 Tailwind CSS。"
+  href="/guides/tailwind/"
+  Icon={CodeSquare01Icon}
+/>
+
+## 扩展 Babel 转换器
+
+Expo 的 Metro 配置使用自定义的 `transformer.babelTransformerPath` 值，以确保始终使用 `expo-babel-preset` 并支持 web/Node.js 环境。
+
+如果你想扩展 Babel 转换器，请从 `@expo/metro-config/babel-transformer` 导入上游转换器，而不是 `metro-react-native-babel-transformer`。例如：
+
+```js metro.transformer.js
+const upstreamTransformer = require('@expo/metro-config/babel-transformer');
+
+module.exports.transform = async ({ src, filename, options }) => {
+  // Do something custom for SVG files...
+  if (filename.endsWith('.svg')) {
+    src = '...';
+  }
+  // Pass the source through the upstream Expo transformer.
+  return upstreamTransformer.transform({ src, filename, options });
+};
+```
+
+## 自定义解析
+
+Expo CLI extends the default Metro resolver to add features like Web, Server, and tsconfig aliases support. You can similarly customize the default resolution behavior of Metro by chaining the `config.resolver.resolveRequest` function.
+
+```tsx metro.config.js|collapseHeight=470
+const { getDefaultConfig } = require('expo/metro-config');
+
+/** @type {import('expo/metro-config').MetroConfig} */
+const config = getDefaultConfig(__dirname);
+
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName.startsWith('my-custom-resolver:')) {
+    // Logic to resolve the module name to a file path...
+    // NOTE: Throw an error if there is no resolution.
+    return {
+      filePath: 'path/to/file',
+      type: 'sourceFile',
+    };
+  }
+
+  // Ensure you call the default resolver.
+  return context.resolveRequest(context, moduleName, platform);
+};
+
+module.exports = config;
+```
+
+Unlike traditional bundlers, Metro shared the same resolver function across all platforms. As a result, you can mutate the resolution settings dynamically on each request with the `context` object.
+
+### 模拟模块
+
+If you want a module to be empty for a given platform, you can return a `type: 'empty'` object from the resolver. The following example will cause `lodash` to be empty on web:
+
+```ts metro.config.js
+const { getDefaultConfig } = require('expo/metro-config');
+
+/** @type {import('expo/metro-config').MetroConfig} */
+const config = getDefaultConfig(__dirname);
+
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (platform === 'web' && moduleName === 'lodash') {
+    return {
+      type: 'empty',
+    };
+  }
+
+  // Ensure you call the default resolver.
+  return context.resolveRequest(context, moduleName, platform);
+};
+
+module.exports = config;
+```
+
+This technique is equivalent to using empty externals in Webpack or Vite, but with the added benefit of being able to target specific platforms.
+
+### 虚拟模块
+
+Metro doesn't support virtual modules at the moment. One technique you can use to obtain similar behavior is to create a module in the `node_modules/.cache/...` directory and redirect the resolution to that file.
+
+The following example will create a module at `node_modules/.cache/virtual/virtual-module.js` and redirect the resolution of `virtual:my-module` to that file:
+
+```ts metro.config.js
+const path = require('path');
+const fs = require('fs');
+
+const { getDefaultConfig } = require('expo/metro-config');
+
+/** @type {import('expo/metro-config').MetroConfig} */
+const config = getDefaultConfig(__dirname);
+
+const virtualPath = path.resolve(__dirname, 'node_modules/.cache/virtual/virtual-module.js');
+
+// Create the virtual module in a generated directory...
+fs.mkdirSync(path.dirname(virtualPath), { recursive: true });
+fs.writeFileSync(virtualPath, 'export default "Hello World";');
+
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName === 'virtual:my-module') {
+    return {
+      filePath: virtualPath,
+      type: 'sourceFile',
+    };
+  }
+
+  // Ensure you call the default resolver.
+  return context.resolveRequest(context, moduleName, platform);
+};
+
+module.exports = config;
+```
+
+This can be used to emulate `externals` with custom imports. For example, if you want to redirect `require('expo')` to something custom like `SystemJS.require('expo')`, you can create a virtual module that exports `SystemJS.require('expo')` and redirect the resolution of `expo` to that file.
+
+## 自定义转换
+
+> Transformations are heavily cached in Metro. If you update something, use the `--clear` flag to see updates. For example, `npx expo start --clear`.
+
+Metro doesn't have a very expressive plugin system for transforming files, instead opt to use the [**babel.config.js**](../config/babel/) and caller object to customize the transformation.
+
+```js babel.config.js
+module.exports = function (api) {
+  // Get the platform that Expo CLI is transforming for.
+  const platform = api.caller(caller => (caller ? caller.platform : 'ios'));
+
+  // Detect if the bundling operation is for Hermes engine or not, e.g. `'hermes'` | `undefined`.
+  const engine = api.caller(caller => (caller ? caller.engine : null));
+
+  // Is bundling for a server environment, e.g. API Routes.
+  const isServer = api.caller(caller => (caller ? caller.isServer : false));
+
+  // Is bundling for development or production.
+  const isDev = api.caller(caller =>
+    caller
+      ? caller.isDev
+      : process.env.BABEL_ENV === 'development' || process.env.NODE_ENV === 'development'
+  );
+
+  // Ensure the config is not cached otherwise the platform will not be updated.
+  api.cache(false);
+  // You can alternatively provide a more robust CONFIG cache invalidation:
+  // api.cache.invalidate(() => platform);
+
+  return {
+    presets: ['babel-preset-expo'],
+    plugins: [
+      // Add a plugin based on the platform...
+      platform === 'web' && 'my-plugin',
+
+      // Ensure you filter out falsy values.
+    ].filter(Boolean),
+  };
+};
+```
+
+If the caller doesn't have `engine`, `platform`, `bundler`, and so on, then ensure you are using `@expo/metro-config/babel-transformer` for the transformer. If you're using a custom transformer then it may need to extend the Expo transformer.
+
+Always try to implement custom logic in the resolver if possible, caching is much simpler and easier to reason about. For example, if you need to remap an import, it's simpler and faster to resolve to a static file with the resolver than to parse all possible import methods and remap them with the transformer.
+
+Always use `babel-preset-expo` as the default Babel preset, this ensures the transformation is always compatible with Expo runtimes. `babel-preset-expo` uses all of the caller inputs internally to optimize for a given platform, engine, and environment.
+
+## 按需文件系统
+
+Expo uses a fork of `metro-file-map` ([`@expo/metro-file-map`](https://github.com/expo/expo/tree/main/packages/@expo/metro-file-map)) to discover, watch, and lazily resolve source files.
+
+Metro pre-crawls every directory listed in `watchFolders` on startup. In [monorepos](/guides/monorepos), this typically means every workspace will be crawled. With on-demand filesystem access enabled, the file map can lazily read files outside of `watchFolders` as they are requested by the resolver instead. This lets you reduce the number of `watchFolders` entries safely, which trades file watcher coverage for faster startup times, without breaking imports that reach out of the project root.
+
+The on-demand crawling also allows symlinks to be resolved outside of your monorepo root, which adds [Global Virtual Store support](https://pnpm.io/global-virtual-store) in package managers such as Bun and pnpm.
+
+This feature is enabled by default and can be disabled by setting `experiments.onDemandFilesystem` to `false` in your [app config](/versions/latest/config/app/):
+
+```json app.json
+{
+  "expo": {
+    "experiments": {
+      "onDemandFilesystem": false
+    }
+  }
+}
+```
+
+## Node.js 内置模块
+
+When bundling for a server environment, Expo's Metro config automatically supports externalizing Node.js built-in modules (`fs`, `path`, `node:crypto`, and more) based on the current Node.js version. If the CLI is bundling for a browser environment, then built-ins will first check if the module is installed locally, then fallback on an empty shim. For example, if you install `path` for use in the browser, this can be used, otherwise, the module will automatically be skipped.
+
+## 环境设置
+
+> **info** 这些环境变量不会在测试环境中定义。
+
+Expo's Metro config injects build settings that can be used in the client bundle via environment variables. All variables will be inlined and cannot be used dynamically. For example, `process.env["EXPO_BASE_URL"]` won't work.
+
+- `process.env.EXPO_BASE_URL` exposes the base URL defined in `experiments.baseUrl`. This is used in Expo Router to respect the production base URL for deployment.
+
+## Bundle splitting
+
+Expo CLI automatically splits web bundles into multiple chunks based on async imports in production. This feature requires `@expo/metro-runtime` to be installed and imported somewhere in the entry bundle (available by default in Expo Router).
+
+Shared dependencies of async bundles are merged into a single chunk to reduce the number of requests. For example, if you have two async bundles that import `lodash`, then the library is merged into a single initial chunk.
+
+chunk 拆分的启发式规则无法自定义。例如：
+
+<FileTree files={['math.js', 'index.js']} />
+
+```js math.js
+export function add(a, b) {
+  return a + b;
+}
+```
+
+```js index.js
+import '@expo/metro-runtime';
+
+// This will be split into a separate chunk.
+import('./math').then(math => {
+  console.log(math.add(1, 2));
+});
+```
+
+When you run `npx expo export -p web`, the bundles are split into multiple files, and the entry bundle is added to the main HTML file. `@expo/metro-runtime` adds the runtime code that loads and evaluates the async bundles.
+
+## Source map debug ID
+
+If a bundle is exported with an external source map, a [**Debug ID**](https://sentry.engineering/blog/the-case-for-debug-ids) annotation will be added to the end of the file, along with a matching `debugId` in the source map for corresponding the files together. If no source maps are exported, or inline source maps are used then this annotation will not be added.
+
+```js
+// <all source code>
+
+//# debugId=<deterministic chunk hash>
+```
+
+The associated `*.js.map` or `*.hbc.map` source map will be a JSON file containing an equivalent `debugId` property. The `debugId` will be injected before hermes bytecode generation to ensure matching in all cases.
+
+The `debugId` is a deterministic hash of the bundle's contents without the external bundle splitting references. This is the same value used to create a chunks filename but formatted as a UUID. For example, `431b98e2-c997-4975-a3d9-2987710abd44`.
+
+`@expo/metro-config` injects `debugId` during `npx expo export` and `npx expo export:embed`. Any additional optimization steps in `npx expo export:embed` like Hermes bytecode generation will need to have the `debugId` injected manually.
+
+## Metro require 运行时
+
+You can optionally enable a custom Metro `require` implementation with the environment variable `EXPO_USE_METRO_REQUIRE=1`. This runtime has the following features:
+
+- String module IDs that are human-readable and make missing module errors easier to follow.
+- Deterministic IDs that are the same between runs and across modules (required for React Server Components in development).
+- 移除了对旧版 RAM bundle 的支持。
+
+## 魔法导入注释
+
+> Available from SDK 52 on all platforms.
+
+Server environments such as Workers, and Node.js support import arbitrary files at runtime, so you may want to keep `import` syntax in-tact instead of using Metro's require system. You can opt-out dynamic imports with the `/* @metro-ignore */` comment in `import()` statements.
+
+```js
+// Manually ensure `./my-module.js` is included in the correct spot relative to the module.
+const myModule = await import(/* @metro-ignore */ './my-module.js');
+```
+
+Expo CLI will skip the `./my-module.js` dependency and assume that the developer has manually added it to the output bundle. Internally, this is used for exporting custom server code that dynamically switches between files based on the request. Avoid using this syntax for native bundles since `import()` is generally not available in React Native with Hermes enabled.
+
+Many React libraries shipped the Webpack `/* webpackIgnore: true */` comment to achieve similar behavior. To bridge the gap, we've also added support for Webpack's comment but recommend using the Metro equivalent in your app.
+
+## ES 模块解析
+
+> This sections applies from SDK 53 on all platforms.
+
+Metro resolves ES Module `import` and CommonJS `require` with separate resolution strategies.
+
+Previously, Metro applied the classic Node.js module resolution strategy (which matches Node.js versions before v12), with some additions to support ES Modules. In this resolution strategy, Metro resolves modules from `node_modules`, JS files, optionally while omitting extensions, such as `.js`, and uses `package.json` fields such as `main`, `module`, and `react-native`.
+
+Now, with the modern ES Modules resolution strategy, Metro instead resolves modules from `node_modules`, then matches different `package.json` fields, such as `exports`, [a nested map of sub-paths a package exposes](https://nodejs.org/api/packages.html#conditional-exports), and `main`.
 
 根据包的导入方式，这两种解析策略中的一种会被使用。通常，从 Node 模块中使用 `import`（而不是 `require`）导入的文件，会使用 ES Modules 解析策略，并回退到普通的经典 Node.js 解析。未通过 ES Modules 解析策略解析的文件，或者通过 CommonJS `require` 导入的文件，将使用经典解析策略。
 

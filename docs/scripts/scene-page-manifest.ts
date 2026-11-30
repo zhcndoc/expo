@@ -20,14 +20,14 @@ const DEV_BUILDS_INSTRUCTIONS_DIR = 'scenes/develop/development-builds/instructi
 export const SCENE_PAGES: ScenePage[] = [
   {
     htmlPath: 'develop/development-builds/introduction/index.html',
-    endHeading: '## After you install the development build',
+    endHeading: '## 安装开发版本后',
     variants: [
       {
         heading: 'Build locally',
         mdxPath: `${DEV_BUILDS_INSTRUCTIONS_DIR}/build-locally.mdx`,
       },
       {
-        heading: 'Create a development build with EAS',
+        heading: '使用 Expo Build 创建开发构建',
         mdxPath: `${DEV_BUILDS_INSTRUCTIONS_DIR}/eas.mdx`,
       },
       {
@@ -44,7 +44,7 @@ export const SCENE_PAGES: ScenePage[] = [
         mdxPath: `${INSTRUCTIONS_DIR}/androidPhysicalExpoGo.mdx`,
       },
       {
-        heading: 'Android device with a development build (EAS)',
+        heading: '安装了 Expo Build 开发构建的 Android 设备',
         mdxPath: `${INSTRUCTIONS_DIR}/androidPhysicalDevelopmentBuild.mdx`,
       },
       {
@@ -56,7 +56,7 @@ export const SCENE_PAGES: ScenePage[] = [
         mdxPath: `${INSTRUCTIONS_DIR}/androidSimulatedExpoGo.mdx`,
       },
       {
-        heading: 'Android Emulator with a development build (EAS)',
+        heading: '安装了 Expo Build 开发构建的 Android 模拟器',
         mdxPath: `${INSTRUCTIONS_DIR}/androidSimulatedDevelopmentBuild.mdx`,
       },
       {
@@ -68,7 +68,7 @@ export const SCENE_PAGES: ScenePage[] = [
         mdxPath: `${INSTRUCTIONS_DIR}/iosPhysicalExpoGo.mdx`,
       },
       {
-        heading: 'iOS device with a development build (EAS)',
+        heading: '安装了 Expo Build 开发构建的 iOS 设备',
         mdxPath: `${INSTRUCTIONS_DIR}/iosPhysicalDevelopmentBuild.mdx`,
       },
       {
@@ -80,7 +80,7 @@ export const SCENE_PAGES: ScenePage[] = [
         mdxPath: `${INSTRUCTIONS_DIR}/iosSimulatedExpoGo.mdx`,
       },
       {
-        heading: 'iOS Simulator with a development build (EAS)',
+        heading: '安装了 Expo Build 开发构建的 iOS 模拟器',
         mdxPath: `${INSTRUCTIONS_DIR}/iosSimulatedDevelopmentBuild.mdx`,
       },
       {

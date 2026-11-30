@@ -140,7 +140,9 @@ module.exports = require('./plugin/build');
 <Tab label="索引文件">
 
 ```ts plugin/src/index.ts|collapseHeight=480
-import { type ConfigPlugin, withAndroidManifest, withInfoPlist } from 'expo/config-plugins';
+import type { ConfigPlugin } from 'expo/config-plugins';
+import { withAndroidConfiguration } from './withAndroid';
+import { withIosConfiguration } from './withIos';
 
 export interface YourLibraryPluginProps {
   customProperty?: string;
@@ -148,10 +150,10 @@ export interface YourLibraryPluginProps {
 }
 
 const withYourLibrary: ConfigPlugin<YourLibraryPluginProps> = (config, props = {}) => {
-  // 应用 Android 配置
+  // Apply Android configurations
   config = withAndroidConfiguration(config, props);
 
-  // 应用 iOS 配置
+  // Apply iOS configurations
   config = withIosConfiguration(config, props);
 
   return config;
@@ -166,6 +168,7 @@ export default withYourLibrary;
 
 ```ts plugin/src/withAndroid.ts
 import { type ConfigPlugin, withAndroidManifest, AndroidConfig } from 'expo/config-plugins';
+import type { YourLibraryPluginProps } from './index';
 
 export const withAndroidConfiguration: ConfigPlugin<YourLibraryPluginProps> = (config, props) => {
   return withAndroidManifest(config, config => {
@@ -188,6 +191,7 @@ export const withAndroidConfiguration: ConfigPlugin<YourLibraryPluginProps> = (c
 
 ```ts plugin/src/withIos.ts
 import { type ConfigPlugin, withInfoPlist } from 'expo/config-plugins';
+import type { YourLibraryPluginProps } from './index';
 
 export const withIosConfiguration: ConfigPlugin<YourLibraryPluginProps> = (config, props) => {
   return withInfoPlist(config, config => {
@@ -219,11 +223,12 @@ Config plugin 的测试不同于普通库测试，因为你测试的是配置转
 由于单元测试关注的是插件的转换逻辑，而不涉及文件系统，因此你可以使用 Jest 创建并运行模拟配置对象，将它们传入你的插件，并验证是否正确地进行了预期修改。例如：
 
 ```ts plugin/__tests__/withYourLibrary.test.ts
-import { withYourLibrary } from '../src';
+import type { ExpoConfig } from 'expo/config';
+import withYourLibrary from '../src';
 
 describe('withYourLibrary', () => {
   it('should configure Android with custom property', () => {
-    const config = {
+    const config: ExpoConfig = {
       name: 'test-app',
       slug: 'test-app',
       platforms: ['android', 'ios'],
@@ -233,7 +238,7 @@ describe('withYourLibrary', () => {
       customProperty: 'test-value',
     });
 
-    // 验证插件是否被正确应用
+    // Verify the plugin was applied correctly
     expect(result.plugins).toBeDefined();
   });
 });

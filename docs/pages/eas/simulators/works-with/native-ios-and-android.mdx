@@ -1,0 +1,195 @@
+---
+title: 在 Expo Simulators 上运行原生 Android 或 iOS 应用
+sidebar_title: 原生 Android 和 iOS
+description: 通过归档 URL，在远程 Android 或 iOS 模拟器上安装使用 Gradle 或 Xcode 构建的 Kotlin、Java、Swift 或 Objective-C 应用。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { Step } from '~/ui/components/Step';
+import { Terminal } from '~/ui/components/Snippet';
+import { Tab, Tabs } from '~/ui/components/Tabs';
+
+Expo Simulators 可以运行原生 Android 和 iOS 应用。它会启动标准 Android 或 iOS 模拟器，应用无需使用 Expo 或 React Native。为模拟器构建应用，将其发布到 URL，并在启动会话时传入 URL。
+
+<Prerequisites>
+  <Requirement title="拥有 Expo Simulators 访问权限的 Expo 账户">
+    Expo Simulators 适用于付费套餐。启动会话前请检查账户。
+  </Requirement>
+  <Requirement title="Expo Services 项目">
+    会话归属于一个 Expo Services 项目。在 [expo.dev](https://expo.dev) 创建项目。
+    无需在项目中添加 Expo 源代码。复制项目 ID。
+  </Requirement>
+  <Requirement title="应用的下载 URL">
+    远程设备会从 URL 下载应用。请使用提供直接 HTTP 或 HTTPS URL 的存储服务。
+  </Requirement>
+</Prerequisites>
+
+<a id="install-and-run-the-app" />
+
+## 安装并运行应用
+
+<Step label="1">
+
+<a id="build-for-the-emulator-or-simulator" />
+
+### 为模拟器构建
+
+远程设备是虚拟模拟器，所需构建产物如下：
+
+| 平台 | 所需产物 | 限制 |
+| -------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Android | **.apk** | 如果应用包含原生库，须包含模拟器的应用二进制接口（ABI），例如 `x86_64`。安装 **.aab** 会失败。 |
+| iOS | 包含 **.app** 的 **.tar.gz** | 使用 `iphonesimulator` SDK 构建。安装目标为实体设备的 **.ipa** 会失败。 |
+
+<Terminal
+  cmd={[
+    '$ ./gradlew assembleDebug',
+    '$ xcodebuild -project MyApp.xcodeproj -scheme MyApp -configuration Debug -sdk iphonesimulator -derivedDataPath ./build',
+    '$ tar -czf MyApp.app.tar.gz -C ./build/Build/Products/Debug-iphonesimulator MyApp.app',
+  ]}
+/>
+
+对于使用 CocoaPods 的项目，将 `-project MyApp.xcodeproj` 替换为 `-workspace MyApp.xcworkspace`。在 iOS 上，使用 `tar` 等命令将 **.app** 目录压缩为 **.tar.gz** 或 **.tgz** 归档。输出目录与配置对应，`-configuration Debug` 对应 **Debug-iphonesimulator**，`-configuration Release` 对应 **Release-iphonesimulator**。安装 **.zip** 归档会失败。
+
+</Step>
+
+<Step label="2">
+
+<a id="publish-the-artifact-to-a-url" />
+
+### 将构建产物发布到 URL
+
+将文件上传到可直接返回文件的存储服务。签名 URL 在有效期内可用。远程设备会在会话启动时下载一次文件。
+
+</Step>
+
+<Step label="3">
+
+<a id="start-a-session-with-the-archive" />
+
+### 使用归档启动会话
+
+<Tabs>
+
+<Tab label="EAS CLI">
+
+EAS CLI 从当前目录查找项目，需要 **package.json** 和应用配置。如果这些文件不存在，请将它们添加到仓库根目录：
+
+```json package.json
+{
+  "name": "my-app",
+  "version": "1.0.0"
+}
+```
+
+```json app.json
+{
+  "expo": {
+    "name": "my-app",
+    "slug": "my-app",
+    "extra": {
+      "eas": {
+        "projectId": "<project-id>"
+      }
+    }
+  }
+}
+```
+
+启动会话并传入归档 URL：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --application-archive-url "https://example.com/MyApp.app.tar.gz" --name "Native build review" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+<Tab label="REST API">
+
+要让仓库无需添加应用配置，可使用 REST API。使用 [Expo 访问令牌](/accounts/programmatic-access/) 验证身份：
+
+<Terminal
+  cmdCopy={`curl -X POST https://api.expo.dev/v2/device-run-sessions -H "Authorization: Bearer $EXPO_TOKEN" -H "Content-Type: application/json" -d '{"appId":"<project-id>","platform":"ios","type":"agent-device","name":"Native build review","applicationArchiveUrl":"https://example.com/MyApp.app.tar.gz"}'`}
+  cmd={[
+    '$ curl -X POST https://api.expo.dev/v2/device-run-sessions \\',
+    '  -H "Authorization: Bearer $EXPO_TOKEN" \\',
+    '  -H "Content-Type: application/json" \\',
+    '  -d \'{"appId":"<project-id>","platform":"ios","type":"agent-device","name":"Native build review","applicationArchiveUrl":"https://example.com/MyApp.app.tar.gz"}\'',
+  ]}
+/>
+
+响应包含会话 `id`、`status` 及 expo.dev 上会话页面的 `url`。
+
+</Tab>
+
+</Tabs>
+
+会话会在控制工具就绪之前下载归档、安装并启动应用。对于 Android，请使用 `--platform android` 及 **.apk** 的 URL。
+
+</Step>
+
+<Step label="4">
+
+<a id="control-the-device" />
+
+### 控制设备
+
+使用直接通过操作系统执行的设备级命令：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest open <application-id> --platform ios',
+    '$ eas simulator:exec npx agent-device@latest snapshot -i',
+    '$ eas simulator:exec npx agent-device@latest screenshot ./artifacts/home.png',
+  ]}
+/>
+
+将 `<application-id>` 替换为构建设置中的 Android 包名或 iOS bundle identifier。参阅 [使用 agent-device、Argent 或 Appium 控制远程模拟器](/eas/simulators/how-to/drive-the-device/)。
+
+</Step>
+
+<Step label="5">
+
+### 停止会话
+
+<Terminal cmd={['$ eas simulator:stop']} />
+
+会话达到最长运行时长时也会停止。关闭终端后，会话会继续运行。
+
+</Step>
+
+## 限制
+
+| 功能 | 原生应用是否可用 |
+| --------------------------------------------- | ----------------------------- |
+| 启动远程设备 | 是 |
+| 安装并启动应用归档 | 是 |
+| 截屏、录屏和无障碍操作 | 是 |
+| 浏览器预览 | 是 |
+| 使用 `--build-id` 安装 | 仅适用于 Expo Build 产物 |
+| 使用 `--expo-go` 或构建指纹安装 | 否 |
+| Fast Refresh 和 Metro | 否 |
+| React DevTools 和组件检查 | 否 |
+| React 渲染性能分析 | 否 |
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="没有 URL 可以安装本地构建产物吗？">
+
+可以。先启动空白会话，再用 agent-device 的 `install` 命令上传构建产物。参阅 [安装本地构建产物](/eas/simulators/how-to/install-your-app/#install-a-local-build)。
+
+</Collapsible>
+
+<Collapsible summary="为什么安装失败？">
+
+请先检查构建产物的格式。**.aab**、面向实体设备的 **.ipa** 或包含 iOS 应用的 **.zip** 无法安装。如果 Android APK 包含原生库，但缺少模拟器 ABI，也无法运行。参阅 [排查 Expo Simulators 问题](/eas/simulators/troubleshooting/)。
+
+</Collapsible>
+
+</FAQ>

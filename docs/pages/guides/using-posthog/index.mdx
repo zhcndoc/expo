@@ -22,8 +22,8 @@ EAS CLI 集成会自动完成标准的 PostHog React Native 设置：安装 SDK�
     注册一个 [Expo 账户](https://expo.dev/signup)。
   </Requirement>
   <Requirement title="EAS CLI">使用 `npm install -g eas-cli` 全局安装 EAS CLI。</Requirement>
-  <Requirement title="已关联到 EAS 的 Expo 项目">
-    创建一个 Expo 项目，并使用 `eas init` 将其链接到 EAS。
+  <Requirement title="已关联到 Expo Services 的 Expo 项目">
+    创建一个 Expo 项目，并使用 `eas init` 将其关联到 Expo Services。
   </Requirement>
 </Prerequisites>
 
@@ -33,7 +33,7 @@ EAS CLI 集成会自动完成标准的 PostHog React Native 设置：安装 SDK�
 
 - 在 React Native 应用中[安装并配置 PostHog](#install-and-configure-posthog)
 - 使用源映射和原生崩溃符号化进行[错误跟踪](#error-tracking)
-- [发布标记](#release-tagging)、[标准 EAS 属性](#standard-eas-properties)、[功能标志](#feature-flags)和[故障排查](#troubleshooting)
+- [发布标记](#release-tagging)、[标准 `eas/` 属性](#standard-eas-properties)、[功能开关](#feature-flags)和[故障排查](#troubleshooting)
 
 ## 安装并配置 PostHog
 
@@ -53,7 +53,7 @@ EAS CLI 集成会自动完成标准的 PostHog React Native 设置：安装 SDK�
 - 如果你启用了 **error tracking**，会提示你粘贴一个 PostHog **personal API key**。请在 PostHog 的 **Settings → Personal API keys** 中使用 “Source map upload” 预设创建一个。（在非交互模式下，请通过 `--posthog-cli-api-key` 传入。）
 - 安装 PostHog SDK 和所需的 Expo 模块（如果你保留该功能，还会安装 session-replay 包）。
 - 将 `posthog-react-native/expo` 配置插件添加到你的应用配置中。该插件会为 PostHog 的 SDK、session replay 和错误符号化所依赖的原生模块完成接线。它会为你编辑一个静态的 [应用配置](/workflow/configuration/) 文件，但无法编辑[动态应用配置](/workflow/configuration/#dynamic-configuration)，因此它会打印出插件条目供你手动添加。
-- 将 `EXPO_PUBLIC_POSTHOG_API_KEY` 和 `EXPO_PUBLIC_POSTHOG_HOST` 写入 **.env.local**，并写入你在 Production、Preview 和 Development 环境中的 EAS 环境变量。启用 error tracking 后，它还会将个人 API key 以 `POSTHOG_CLI_API_KEY`（使用[敏感可见性](/eas/environment-variables/#visibility-settings-for-environment-variables)）保存，并保存公开的 `POSTHOG_CLI_PROJECT_ID` 和 `POSTHOG_CLI_HOST`。
+- 将 `EXPO_PUBLIC_POSTHOG_API_KEY` 和 `EXPO_PUBLIC_POSTHOG_HOST` 写入 **.env.local**，并写入 Expo Services 的 Production、Preview 和 Development 环境变量。启用错误跟踪后，还会保存个人 API 密钥 `POSTHOG_CLI_API_KEY`（[可见性为 sensitive](/eas/environment-variables/#visibility-settings-for-environment-variables)），以及公开的 `POSTHOG_CLI_PROJECT_ID` 和 `POSTHOG_CLI_HOST`。
 
 重新运行 `connect` 是安全的：它会重用你现有的组织和项目，并在覆盖环境变量前提示你确认。
 
@@ -151,19 +151,19 @@ module.exports = config;
 
 PostHog 的 CLI 使用 `connect` 设置的 `POSTHOG_CLI_*` 环境变量进行身份验证。如果要从你自己的机器上传，请改为运行 `posthog-cli login`。
 
-**在 EAS Build 中**，`posthog-react-native/expo` 配置插件会在 Android（Gradle）和 iOS（Xcode）构建阶段自动上传源映射，因此无需额外运行命令。
+**在 Expo Build 中**，`posthog-react-native/expo` 配置插件会在 Android（Gradle）和 iOS（Xcode）构建阶段自动上传源映射，因此无需额外运行命令。
 
-**在 EAS Update 中**，空中更新只包含 JavaScript，因此每次更新后只需上传其源映射（原生符号在构建时固定）。[安装 PostHog 的 CLI](https://posthog.com/docs/error-tracking/upload-source-maps/cli)，然后每次导出一个平台并上传其映射：
+**在 Expo Update 中**，空中更新只包含 JavaScript，因此每次更新后只需上传其源映射（原生符号在构建时固定）。[安装 PostHog 的 CLI](https://posthog.com/docs/error-tracking/upload-source-maps/cli)，然后每次导出一个平台并上传其映射：
 
 <Terminal
   cmd={['$ eas update --platform ios', '', '$ posthog-cli hermes upload --directory dist']}
 />
 
-**dist** 是 EAS Update 默认的输出目录。每次上传只导出一个平台：PostHog 会上传原生（Hermes）源映射，因此 **dist** 中的 Web bundle 不会被处理。
+**dist** 是 Expo Update 默认的输出目录。每次上传只导出一个平台：PostHog 会上传原生（Hermes）源映射，因此 **dist** 中的 Web bundle 不会被处理。
 
-<Collapsible summary="使用 EAS Workflows 自动上传">
+<Collapsible summary="使用 Expo Workflows 自动上传">
 
-EAS Build 会将源映射作为原生构建的一部分上传，因此构建工作流无需额外配置。对于更新，请使用 `eas update` 发布，然后在该更新导出的 **dist** 目录上运行 [`eas/posthog_upload_sourcemaps`](/eas/workflows/syntax/#easposthog_upload_sourcemaps) 函数。
+Expo Build 会将源映射作为原生构建的一部分上传，因此构建工作流无需额外配置。对于更新，请使用 `eas update` 发布，然后在该更新导出的 **dist** 目录上运行 [`eas/posthog_upload_sourcemaps`](/eas/workflows/syntax/#easposthog_upload_sourcemaps) 函数。
 
 <BoxLink
   title="为错误追踪上传源映射"
@@ -176,7 +176,7 @@ EAS Build 会将源映射作为原生构建的一部分上传，因此构建工�
 
 ### 原生崩溃符号化
 
-可选。原生崩溃（不同于 JavaScript 异常）需要在构建时上传原生调试符号。`posthog-react-native/expo` 插件在 EAS Build 中启用后即可执行此操作：
+可选。原生崩溃（不同于 JavaScript 异常）需要在构建时上传原生调试符号。`posthog-react-native/expo` 插件在 Expo Build 中启用后即可执行此操作：
 
 ```json app.json
 {
@@ -217,7 +217,9 @@ function ReleaseTagger() {
 
 在 `<PostHogProvider>` 中渲染 `<ReleaseTagger />`。之后的每次 `capture()` 都会携带这些属性，因此你可以在 PostHog 中按 `eas/update_id` 筛选或分组事件。只有当你的[应用配置](/workflow/configuration/)设置了 `owner` 时，`eas/account` 才有值。`eas/update_id` 和 `eas/channel` 仅在 release 和 preview 构建中设置。在 Expo Go 和开发构建中，它们的值为 `null`，因此这些构建产生的事件不会携带它们。
 
-## 标准 EAS 属性
+<a id="standard-eas-properties" />
+
+## 标准 `eas/` 属性
 
 PostHog 可以识别这些 `eas/` 名称。它会在每个名称旁显示 Expo 徽标，并将带有标识符的属性链接到 expo.dev 上对应的页面。每个值的来源取决于事件是在你的应用中触发，还是在工作流中触发：
 
@@ -237,9 +239,9 @@ PostHog 可以识别这些 `eas/` 名称。它会在每个名称旁显示 Expo �
 
 一旦提供程序设置完成，功能标志即可工作，无需额外配置。请参阅 [PostHog 的 React Native 功能标志](https://posthog.com/docs/feature-flags/installation/react-native) 和[引导加载](https://posthog.com/docs/feature-flags/bootstrapping)，以避免应用启动时进行一次网络往返。
 
-## 与 EAS Workflows 一起使用
+## 与 Expo Workflows 一起使用
 
-[EAS Workflows](/eas/workflows/get-started/) 可以从 CI 流程中与 PostHog 进行交互。你可以发送事件、创建注释、推出功能标志、根据实时指标控制发布流程，以及将源映射作为工作流步骤上传。这些步骤会自动读取 `connect` 设置的 `EXPO_PUBLIC_POSTHOG_*` 和 `POSTHOG_CLI_*` 环境变量。有关每个步骤的完整输入参考，请参阅 [EAS Workflows 语法参考中的 PostHog 函数](/eas/workflows/syntax/#easposthog_capture_event)。
+[Expo Workflows](/eas/workflows/get-started/) 可以从 CI 流程中与 PostHog 进行交互。你可以发送事件、创建注释、推出功能标志、根据实时指标控制发布流程，以及将源映射作为工作流步骤上传。这些步骤会自动读取 `connect` 设置的 `EXPO_PUBLIC_POSTHOG_*` 和 `POSTHOG_CLI_*` 环境变量。有关每个步骤的完整输入参考，请参阅 [Expo Workflows 语法参考中的 PostHog 函数](/eas/workflows/syntax/#easposthog_capture_event)。
 
 <BoxLink
   title="使用 PostHog 实现渐进式交付"
@@ -261,6 +263,8 @@ PostHog 可以识别这些 `eas/` 名称。它会在每个名称旁显示 Expo �
 ## 手动设置
 
 `connect` 是标准 PostHog React Native 设置的快捷方式。要手动进行设置，请遵循 [PostHog 的 React Native 安装指南](https://posthog.com/docs/libraries/react-native)，然后设置 `EXPO_PUBLIC_POSTHOG_API_KEY` 和 `EXPO_PUBLIC_POSTHOG_HOST`（以及用于源映射的 `POSTHOG_CLI_*` 变量）。按照[步骤 2](#wrap-your-app-in-posthogprovider) 所示，将你的应用包裹在 `<PostHogProvider>` 中。关于源映射，请参见[源映射](#source-maps)。
+
+expo.dev 上的项目设置只会为使用 `connect` 设置的项目显示 PostHog 已连接。手动设置后会显示 **Not connected**。该状态不影响 PostHog 已有设置。
 
 ## 故障排查
 

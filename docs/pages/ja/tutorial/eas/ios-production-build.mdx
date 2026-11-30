@@ -17,8 +17,8 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 <VideoBoxLink
   videoId="VZL_e0cEwo8"
-  title="观看：创建并发布 iOS 生产版本"
-  description="使用 EAS 创建 iOS 生产版本，在 TestFlight 中进行测试，并提交至 App Store。"
+  title="观看视频，了解如何创建和发布 iOS 生产构建"
+  description="使用 Expo Build 创建 iOS 生产构建，通过 TestFlight 测试，再提交到 App Store。"
 />
 
 ---
@@ -46,10 +46,10 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 - **Select platform**（请选择平台）选择 iOS。
 - **Which build profile do you want to configure?**（要配置哪个构建配置文件？）选择 production。
 - **Do you want to log in to your Apple account?**（要登录 Apple 账户吗？）按 <kbd>Y</kbd>。这样即可登录 Apple Developer 账户。
-- **What do you want to do?**（要执行什么操作？）选择 **Build credentials**，然后选择 **All: Set up all the required credentials to build your project**（设置构建项目所需的所有凭证）。
+- **What do you want to do?** 选择 **Build Credentials**，再选择 **All: Set up all the required credentials to build your project**。
 - 接下来，系统会询问是否重新使用之前的 Distribution Certificate。按 <kbd>Y</kbd>。
 - **Generate a new Apple Provisioning Profile?**（要生成新的 Apple Provisioning Profile 吗？）按 <kbd>Y</kbd>。这将成为生产应用的 Provisioning Profile。
-- 配置文件创建完成后，按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 退出 EAS CLI。
+- EAS CLI 设置好凭据后，按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 退出 EAS CLI。
 
 </Step>
 
@@ -57,11 +57,13 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## 创建生产版本
 
-要使用默认的 `production` 配置文件创建 iOS 生产版本，请打开终端并运行以下命令。由于 EAS 配置中已将 `production` 设置为默认配置文件，因此无需通过 `--profile` 标志显式指定。
+要用默认的 `production` 配置文件创建 iOS 生产构建，请在终端运行以下命令。因为 **eas.json** 将 `production` 设置为默认配置文件，所以无需通过 `--profile` 标志显式指定。
 
 <Terminal cmd={['$ eas build --platform ios']} />
 
-此命令会将构建加入队列。请注意，EAS 控制面板中的 **Build Number** 会自动递增。
+> **info** **仅适用于此项目的首次 iOS 构建**。EAS CLI 会询问 **iOS app only uses standard/exempt encryption?**。按 <kbd>Y</kbd> 选择提示给出的默认值。由于示例应用未使用非豁免加密，EAS CLI 会在[应用配置](/workflow/configuration/)中添加 `ios.infoPlist.ITSAppUsesNonExemptEncryption: false`。此值用于将应用发布到 TestFlight 或 App Store 时的合规检查。如果你自己的应用使用非豁免加密，请按 <kbd>N</kbd> 并确认接下来的提示。此时 EAS CLI 会保留原有应用配置，你可在 App Store Connect 中设置加密状态。
+
+命令会将构建加入队列。在 Expo 控制台的 **Version** 列中，自动递增的构建编号显示在括号内，例如 `1.0.0 (2)`。
 
 </Step>
 
@@ -69,7 +71,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## 将应用二进制文件提交至 App Store
 
-要提交最近一次 EAS Build 创建的应用二进制文件，请运行 [`eas submit`](/submit/ios/) 命令。
+要提交最近一次 Expo Build 创建的应用二进制文件，请运行 [`eas submit`](/submit/ios/) 命令。
 
 <Terminal cmd={['$ eas submit --platform ios']} />
 
@@ -90,9 +92,6 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 - 点击 **[Apps](https://appstoreconnect.apple.com/apps)**，即可看到应用图标。
 - 点击应用名称，然后在导航标签的菜单中点击 **TestFlight**。如果是在刚提交后进行操作，Apple 可能需要几分钟处理，之后才能通过 TestFlight 分发。
-
-> **info** **仅当跳过 [iOS 实体设备开发版本章节](/ja/tutorial/eas/ios-development-build-for-devices/)时：** 系统会询问 **iOS app only uses standard/exempt encryption?**（此 iOS 应用是否仅使用标准加密或豁免加密？）。按 <kbd>Y</kbd> 选择默认值。由于此应用不使用加密，**Info.plist** 文件中的 `ITSAppUsesNonExemptEncryption` 会被设置为 `NO`，从而处理发布到 TestFlight 或 Apple App Store 时的合规检查。如果自己的应用使用了加密，请选择 `N`，这样下次即可跳过此问题。
-
 - 在 App Store Connect 的 **Internal Testing** 中创建测试组。这样即可邀请测试用户。
 
 <ContentSpotlight
@@ -119,7 +118,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 现在应用会下载到设备上，即可开始测试。
 
-> **Note**：与内部测试一样，也可以创建用于在 TestFlight 中邀请外部测试人员的群组。内部测试上限为 100 人，而 TestFlight 最多可以向 10,000 名测试人员共享测试版本，并提供公开共享链接。有关详细步骤，请参阅[通过 TestFlight 分发 iOS 应用](/submit/testflight/)。
+> **info** 与内部测试类似，也可以使用 TestFlight 创建群组来邀请外部测试者。内部测试最多支持 100 位用户，TestFlight 可以通过公开分享链接将测试版本分发给最多 10,000 位外部测试者。具体步骤见[通过 TestFlight 分发 iOS 应用](/submit/testflight/)。
 
 </Step>
 
@@ -165,7 +164,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 <Terminal cmd={['$ eas build --platform ios --auto-submit']} />
 
-> **Note：** 此命令会自动将构建版本上传到 TestFlight 以供内部测试，但不会自动提交至 App Store 审核。准备好公开发布后，需要从 TestFlight 手动将构建版本提升到 App Store。详情请参阅[应用商店的默认提交行为](/build/automate-submissions/#default-submission-behavior-for-app-stores)。
+> **info** 此命令会自动将构建产物上传到 TestFlight 以供内部测试。准备公开发布时，仍需手动将测试构建从 TestFlight 提交给 App Store 审核。详情见[提交至应用商店时的默认行为](/build/automate-submissions/#default-submission-behavior-for-app-stores)。
 
 </Step>
 
@@ -181,7 +180,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
       ，并使用 <CODE>--auto-submit</CODE> 自动化发布流程。
     </>
   }
-  nextChapterDescription="下一章将学习如何使用 EAS Update 分发 OTA（不通过应用商店）更新，并与团队共享预览。"
+  nextChapterDescription="下一章将学习如何使用 Expo Update 分发 OTA（不通过应用商店）更新，并与团队共享预览。"
   nextChapterTitle="与团队共享预览"
   nextChapterLink="/ja/tutorial/eas/team-development/"
 />

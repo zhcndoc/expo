@@ -1,7 +1,7 @@
 ---
-title: 使用 EAS Submit 提交到 Google Play 商店
+title: 使用 Expo Submit 提交到 Google Play 商店
 sidebar_title: 提交到 Google Play 商店
-description: 了解如何使用 EAS Submit 将您的 Android 应用提交到 Google Play 商店。
+description: 了解如何使用 Expo Submit 将您的 Android 应用提交到 Google Play 商店。
 ---
 
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
@@ -9,7 +9,7 @@ import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 import { Tabs, Tab } from '~/ui/components/Tabs';
 
-[EAS Submit](/deploy/submit-to-app-stores/) 是将 Android 应用上传到 Google Play 商店的推荐方式。`eas submit` 命令在您的本地机器和 CI/CD 环境中的工作方式相同。[EAS Workflows](/eas/workflows/introduction/) 是在构建完成后自动运行该命令的最简单方式。
+[Expo Submit](/deploy/submit-to-app-stores/) 是将 Android 应用上传到 Google Play 商店的推荐方式。`eas submit` 命令在您的本地机器和 CI/CD 环境中的工作方式相同。[Expo Workflows](/eas/workflows/introduction/) 是在构建完成后自动运行该命令的最简单方式。
 
 ## 前提条件
 
@@ -20,28 +20,31 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
   <Requirement title="在 Google Play Console 中创建应用">
     在 [Google Play Console](https://play.google.com/apps/publish/) 中点击 **创建应用** 创建一个应用。
   </Requirement>
-  <Requirement title="创建 Google 服务账号密钥并将其上传到 EAS">
-    EAS 需要 Google 服务账号密钥来代表你提交应用。请按照[创建 Google 服务账号密钥](https://expo.fyi/creating-google-service-account)指南创建密钥。然后，使用 EAS 控制台或 EAS CLI 将密钥上传到项目的凭据中：
+  <Requirement title="创建 Google 服务账号密钥并上传到 Expo Services">
+    Expo Submit 需要 Google 服务账号密钥才能代表你提交应用。请按照[创建 Google 服务账号密钥](https://expo.fyi/creating-google-service-account)指南创建密钥。然后使用 Expo 控制台或 EAS CLI 上传密钥并分配给应用。
 
     <Tabs>
-    <Tab label="EAS 控制台">
-    - 前往项目的 EAS 控制台，点击 **凭据**，然后在 **Android** 下点击应用的 **应用标识符**。
-    - 在 **服务凭据** 下，点击 **添加 Google 服务账号密钥**。
-    - 确保已选择 **上传新密钥**，然后上传下载的 JSON 密钥。
+    <Tab label="Expo 控制台">
+    - 前往项目的 Expo 控制台，点击 **凭据**，然后在 **Android** 下点击应用的 **应用标识符**。
+    - 在 **Service credentials** 的 **Google service account key for Expo Submit** 中，点击 **Add a Google service account key**。
+    - 确认已选择 **Upload new key**，上传下载的 JSON 密钥，再点击 **Save**。
 
-    <ContentSpotlight
-      alt="将 Google 服务账号密钥上传到 EAS 控制台中的服务凭据下"
-      src="/static/images/tutorial/eas/credentials-03.png"
+<ContentSpotlight
+      alt="Expo 控制台的 Service credentials 区域中已添加 Expo Submit 的 Google 服务账号密钥"
+      src="/static/images/submit/android/google-service-account-key.webp"
+      darkSrc="/static/images/submit/android/google-service-account-key-dark.webp"
       className="max-w-[540px]"
     />
     </Tab>
     <Tab label="EAS CLI">
     - 运行 `eas credentials --platform android`
     - 当出现提示 **你想配置哪个构建配置文件？** 时，选择 **production**
-    - 当出现提示 **你想做什么？** 时，选择 **Google Service Account** > **Upload a Google Service Account Key**
-    - 输入 JSON 密钥文件的路径
+    - 出现 **What do you want to do?** 提示时，选择 **Google Service Account** > **Manage your Google Service Account Key for Play Store Submissions** > **Set up a Google Service Account Key for Play Store Submissions**
+    - 输入 JSON 密钥文件的路径，或选择已上传的密钥
     </Tab>
     </Tabs>
+
+    Expo Services 将密钥存储在你的 Expo 账号中。你可以为每个 Android 应用标识符分配密钥。要为账号下的其他应用使用同一密钥，请在 Expo 控制台中选择 **Choose saved key**，或在 EAS CLI 中选择 **Select an existing Google Service Account Key for Play Store Submissions**。
 
   </Requirement>
   <Requirement title="在应用配置中包含包名">
@@ -73,7 +76,7 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
 
 ## 构建生产版本应用
 
-你需要一个生产版本的 **.aab**（Android App Bundle）才能提交。Google Play 要求新应用以应用包而非 **.apk** 文件的形式发布，并会根据应用包为每台设备生成经过优化的 APK。使用 [EAS Build](/build/introduction/) 创建应用包：
+你需要一个生产版本的 **.aab**（Android App Bundle）才能提交。Google Play 要求新应用以应用包而非 **.apk** 文件的形式发布，并会根据应用包为每台设备生成经过优化的 APK。使用 [Expo Build](/build/introduction/) 创建应用包：
 
 <Terminal cmd={['$ eas build --platform android --profile production']} />
 
@@ -83,7 +86,7 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
 
 ## 首次提交
 
-如果这是你的应用首次提交，默认的 `eas submit` 命令可以直接使用，并会在[内部测试轨道](/eas/json/#track)上创建应用的第一个版本。在运行该命令之前，请完成[前提条件](#prerequisites)，确保你的应用已存在于 Google Play Console 中，并且 EAS 拥有一个[Google 服务账号密钥](https://expo.fyi/creating-google-service-account)，可以代表你进行提交。在你完成商店信息和设置任务之前，应用会一直处于 Play Console 的草稿状态；而这些任务是将版本发布到生产环境前必须完成的。
+如果这是应用首次提交，默认的 `eas submit` 命令即可在[内部测试轨道](/eas/json/#track)创建应用的首个版本。运行前请完成[前置条件](#prerequisites)，确保应用已在 Google Play Console 中创建，并为 Expo Submit 提供代你提交所需的 [Google 服务账号密钥](https://expo.fyi/creating-google-service-account)。应用在 Play Console 中保持草稿状态，完成商店详情及设置任务后，才能将版本推广到生产环境。
 
 - **更愿意自行完成首次上传？** 请按照[手动提交指南](/submit/android-manual/)在 Play Console 中创建第一个版本。
 - **想在不发布的情况下上传？** 在 **eas.json** 的提交配置文件中将 [`releaseStatus`](/eas/json/#releasestatus) 设置为 `draft`，然后在 Play Console 中完成版本发布。
@@ -98,15 +101,17 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
 
 ### 一步完成构建和提交
 
-将 `--auto-submit` 传递给 `eas build`，即可自动将完成的构建交给 EAS Submit：
+将 `--auto-submit` 传递给 `eas build`，即可自动将完成的构建交给 Expo Submit：
 
 <Terminal cmd={['$ eas build --platform android --auto-submit']} />
 
 详情请参阅[自动提交](/build/automate-submissions/)。
 
-## 使用 EAS Workflows 自动化
+<a id="automate-with-expo-workflows" />
 
-[EAS Workflows](/eas/workflows/introduction/) 在 EAS 基础设施上运行相同的 `eas submit` 命令，可由 git push 触发，也可以通过 CLI 手动运行。工作流使用您在[先决条件](#prerequisites)中上传的 Google 服务帐号密钥向 Google Play 进行身份验证。
+## 使用 Expo Workflows 自动化
+
+[Expo Workflows](/eas/workflows/introduction/) 在 Expo 基础设施上运行相同的 `eas submit` 命令，可通过 Git 推送触发或从 CLI 手动运行。Workflows 会使用在[前置条件](#prerequisites)中上传的 Google 服务账号密钥向 Google Play 验证身份。
 
 创建一个名为 **.eas/workflows/submit-android.yml** 的工作流文件，内容如下：
 
@@ -140,6 +145,8 @@ jobs:
 
 有关更多模式，请参阅[工作流示例指南](/eas/workflows/examples/introduction/)。
 
+<a id="use-other-cicd-services" />
+
 ## 使用其他 CI/CD 服务
 
 你可以从任何 CI/CD 服务运行 `eas submit`，例如 GitHub Actions、GitLab CI 等：
@@ -147,3 +154,11 @@ jobs:
 <Terminal cmd={['$ eas submit --platform android --profile production']} />
 
 这需要使用[个人访问令牌](/accounts/programmatic-access/#personal-access-tokens)向你的 Expo 账户进行身份验证。在 CI 服务中设置 `EXPO_TOKEN` 环境变量，这样 `eas submit` 就可以以非交互方式运行。
+
+使用 `--non-interactive` 时，`eas submit` 和 `eas build --auto-submit` 无法提示你提供 Google 服务账号密钥。如果提交配置文件未设置 [`serviceAccountKeyPath`](/eas/json/#serviceaccountkeypath)，命令会使用分配给应用的密钥。未分配密钥时，命令会报以下错误。
+
+```text
+Google Service Account Keys cannot be set up in --non-interactive mode.
+```
+
+要修复此问题，请按[前置条件](#prerequisites)中的方法为应用分配密钥。也可以将 `serviceAccountKeyPath` 设为 CI 机器上密钥文件的路径。

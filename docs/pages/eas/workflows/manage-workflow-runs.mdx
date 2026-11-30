@@ -1,0 +1,100 @@
+---
+title: 在 Expo Workflows 中管理工作流运行
+sidebar_title: 管理工作流运行
+description: 了解如何在 Expo Workflows 中查看、取消和重新运行工作流。
+---
+
+import { Terminal } from '~/ui/components/Snippet';
+
+每次触发工作流，Expo Workflows 都会创建一次工作流运行。可以在 Expo 仪表盘中跟踪运行并查看其中的作业。还可以取消进行中的运行，或根据已完成的运行创建一次新的运行。
+
+<a id="workflow-run-statuses" />
+
+## 工作流运行状态
+
+工作流运行处于以下状态之一：
+
+- **新建**：Expo Workflows 已创建运行，等待启动。
+- **排队中**：运行正在 [等待其并发组中的另一次运行](/eas/workflows/syntax/#waiting-and-canceled-runs)。排队时没有作业，启动后才会创建。
+- **运行中**：有一个或多个作业正在运行。
+- **需要操作**：某个作业正在等待手动操作，例如批准。
+- **成功**：所有作业已成功完成。
+- **失败**：至少有一个作业失败。
+- **已取消**：运行在完成前被取消。
+
+成功、失败和已取消均为最终状态。
+
+有关 Expo Services REST API 返回的状态值，参阅 [获取工作流运行](/eas/workflows/rest-api/#get-a-workflow-run)。
+
+<a id="view-a-workflow-run" />
+
+## 查看工作流运行
+
+打开项目的 [工作流页面](https://expo.dev/accounts/[account]/projects/[projectName]/workflows)，并选择一次运行。运行详情会显示每个作业的状态、日志、错误及其生成的输出和产物。
+
+也可以使用 EAS CLI 查看运行。运行 `eas workflow:view` 选择近期运行，或提供工作流运行 ID 查看指定运行。使用 `eas workflow:logs` 查看日志。使用 `eas workflow:status WORKFLOW_RUN_ID --wait` 跟踪运行直至完成。
+
+若要在作业工作器上打开 shell，参阅 [通过 SSH 调试工作流运行](/eas/workflows/debug-with-ssh/)。
+
+<a id="show-the-branch-and-commit-of-a-run-started-from-eas-cli" />
+
+### 显示通过 EAS CLI 启动的运行的分支和提交
+
+默认情况下，`eas workflow:run` 上传本地项目文件，因此运行没有关联分支或提交。仪表盘会显示无分支的运行，按分支筛选时也不会显示它。要显示分支和提交，请先将提交推送到 [与项目关联的 GitHub 仓库](/eas/workflows/get-started/#automate-workflows-with-github-events)。然后同时传入 `--git-branch` 和 `--git-commit-hash`：
+
+<Terminal
+  cmd={[
+    '$ eas workflow:run .eas/workflows/build.yml --git-branch "$(git branch --show-current)" --git-commit-hash "$(git rev-parse HEAD)"',
+  ]}
+/>
+
+仪表盘随后会将运行关联到该分支和提交，按分支筛选时也会列出该运行。未设置 `branch` 或 `channel` 的 `update` 作业会向与 Git 分支同名的 Expo Update 分支发布。即使上传的项目文件与该提交不同，运行仍会使用上传的文件。Expo Workflows 不会向 GitHub 发布提交状态。工作流表达式从 [`github` 上下文](/eas/workflows/environment/#github) 读取分支和提交。
+
+<a id="cancel-a-workflow-run" />
+
+## 取消工作流运行
+
+打开尚未处于最终状态的运行并选择 **取消工作流**。已完成的作业保留其最终状态。Expo Workflows 停止剩余工作，并将运行标记为已取消。
+
+要使用 EAS CLI 取消运行，请运行 `eas workflow:cancel WORKFLOW_RUN_ID`。可传入多个工作流运行 ID。省略 ID 时，可根据提示选择一个或多个运行中或排队中的运行。
+
+<a id="re-run-a-workflow" />
+
+## 重新运行工作流
+
+重新运行会使用原运行的同一工作流版本、项目源代码、事件数据和输入创建新运行。仪表盘会关联相关运行，便于查看各自的结果。只有 Expo 仪表盘支持重新运行工作流。
+
+<a id="re-run-from-failed-jobs" />
+
+### 从失败的作业重新运行
+
+此选项用来处理暂时性故障，已成功的作业可以复用。例如，构建作业成功而依赖该构建的提交作业失败时，新运行会复用构建产物和 `build_id` 输出，再重试提交。
+
+从失败的作业重新运行的步骤如下：
+
+1. 打开失败或已取消的工作流运行。
+2. 选择 **重新运行工作流**，然后选择 **从失败的作业重新运行**。
+3. 确认新运行。
+
+新运行按以下方式处理作业：
+
+- 已成功的作业会复用其结果、输出、日志和产物。
+- 失败的作业会再次运行。
+- 被失败的依赖项阻止的作业会在该依赖项完成后评估。符合依赖和条件要求时会运行。
+- 因 `if` 条件而跳过的作业，如果条件仍为假，就会继续跳过。
+
+重新运行提供两个起点。要从失败处继续，请选择 **从失败的作业重新运行**。要让每个作业再次运行，请选择 **重新运行所有作业**。
+
+<a id="re-run-all-jobs" />
+
+### 重新运行所有作业
+
+选择 **重新运行工作流**，然后选择 **重新运行所有作业**，可创建一个从头执行每个作业的新运行。对于成功的工作流，选择 **重新运行工作流** 即可执行相同操作。
+
+如果失败可能与前面作业的结果有关，或需要重新生成每个作业的输出及产物，请使用此选项。
+
+<a id="re-run-availability" />
+
+### 可以重新运行的条件
+
+只有在 Expo Services 仍保留源代码和产物时，重新运行才能复用它们。如果仪表盘中已无重新运行选项，请使用 `eas workflow:run .eas/workflows/my-workflow.yml` 启动新运行。

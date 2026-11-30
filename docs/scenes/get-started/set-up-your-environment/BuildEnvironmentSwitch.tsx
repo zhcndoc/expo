@@ -55,11 +55,10 @@ export function BuildEnvironmentSwitch() {
         <Switch onChange={onSwitchChange} value={!buildEnv} />{' '}
       </div>
       <div>
-        <HEADLINE>Build with Expo Application Services (EAS)</HEADLINE>
+        <HEADLINE>使用 Expo Services 构建</HEADLINE>
         <CALLOUT theme="secondary">
           {' '}
-          EAS compiles your app in the cloud and produces a build that you can install on your
-          device. Alternatively, you can compile your app on your own computer.
+          Expo Build 在云端编译应用，生成可在设备上安装的构建产物。你也可以在自己的计算机上编译应用。
         </CALLOUT>
       </div>
     </div>

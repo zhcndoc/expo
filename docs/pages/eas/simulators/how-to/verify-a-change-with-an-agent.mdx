@@ -1,0 +1,112 @@
+---
+title: 让 AI 编码智能体在远程模拟器上验证改动
+sidebar_title: 让智能体验证改动
+description: 为 Claude Code、Codex 或 Cursor 等编码智能体提供在 Expo 基础设施上运行的 Android 或 iOS 模拟器，使其能够测试自己的改动并返回截图或录屏。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { RelatedSkills } from '~/ui/components/RelatedSkills';
+import { Terminal } from '~/ui/components/Snippet';
+
+编码智能体可以读取并修改代码。要验证改动是否有效，需要运行应用。Expo Simulators 为智能体提供远程 Android 或 iOS 模拟器。智能体可以安装应用，通过控制工具操作应用，再返回截图、录屏或日志作为证据。
+
+<a id="install-the-expo-simulators-skill" />
+
+## 安装 Expo Simulators 技能
+
+从官方 Expo Simulators 技能开始。安装 [Expo Skills](/skills/)，然后让智能体使用该技能。技能包含经过测试的步骤，用于检查访问权限、选择构建、创建会话、操作设备、收集证据和清理。
+
+<RelatedSkills names={['eas-simulator']} />
+
+让智能体通过技能确定要执行的命令。`simulator:*` 命令尚新。命令失败时，技能会让智能体查看当前的 `--help` 输出。
+
+<a id="write-a-prompt-that-asks-for-evidence" />
+
+## 编写要求提供证据的提示
+
+描述想要的结果及能证明该结果的证据：
+
+| 任务 | 提示示例 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| 验证功能 | 使用 Expo Simulators 在 iOS 上打开应用并测试新的结账流程。返回确认页面的截图。 |
+| 复现缺陷 | 在 Expo Simulators Android 会话中复现议题 412。录制操作步骤，并在完成后停止会话。 |
+| 检查动画 | 在 Expo Simulators 的 iPhone 会话中记录面板转场，并检查各帧是否有可见卡顿。 |
+| 实时迭代 | 在 Expo Simulators 上启动连接到 Metro 的开发构建，修复个人资料页面的布局，并提供预览链接。 |
+
+<a id="what-the-agent-does" />
+
+## 智能体执行的操作
+
+使用技能后，智能体每次都会执行相同的流程：
+
+1. 运行 `eas simulator:availability --json`。如果账户无法使用 Expo Simulators，智能体会告知你，然后使用本地模拟器等本地工作流。
+2. 选择符合目标的构建。对于实时编辑，使用连接到 Metro 的开发构建。对于固定截图，使用与当前源代码匹配的构建产物。
+3. 启动命名会话并确认其状态为 `IN_PROGRESS`。
+4. 安装并打开应用，然后使用 `snapshot -i`、`press` 和 `fill` 等 agent-device 命令。
+5. 用截图记录静态状态，用录屏记录动态效果。
+6. 停止会话并重置 **.env.eas-simulator**。
+
+<a id="give-the-agent-access" />
+
+## 为智能体提供访问权限
+
+智能体需要通过身份验证的 EAS CLI，以及已关联到 Expo Services 的项目：
+
+- 在自己的计算机上运行 `eas login`。
+- 在云端沙盒、CI 作业或后台智能体中，将 `EXPO_TOKEN` 环境变量设为 [Expo 访问令牌](/accounts/programmatic-access/)。这些环境需要通过令牌登录。
+
+确认设置：
+
+<Terminal
+  cmd={[
+    '$ npx --yes eas-cli@latest whoami',
+    '$ npx --yes eas-cli@latest simulator:availability --json',
+  ]}
+/>
+
+`npx --yes eas-cli@latest` 确保智能体使用较新的 EAS CLI。
+
+<a id="watch-the-agent-work" />
+
+## 观看智能体操作
+
+启动命令会输出浏览器预览 URL。在桌面浏览器中打开它，即可在智能体使用模拟器时查看画面。在 Cursor 或 VS Code 中，也可以在 **Simple Browser** 面板打开此 URL。默认情况下，此 URL 要求登录有权访问项目的 Expo 账户，因此请在打开它的浏览器中登录 expo.dev。如果无法在 **Simple Browser** 面板登录，请改用桌面浏览器。
+
+expo.dev 上的会话页面显示 **打开预览** 按钮，点击后会在新标签页中打开浏览器预览。
+
+若要实时查看每项控制操作，请在另一个终端中运行：
+
+<Terminal cmd={['$ eas simulator:events --follow']} />
+
+若要核实智能体所控制的设备，参阅 [确认智能体控制的是远程设备](/eas/simulators/how-it-works/agent-targeting/#confirm-that-the-agent-controls-the-remote-device)。
+
+<a id="set-limits-for-the-agent" />
+
+## 为智能体设置限制
+
+会话会持续运行，直到有人停止它，或达到最长运行时长或空闲时限。在提示中为智能体规定限制，并为每个会话设置最长运行时长：
+
+- 要求智能体在任务完成或失败时停止它创建的每个会话。
+- 除非任务需要更多会话，否则要求智能体同一时间只启动一条会话。
+- 告知智能体使用 `--max-duration-minutes`，避免遗忘的会话一直运行。
+
+参阅 [Expo Simulators 用量、限制和计费](/eas/simulators/reference/usage-and-billing/) 和 [会话生命周期](/eas/simulators/how-it-works/session-lifetime/)。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="哪些智能体可以使用 Expo Simulators？">
+
+任何能够运行 shell 命令的智能体都可以使用 EAS CLI 和 agent-device。Expo 文档包含 [Claude Code](/agents/claude/)、[Codex](/agents/codex/) 和 [Cursor](/agents/cursor/) 的设置指南。
+
+</Collapsible>
+
+<Collapsible summary="智能体需要 Mac 吗？">
+
+模拟器运行在 Expo 基础设施上。智能体可通过 Expo Build 创建构建产物。参阅 [在 Linux 或 Windows 上使用 iOS 模拟器](/eas/simulators/how-to/work-without-a-mac/)。
+
+</Collapsible>
+
+</FAQ>

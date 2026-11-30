@@ -1,0 +1,472 @@
+---
+title: Location (next)
+description: 提供设备位置访问能力的库。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-location/src/next'
+packageName: 'expo-location'
+iconUrl: '/static/images/packages/expo-location.png'
+platforms: ['android', 'ios']
+isNew: true
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { AndroidPermissions, IOSPermissions } from '~/components/plugins/permissions';
+import { Collapsible } from '~/ui/components/Collapsible';
+import { CODE } from '~/ui/components/Text';
+
+> **info** Location API 的 `next` 版本包含在 `expo-location` 库中，可以与上一版 API 同时使用。此 API 处于 beta 阶段，可能随 SDK 版本变化。
+
+`expo-location/next` 可以单次读取设备位置，在应用打开时持续监听位置，以及在后台接收位置。Android 上还可选择位置提供程序。
+
+## 安装
+
+<APIInstallSection />
+
+## 用法
+
+<Collapsible summary="请求精确位置">
+
+默认情况下，权限请求会要求访问精确位置。在 Android 上，这会请求 `ACCESS_COARSE_LOCATION` 和 `ACCESS_FINE_LOCATION` 两项权限。如果用户已经授予大致位置权限，对话框会询问是否改用精确位置。在 iOS 上，如果用户已为应用关闭 **精确位置**，请求还会显示临时完整精度的系统提示。
+
+```tsx
+import { Location, LocationAccuracy } from 'expo-location/next';
+
+async function requestPreciseLocation() {
+  const { granted, accuracy } = await Location.requestForegroundPermissions();
+  if (!granted) {
+    return;
+  }
+  if (accuracy === LocationAccuracy.REDUCED) {
+    // The user declined precise location. Positions are accurate to kilometers, not meters.
+  }
+  const position = await Location.getPosition();
+  if (!position) {
+    return;
+  }
+  const { coordinates, horizontalAccuracy } = position;
+  console.log(coordinates, horizontalAccuracy);
+}
+```
+
+iOS 提示显示默认消息，可以通过配置插件的 `locationFullAccuracyPermission` 选项替换。
+
+</Collapsible>
+
+<Collapsible summary="请求大致位置">
+
+大致位置的精度为公里级。要获取大致位置，请使用 `accuracy: RequestPermissionsAccuracyOption.REDUCED` 请求权限。
+
+在 Android 上，这只会请求 `ACCESS_COARSE_LOCATION`，所以权限对话框只提供大致位置。
+
+在 iOS 上，应用会维持大致位置权限。要让权限对话框默认提供大致位置，请在配置插件中将 `isIosReducedAccuracyByDefault` 设为 `true`。如果应用始终使用大致位置，还应将 `locationFullAccuracyPermission` 设为 `false`，以省略临时完整精度提示中的用途说明：
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "isIosReducedAccuracyByDefault": true,
+          "locationFullAccuracyPermission": false
+        }
+      ]
+    ]
+  }
+}
+```
+
+然后请求降低精度的位置：
+
+```tsx
+import { Location, RequestPermissionsAccuracyOption } from 'expo-location/next';
+
+async function requestApproximateLocation() {
+  const { granted } = await Location.requestForegroundPermissions({
+    accuracy: RequestPermissionsAccuracyOption.REDUCED,
+  });
+  if (!granted) {
+    return;
+  }
+  const position = await Location.getPosition();
+  if (!position) {
+    return;
+  }
+  const { coordinates, horizontalAccuracy } = position;
+  console.log(coordinates, horizontalAccuracy);
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="单次获取位置">
+
+`getPosition` 会返回一次定位结果。如果缓存结果的时间不超过 `maxCachedAge`，则返回该结果。否则最多等待 `timeout` 秒以获取新结果，到期未获取到时使用最近一次已知位置。这两个值以秒为单位。如果关注位置的时效性，请检查 `timestamp`。
+
+当 `timeout` 设为 `0` 时，调用会立即返回最近一次已知位置，无需请求新的定位结果。
+
+```tsx
+import { Location, LocationProfile } from 'expo-location/next';
+
+async function getFreshPosition() {
+  const position = await Location.getPosition({
+    maxCachedAge: 30,
+    timeout: 15,
+    profile: LocationProfile.DEFAULT,
+  });
+  if (!position) {
+    console.log('No location available');
+    return null;
+  }
+  const ageSeconds = (Date.now() - position.timestamp) / 1000;
+  if (ageSeconds > 30) {
+    console.log(`Fell back to a fix from ${Math.round(ageSeconds)} seconds ago`);
+  }
+  return position;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="查找当前位置对应的地址">
+
+使用 `reverseGeocode` 将设备坐标转换为地址。通过 `locale` 指定返回地址的语言。在 Android 上，设备必须具有地理编码后端，由 Google Play 服务提供。
+
+```tsx
+import { Location } from 'expo-location/next';
+
+async function getCurrentAddress() {
+  const { granted } = await Location.requestForegroundPermissions();
+  if (!granted) {
+    return null;
+  }
+  const position = await Location.getPosition();
+  if (!position) {
+    return null;
+  }
+  const [address] = await Location.reverseGeocode(position.coordinates, {
+    locale: 'en-US',
+  });
+  return address?.formattedAddress ?? null;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="处理权限被拒绝的情况">
+
+用户拒绝权限后，`canAskAgain` 表示系统是否会再次显示对话框。如果值为 `false`，用户只能从系统设置授予权限，请引导用户前往该页面。
+
+```tsx
+import { Location } from 'expo-location/next';
+import { Linking } from 'react-native';
+
+async function ensureForegroundPermission() {
+  const permission = await Location.requestForegroundPermissions();
+  if (permission.granted) {
+    return true;
+  }
+  if (!permission.canAskAgain) {
+    await Linking.openSettings();
+  }
+  return false;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="请求后台权限">
+
+在 Android 上，获取后台权限之前须先取得前台权限。未授予前台权限时，请求会抛出异常。在后台接收位置还需要在 Android 上声明后台权限，并在 iOS 上启用相应的后台模式。请在配置插件中同时启用这两项：
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ]
+    ]
+  }
+}
+```
+
+在 Android 11 及更高版本上，系统会打开应用设置页面。用户返回应用时，请求会完成。
+
+`isAndroidBackgroundLocationEnabled` 添加五项权限：`ACCESS_BACKGROUND_LOCATION`、`RECEIVE_BOOT_COMPLETED`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_LOCATION` 和 `POST_NOTIFICATIONS`。最后三项用于位置前台服务。如需省略，请将 `isAndroidForegroundServiceEnabled` 设为 `false`。
+
+在 iOS 上，请求会显示 **更改为始终允许** 对话框。选择 **仅在使用期间保留** 时，由于前台权限仍有效，请求会返回 `status: "denied"` 和 `scope: "whenInUse"`。
+
+```tsx
+import { Location, LocationScope } from 'expo-location/next';
+
+async function requestBackgroundPermission() {
+  const { granted } = await Location.requestForegroundPermissions();
+  if (!granted) {
+    return false;
+  }
+  const { scope } = await Location.requestBackgroundPermissions();
+  return scope === LocationScope.ALWAYS;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="在页面上显示实时位置">
+
+`watchPosition` 返回用于管理原生监听器的句柄。页面失去焦点时暂停监听，页面恢复焦点时继续监听，页面卸载时释放监听器。页面失去焦点后，在其他标签页、新推入的页面或模态框后仍保持挂载。在 Android 上，应用进入后台时，除非有位置前台服务正在运行，监听器也会自动暂停。
+
+```tsx
+import { Location, LocationProfile, PositionWatchHandle } from 'expo-location/next';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef } from 'react';
+
+export default function LiveMapScreen() {
+  const watcher = useRef<PositionWatchHandle | null>(null);
+
+  useEffect(() => {
+    watcher.current = Location.watchPosition({
+      profile: LocationProfile.OTHER_NAVIGATION,
+      onPosition: position => console.log(position.coordinates),
+      onError: error => console.warn(error.message),
+    });
+    return () => {
+      watcher.current?.dispose();
+      watcher.current = null;
+    };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      watcher.current?.resume();
+      return () => watcher.current?.pause();
+    }, [])
+  );
+
+  return null;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="处理定位服务关闭的情况">
+
+定位服务由设备级开关控制，独立于应用权限。关闭服务时，所有应用都无法取得设备位置。在 Android 上，`enableLocationServices` 会请求用户开启服务。Google Play 服务会显示应用内提示，Android 提供程序会打开系统设置。两者都需要应用处于前台并具有当前 Activity。在 iOS 上，仅用户可通过“设置”开启定位服务。
+
+```tsx
+import { Location } from 'expo-location/next';
+import { Alert, Platform } from 'react-native';
+
+async function ensureLocationServices() {
+  if (Location.hasLocationServicesEnabled()) {
+    return true;
+  }
+  if (Platform.OS === 'android') {
+    return Location.enableLocationServices();
+  }
+  Alert.alert(
+    'Location Services are off',
+    'Turn them on in Settings > Privacy & Security > Location Services.'
+  );
+  return false;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="在后台接收位置">
+
+要在应用处于后台时接收位置，请在模块顶层使用 `defineLocationTask` 定义任务，再使用 `LocationUpdatesHandle` 开始接收位置。这需要 `expo-task-manager` 和后台权限，在 Android 上需要声明 `ACCESS_BACKGROUND_LOCATION` 和 `RECEIVE_BOOT_COMPLETED`，在 iOS 上需要启用 `location` 后台模式。请在配置插件中为两个平台启用所需配置：
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ]
+    ]
+  }
+}
+```
+
+应用进程结束后仍会收到位置数据。系统会在后台启动应用并传递数据。应用在后台时，Android 每小时只传递几次位置数据。
+
+```ts locationTask.ts
+import { defineLocationTask } from 'expo-location/next';
+
+defineLocationTask({
+  onPosition: position => {
+    console.log('Background position', position.coordinates);
+  },
+  onError: error => {
+    console.warn('Background updates failed', error.message);
+  },
+});
+```
+
+从根布局导入该模块，使任务在每次启动时都存在，包括系统终止应用后的重新启动：
+
+```tsx app/_layout.tsx
+import '../locationTask';
+```
+
+然后从页面控制位置数据的接收：
+
+```tsx app/index.tsx
+import {
+  Location,
+  LocationProfile,
+  LocationScope,
+  LocationUpdatesHandle,
+} from 'expo-location/next';
+import { useEffect, useState } from 'react';
+import { Button, View } from 'react-native';
+
+const locationUpdates = new LocationUpdatesHandle().withProfile(LocationProfile.LOW_POWER);
+
+export default function TrackingScreen() {
+  const [isTracking, setIsTracking] = useState(false);
+
+  useEffect(() => {
+    locationUpdates.hasStarted().then(setIsTracking);
+  }, []);
+
+  async function start() {
+    const foreground = await Location.requestForegroundPermissions();
+    if (!foreground.granted) {
+      return;
+    }
+    const { scope } = await Location.requestBackgroundPermissions();
+    if (scope !== LocationScope.ALWAYS) {
+      return;
+    }
+    await locationUpdates.start();
+    setIsTracking(true);
+  }
+
+  async function stop() {
+    await locationUpdates.stop();
+    setIsTracking(false);
+  }
+
+  return (
+    <View>
+      <Button
+        title={isTracking ? 'Stop tracking' : 'Start tracking'}
+        onPress={isTracking ? stop : start}
+      />
+    </View>
+  );
+}
+```
+
+在 Android 上，同一配置在后台任务和监听器中的行为有所不同。`LOW_POWER` 会延长定位间隔、批量提供位置数据，并跳过与上次位置接近的定位结果。因此设备保持静止时可能没有新结果。`AUTOMOTIVE_NAVIGATION` 会按系统允许的最高频率提供位置数据，关闭批处理和距离过滤。
+
+两端默认使用同一任务名，因此可以省略名称。如需同时运行多个任务，请分别命名，并将相应的名称同时传给 `defineLocationTask` 和 `LocationUpdatesHandle` 构造函数。
+
+</Collapsible>
+
+<Collapsible summary="启动后台会话">
+
+在 Android 8 及更高版本上，应用进入后台后监听器会停止，位置任务也很少触发。如果需要在后台持续获取位置，请使用 `ensureBackgroundSessionStarted` 启动后台会话。
+会话作为带通知的位置前台服务运行。只能在应用处于前台时启动。会话需要 `FOREGROUND_SERVICE` 和 `FOREGROUND_SERVICE_LOCATION` 权限，因此请在配置插件中将 `isAndroidForegroundServiceEnabled` 设为 `true`。
+
+`ensureBackgroundSessionStarted` 会持久化传入的配置。该配置存在时，应用每次进入前台都会由模块重启后台会话，包括应用关闭后重新打开时。
+
+```tsx
+import { Location } from 'expo-location/next';
+import { Platform } from 'react-native';
+
+async function startTracking() {
+  if (Platform.OS !== 'android') {
+    return;
+  }
+  const { granted } = await Location.requestForegroundPermissions();
+  if (!granted) {
+    return;
+  }
+  await Location.requestNotificationPermissions();
+  await Location.ensureBackgroundSessionStarted({
+    notificationTitle: 'Tracking your route',
+    notificationBody: 'Tap to return to the app',
+  });
+}
+
+async function stopTracking() {
+  if (Platform.OS !== 'android') {
+    return;
+  }
+  await Location.stopBackgroundSession();
+}
+```
+
+如果不再需要后台会话，请使用 `stopBackgroundSession` 手动停止会话。
+
+</Collapsible>
+
+## 接口
+
+```js
+import { Location } from 'expo-location/next';
+```
+
+<APISection packageName="expo-location-next" />
+
+## 权限
+
+### Android
+
+安装 `expo-location` 会添加 `ACCESS_COARSE_LOCATION` 和 `ACCESS_FINE_LOCATION`。
+
+当 `isAndroidBackgroundLocationEnabled` 为 `true` 时，配置插件会添加其余权限。在新的构建中启用 `ACCESS_BACKGROUND_LOCATION` 或位置前台服务时，需要提交应用以供审核。请参阅 Google Play 对 [后台位置权限](https://support.google.com/googleplay/android-developer/answer/9799150) 和 [前台服务](https://support.google.com/googleplay/android-developer/answer/13392821) 的要求。
+
+<AndroidPermissions
+  permissions={[
+    'ACCESS_COARSE_LOCATION',
+    'ACCESS_FINE_LOCATION',
+    'ACCESS_BACKGROUND_LOCATION',
+    'RECEIVE_BOOT_COMPLETED',
+    { name: 'FOREGROUND_SERVICE', explanation: undefined },
+    { name: 'FOREGROUND_SERVICE_LOCATION', explanation: undefined },
+    'POST_NOTIFICATIONS',
+  ]}
+/>
+
+### iOS
+
+该库使用以下 **Info.plist** 键。配置插件会为除 `NSLocationDefaultAccuracyReduced` 以外的每项写入默认值。
+
+<IOSPermissions
+  permissions={[
+    'NSLocationWhenInUseUsageDescription',
+    'NSLocationAlwaysAndWhenInUseUsageDescription',
+    {
+      name: 'NSLocationTemporaryUsageDescriptionDictionary',
+      description: (
+        <>
+          应用请求临时完整精度时显示的用途说明字典。{' '}
+          <CODE>expo-location/next</CODE> 使用 <CODE>ExpoLocationFullAccuracy</CODE> 键，
+          由 <CODE>locationFullAccuracyPermission</CODE> 插件选项写入。
+        </>
+      ),
+    },
+    {
+      name: 'NSLocationDefaultAccuracyReduced',
+      description: (
+        <>
+          一个布尔值，使权限对话框默认提供大致位置。
+          通过 <CODE>isIosReducedAccuracyByDefault</CODE> 插件选项设置。
+        </>
+      ),
+    },
+  ]}
+/>

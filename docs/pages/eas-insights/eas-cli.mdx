@@ -1,13 +1,13 @@
 ---
-title: 使用 EAS CLI 查询 EAS Insights
+title: 使用 EAS CLI 查询 Expo Insights
 sidebar_title: EAS CLI
-description: 使用 eas workflow:insights 命令从终端查询 EAS Workflows 和 Maestro insights。
+description: 使用 eas workflow:insights 命令从终端查询 Expo Workflows 和 Maestro insights。
 ---
 
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 
-[Workflows](/eas-insights/workflows/) 和 [Maestro](/eas-insights/maestro/) 标签页在 EAS Insights 中显示的指标，也可以从终端获取。使用 `eas workflow:insights` 命令检查运行状况、找出不稳定的流程，并将数据纳入你自己的报告。
+[Workflows](/eas-insights/workflows/) 和 [Maestro](/eas-insights/maestro/) 标签页在 Expo Insights 中显示的指标，也可以从终端获取。使用 `eas workflow:insights` 命令检查运行状况、找出不稳定的流程，并将数据纳入你自己的报告。
 
 有关更新和通道用量，请参阅 EAS CLI 参考中的 [`eas update:insights`](/eas/cli/#eas-update-insights-groupid) 和 [`eas channel:insights`](/eas/cli/#eas-channel-insights)。
 
@@ -27,8 +27,8 @@ import { Terminal } from '~/ui/components/Snippet';
     />
 
   </Requirement>
-  <Requirement title="运行 EAS Workflows 的项目">
-    按照[开始使用 EAS Workflows](/eas/workflows/get-started/)中的说明操作。若要查看 Maestro 洞察信息，项目还需要包含一个带有 [`maestro` job](/eas/workflows/pre-packaged-jobs/#maestro) 的工作流。
+  <Requirement title="运行 Expo Workflows 的项目">
+    按照[开始使用 Expo Workflows](/eas/workflows/get-started/)中的说明操作。若要查看 Maestro 洞察信息，项目还需要包含一个带有 [`maestro` job](/eas/workflows/pre-packaged-jobs/#maestro) 的工作流。
     随着工作流运行，结果会自动显示。
   </Requirement>
   <Requirement title="从项目目录对 EAS CLI 进行身份验证">
@@ -39,7 +39,7 @@ import { Terminal } from '~/ui/components/Snippet';
 
 ## 套餐与回溯时长限制
 
-Production 和 Enterprise 套餐提供 Workflows 和 Maestro 洞察信息。有关各套餐包含的内容，请参阅 [EAS 定价](https://expo.dev/pricing)。
+Workflows 和 Maestro 洞察功能适用于 Production 和 Enterprise 套餐。参阅 [Expo 定价](https://expo.dev/pricing)，了解各套餐包含的内容。
 
 每种套餐还会限制时间范围最早可以追溯到何时：
 
@@ -52,7 +52,7 @@ Production 和 Enterprise 套餐提供 Workflows 和 Maestro 洞察信息。有�
 
 | 命令                            | 显示内容                                                                   |
 | ------------------------------- | -------------------------------------------------------------------------- |
-| `eas workflow:insights`         | 运行次数、成功率和各工作流趋势                                             |
+| `eas workflow:insights` | 运行次数、成功率、运行时长和各工作流趋势 |
 | `eas workflow:insights:maestro` | Maestro 流程的通过率和不稳定率，或单个流程的历史记录                       |
 
 这两条命令都支持以下标志：
@@ -97,11 +97,11 @@ Production 和 Enterprise 套餐提供 Workflows 和 Maestro 洞察信息。有�
 
 输出分为三部分：
 
-- **概览**：运行总数、成功率、活跃工作流和失败运行数，每项均显示相较上一周期的变化。
+- **概览**：运行总数、成功率、活跃工作流、失败运行数、平均运行时长以及 P75（第 75 百分位）运行时长。每项指标都展示与上一时间段相比的变化。运行时长从创建到完成计算，包含等待运行器或审批的时间。统计会排除已取消的运行。如果该时间段没有其他已完成的运行，则显示 `n/a`。
 - **运行次数随时间变化**：每个周期的运行总数、成功、失败和取消次数。周期为完整的 UTC 时间间隔，其粒度取决于时间范围的长度。表格仅列出有运行的周期，并会在标题中说明是否省略了部分周期。如果范围内没有运行，则不会显示此表格。
-- **工作流**：时间范围内运行次数最多的工作流，以及它们的运行次数、成功率和上次运行时间。**Workflow** 列显示文件名，因此你可以直接将表格中的值传给 `--workflow`。
+- **工作流**：列出指定时间范围内运行次数最多的工作流，以及各自的运行次数、成功率、平均和 P75 运行时长与最近一次运行。**工作流** 列显示文件名，因此可将该列的值直接传给 `--workflow`。
 
-使用 `--json` 时，这些部分对应 `overview`、`runsOverTime` 和 `workflows` 键；设置筛选条件时，还会包含 `project`、`timespan` 和 `filters`。每个概览指标都是包含 `current` 和 `previous` 值的对象。`runsOverTime` 是一个包含 `granularity` 和 `buckets` 数组的对象；该数组会保留每个周期，包括表格省略的空周期。`workflows` 中的每个条目都包含工作流文件中的 `name` 以及对应的 `fileName`，而 `hasMoreWorkflows` 会告知你表格是否因 `--limit` 而被截断。
+使用 `--json` 时，这些部分分别对应 `overview`、`runsOverTime` 和 `workflows`，同时还会有 `project`、`timespan`，以及设置了筛选条件时的 `filters`。概览中的每项指标都是包含 `current` 和 `previous` 值的对象。时长以毫秒计，分别为 `avgDurationMs` 和 `p75DurationMs`，出现在 `overview` 和 `workflows` 的每项中。表中显示为 `n/a` 的时长在 JSON 中为 null，输出会省略值为 null 的键。请在读取时提供备用值，例如 `jq '.overview.p75DurationMs.current // "n/a"'`。`runsOverTime` 是一个具有 `granularity` 和 `buckets` 数组的对象，涵盖所有时间段，包括表中省略的空时间段。`workflows` 中的每一项都包含工作流文件中的 `name` 以及 `fileName`，`hasMoreWorkflows` 则表示 `--limit` 是否截断了表格。
 
 ## `eas workflow:insights:maestro`
 
@@ -118,6 +118,9 @@ Production 和 Enterprise 套餐提供 Workflows 和 Maestro 洞察信息。有�
     '# Only failed runs of flows tagged smoke',
     '$ eas workflow:insights:maestro --status FAILED --tag smoke',
     '',
+    '# Only flows that ran on Android',
+    '$ eas workflow:insights:maestro --platform android',
+    '',
     '# The history of one flow, by its path in the repository',
     '$ eas workflow:insights:maestro --flow .maestro/login.yml --days 30',
   ]}
@@ -125,6 +128,7 @@ Production 和 Enterprise 套餐提供 Workflows 和 Maestro 洞察信息。有�
 
 命令标志：
 
+- `--platform <platform>`：仅包含指定平台上的流程运行。取值为 `android` 或 `ios`。要包含两个平台，请重复使用此标志。未记录平台的运行显示为 **未知**，包括开始跟踪平台前的运行和由自定义作业运行的流程。使用此标志时会排除这些运行，也适用于 `--flow`。
 - `--status <status>`：仅包含此状态的流程运行。可选值为 `PASSED`、`FLAKY` 或 `FAILED`，其中 `PASSED` 表示首次尝试即通过。若要指定多个状态，请重复此标志。
 - `--tag <tag>`：仅包含带有此标签的流程运行。若要指定多个标签，请重复此标志。
 - `--search <text>`：仅列出路径包含此文本的流程。此筛选条件仅缩小流程表格的范围，因此概览仍会涵盖其他筛选条件匹配的所有流程。
@@ -132,7 +136,9 @@ Production 和 Enterprise 套餐提供 Workflows 和 Maestro 洞察信息。有�
 - `--sort-direction <direction>`：`desc`（默认值）或 `asc`。
 - `--flow <path>`：显示单个流程的历史记录，而不是概览。使用 **Flow** 列中的确切路径，且不能与 `--status`、`--tag`、`--search`、`--sort` 或 `--sort-direction` 同时使用。
 
-概览显示 Maestro 运行次数、通过率、不稳定流程数和平均时长，每项均显示相较上一周期的变化。不稳定运行也计为通过，因此流程可能在通过率较高的同时仍有非零的不稳定率。概览下方的运行次数随时间变化部分使用与 `eas workflow:insights` 相同的时间分桶。流程表格列出各流程及其运行次数、通过率、失败次数和不稳定率。表格还会显示 P90（第 90 百分位）时长、上次运行时间和上次运行状态。使用 `--json` 时，这些内容对应 `totals`、`runsOverTime` 和 `flows` 键。`totalFlows` 和 `hasMoreFlows` 会告知匹配的流程数量，以及表格是否因 `--limit` 而被截断。
+概览显示 Maestro 运行数、通过率、不稳定流程和平均时长，均包含与上一时间段相比的变化。不稳定运行计为通过，因此某个流程可能同时有较高的通过率和非零的不稳定率。随后的 **按平台** 部分显示各平台（Android、iOS 或未知）的运行次数和不同流程数，也会与上一时间段作比较。概览下方按时间展示的运行采用与 `eas workflow:insights` 相同的时间分组。流程表列出每个流程及其运行次数、通过率、失败次数和不稳定率，还显示 P90（第 90 百分位）时长、最近一次运行及其状态。
+
+使用 `--json` 时，这些部分为 `totals`、`runsOverTime` 和 `flows`。平台明细为 `totals.platforms` 数组。每项包含 `platform`（`ANDROID` 或 `IOS`，未知时省略）、`totalRuns` 和 `distinctFlows`。`totalFlows` 和 `hasMoreFlows` 分别表示匹配的流程数量，以及 `--limit` 是否截断了表格。
 
 使用 `--flow` 时，输出会先显示该流程的运行次数、通过率、不稳定运行次数和 P90 时长。然后会列出该流程随时间变化的运行情况、最常见的五种错误模式，以及最近的运行记录。`--limit` 适用于最近的运行记录。使用 `--json` 时，请查找 `totals`、`errorPatterns` 和 `recentRuns` 键，以及 `totalRecentRuns` 和 `hasMoreRecentRuns`。
 

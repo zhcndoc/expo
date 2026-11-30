@@ -1,0 +1,363 @@
+---
+title: Expo Simulators CLI 参考
+sidebar_title: CLI
+description: 实验性 eas simulator 命令参考，涵盖远程模拟器会话的创建、查看、监控、控制、列出、网络流量路由和停止操作。
+---
+
+import { Terminal } from '~/ui/components/Snippet';
+import { Tab, Tabs } from '~/ui/components/Tabs';
+
+`simulator:*` 命令目前处于实验阶段。运行前，请安装或更新 [EAS CLI](/eas/cli/)：
+
+<Terminal cmd={['$ eas simulator:start --help']} />
+
+`--help` 标志会显示 `simulator:start` 的可用选项。
+
+启动命令也可写为 `eas simulator`、`eas sim:start` 或隐藏别名 `eas sim`。其他命令有相应的 `eas sim:*` 别名，例如 `eas sim:list` 和 `eas sim:stop`。
+
+也可以通过 [Expo Simulators REST API](/eas/simulators/reference/rest-api/) 直接管理会话。
+
+## 命令
+
+| 命令                                               | 用途                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------ |
+| [`simulator:availability`](#simulatoravailability) | 检查当前项目的账户是否可以使用 Expo Simulators |
+| [`simulator:start`](#simulatorstart)               | 创建会话并等待其控制器配置              |
+| [`simulator`](#simulatorstart) | 与 `simulator:start` 相同 |
+| [`simulator:control`](#simulatorcontrol) | 在运行中的 iOS 会话上执行受支持的设备操作 |
+| [`simulator:exec`](#simulatorexec)                 | 在加载 **.env.eas-simulator** 的情况下运行另一个命令 |
+| [`simulator:events`](#simulatorevents)             | 显示已记录的活动，或跟踪运行中会话的活动    |
+| [`simulator:logs`](#simulatorlogs) | 显示 iOS 会话的应用日志，或在会话停止后下载 |
+| [`simulator:egress`](#simulatoregress) | 为使用 `--egress local` 启动的会话运行本地出站访问客户端 |
+| [`simulator:get`](#simulatorget)                   | 获取状态、连接详细信息、仪表板 URL、时间戳和构建产物 |
+| [`simulator:list`](#simulatorlist)                 | 列出并筛选当前项目的会话                  |
+| [`simulator:stop`](#simulatorstop)                 | 停止会话                                  |
+
+## `simulator:availability`
+
+<Terminal cmd={['$ eas simulator:availability --json']} />
+
+`--json` 是可选标志。它为智能体和自动化输出稳定的机器可读结果。省略时输出人类可读内容。JSON 对象包含 `available` 和 `accountName`。账户没有访问权限时还会包含 `billingUrl`，即账户的账单页面 URL。此命令不会创建会话或消耗模拟器用量。
+
+## `simulator:start`
+
+会话类型决定 Expo Simulators 为远程设备预配哪个接口。每种类型都包含浏览器预览。选择 agent-device、Argent 或 Appium 可以进行程序化控制。选择 `web-preview-only` 则获得浏览器预览和 iOS 直接控制功能：
+
+<Tabs>
+
+<Tab label="agent-device">
+
+使用 [agent-device](/agents/agent-device/) 执行基于无障碍功能的设备操作和应用安装。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --name "Checkout flow screenshots" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+<Tab label="Argent">
+
+使用 [Argent](/agents/argent/) 通过会话运行其远程设备工具。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type argent --name "Checkout flow screenshots" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+<Tab label="Appium">
+
+如果要连接现有的 Appium 客户端或测试套件，请使用 Appium。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type appium --name "Checkout flow tests" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+<Tab label="仅浏览器预览">
+
+使用浏览器预览，无需预配程序化控制工具。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform ios --type web-preview-only --name "Design review" --non-interactive',
+  ]}
+/>
+
+</Tab>
+
+</Tabs>
+
+重要标志：
+
+| 标志                        | 描述                                                                                                                                                                    |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-p, --platform`            | `android` 或 `ios`。在非交互模式下为必填项；在交互式终端中会提示输入                                                                                  |
+| `--name`                    | 人类可读的会话名称，会显示在 `simulator:list`、`simulator:get` 和 expo.dev 中                                                                                           |
+| `--tag` | 为会话分组的标签，例如每个应用变体一个标签。需要多个标签时重复传入。以小写保存 |
+| `--device` | Android 虚拟设备硬件配置，或 iOS 模拟器的名称或唯一设备标识符（UDID）。省略时由运行器选择设备 |
+| `--system-image` | Android SDK 系统镜像包，例如 `system-images;android-35-ext15;google_apis_playstore;x86_64`。仅限 Android。值包含分号，需要用引号括起来。省略时使用运行器的默认镜像。参阅 [设备](/eas/simulators/reference/devices/) |
+| `--build-id`                | 在会话就绪前安装并启动的 Expo Build                                                                                                                    |
+| `--build-fingerprint` | Expo Build 构建的指纹哈希。安装具有此指纹、已完成且模拟器可以安装的最新构建产物 |
+| `--application-archive-url` | 在会话就绪前下载、安装并启动的应用归档                                                                                               |
+| `--expo-go`                 | 安装并启动与当前项目 Expo SDK 版本匹配的 Expo Go                                                                                             |
+| `--sdk-version`             | 用于选择 Expo Go 的 Expo SDK 版本。仅在使用 `--expo-go` 时有效；默认为当前项目的 SDK 版本                                                                              |
+| `--launch-arg`              | 应用启动时传递给已安装应用的参数。多个参数需重复使用该标志                                                                                  |
+| `--open-url`                | 启动后在已安装应用中打开的 Expo 或开发客户端 URL                                                                                                       |
+| `--type` | 会话类型。默认为 `agent-device`。每种类型都包含浏览器预览。使用 `agent-device`、`appium` 或 `argent` 可进行程序化控制，使用 `web-preview-only` 仅提供浏览器预览 |
+| `--public-link` | 输出包含预览令牌的公开浏览器预览链接，预览中的 **分享** 也会复制此链接。任何获得链接的人都可以查看模拟器，在 iOS 上还可控制设备。省略时，预览链接要求登录有项目访问权限的 Expo 账户。参阅 [浏览器预览链接](#browser-preview-links) |
+| `--frame-ancestor` | 可以在 iframe 中嵌入浏览器预览的网页来源，例如 `https://app.example.com` 或 `https://*.example.com`。可重复传入，最多 10 个来源。也会输出带预览令牌的预览主机 URL。参阅 [在自己的网页上显示 Expo Simulators 会话](/eas/simulators/how-to/embed-a-session/) |
+| `--cors-origin` | 可以调用预览主机 API 的网页来源，例如使用 `@expo/hub-client` 渲染设备画面的网页。规则与 `--frame-ancestor` 相同。也会输出带预览令牌的预览主机 URL |
+| `--package-version`         | 控制器软件包版本。默认为服务的最新版本                                                                                                           |
+| `--max-duration-minutes` | 自动停止会话的时长，最高为付费套餐限制的 115 分钟。默认为 115 分钟 |
+| `--egress` | `local` 将设备网络流量经此计算机发出。在 Android 上包括模拟器的所有 TCP 流量。在 iOS 上包括遵从系统代理或代理环境变量的 HTTP(S) 和 WebSocket 流量，例如 gRPC 和 libcurl。参阅 [Expo Simulators 中的网络流量与本地出站访问](/eas/simulators/how-it-works/network-inspection/) |
+| `--egress-allow` | 模拟器可通过本地出站访问连接的本机或本地网络上的精确 `host:port`，例如 `localhost:3000`。需要多个目的地时重复传入。须与 `--egress local` 同时使用 |
+| `--network-capture` | 将 iOS 设备上应用的 HTTP(S) 流量记录为 HTTP Archive（HAR）。仅限 iOS。与 `--egress local` 互斥。参阅 [记录网络流量](/eas/simulators/how-it-works/network-inspection/#record-network-traffic) |
+| `--network-capture-field` | 记录中额外保留的内容，可选 `header`、`query`、`request-body` 或 `response-body`。可重复传入，或传入用逗号分隔的列表。须与 `--network-capture` 同时使用 |
+| `--max-idle-time-minutes` | 会话持续无活动达到指定分钟数时停止。省略时会话会运行到最长时长。Android 的 `web-preview-only` 会话不支持此标志 |
+| `--out-config-type` | `dotenv`（默认）会写入 **.env.eas-simulator**，`env` 会输出 shell 导出语句 |
+| `--[no-]force`              | 当环境中已存在会话 ID 时，是否创建新会话。默认为 `true`                                                                        |
+| `--non-interactive`         | 会话就绪后返回，而不是保持连接                                                                                                                  |
+| `--json`                    | 输出机器可读内容，并启用非交互模式                                                                                                                   |
+
+`--build-id`、`--build-fingerprint`、`--application-archive-url` 和 `--expo-go` 是互斥的应用来源。`--launch-arg` 和 `--open-url` 需要其中一个应用来源，因为启动命令需要有已安装的应用才能启动。
+
+即使传入 `--json`，默认的 `dotenv` 输出仍会写入配置。要省略文件，请使用 `--out-config-type env`。`env` 输出省略 `EAS_SIMULATOR_SESSION_ID`，因此请为 `simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs` 和 `simulator:control` 传入 `--id <session-id>`。
+
+常见 JSON 输出字段的格式如下。`remoteConfig` 中的字段取决于所选控制器：
+
+```json
+{
+  "id": "<session-id>",
+  "name": "Checkout flow screenshots",
+  "type": "<controller-type>",
+  "deviceRunSessionUrl": "https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>",
+  "remoteConfig": {
+    "<controller-specific-key>": "<value>"
+  }
+}
+```
+
+`remoteConfig` 包含控制工具凭据，请作为机密信息保管。浏览器预览链接为 `remoteConfig.webPreviewUrl`。对于 `web-preview-only` 会话，则为 `remoteConfig.previewUrl`。
+
+<a id="browser-preview-links" />
+
+### 浏览器预览链接
+
+EAS CLI 默认输出私有浏览器预览链接。只有登录有项目查看权限的 Expo 账户的人员才能打开：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>/preview
+```
+
+使用 `--public-link` 时，EAS CLI 会输出包含预览令牌的公开链接，并显示警告。任何持有公开链接的人都能查看模拟器，无需登录 Expo。在 iOS 上还可以控制设备。
+
+| `--json` 字段 | 私有链接（默认） | 公开链接（`--public-link`） |
+| --------------------------------------------------------- | ----------------------- | -------------------------------------------- |
+| `remoteConfig.webPreviewUrl` 或 `remoteConfig.previewUrl` | 私有链接 | 包含预览令牌的公开链接 |
+| `remoteConfig.previewApiUrl` | 省略 | 带预览令牌的预览主机 URL |
+
+使用 `--frame-ancestor` 或 `--cors-origin` 时，即使会话使用私有链接，`remoteConfig.previewApiUrl` 也会包含带预览令牌的预览主机 URL。终端也会显示该 URL 和警告。受允许来源的网页使用此 URL 显示会话。参阅 [在自己的网页上显示 Expo Simulators 会话](/eas/simulators/how-to/embed-a-session/)。
+
+Expo Simulators 会随会话保存 `--public-link` 设置，`simulator:get` 会根据保存的设置输出相应链接。`simulator:get` 会省略使用私有链接的会话的 `previewApiUrl`，即使会话使用 `--frame-ancestor` 或 `--cors-origin` 启动。参阅 [Expo Simulators 安全模型](/eas/simulators/how-it-works/security-model/#the-browser-preview)。
+
+### 交互式和非交互式行为
+
+省略 `--non-interactive` 和 `--json` 时，启动命令会在交互式终端中保持连接，并轮询会话。按一次 <kbd>Ctrl</kbd> + <kbd>C</kbd> 即可停止会话。EAS CLI 确认会话结束后会重置 **.env.eas-simulator**。设置了 `CI` 或标准输入不是终端时（例如智能体 shell 中），命令默认以非交互模式运行。
+
+使用 `--non-interactive` 或 `--json` 时，控制器就绪后命令会返回。你必须单独停止会话。
+
+## `simulator:control`
+
+在运行中的 iOS 会话上查看可直接执行的操作，然后从目录中选取一项运行：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:control --id <session-id> --json',
+    '$ eas simulator:control appearance.set dark --id <session-id>',
+    '$ eas simulator:control screenshot.capture --output ./screen.png --id <session-id>',
+  ]}
+/>
+
+此命令使用会话的预览服务器，支持私有链接。它适用于 iOS 会话，包括 `web-preview-only`。Android 会话请使用控制工具。省略操作可列出可用操作，操作名和参数取决于会话中运行的 serve-sim 版本。
+
+`--id` 用于选择会话。省略时，命令会从 **.env.eas-simulator** 或 shell 环境中读取 ID。`--output` 将返回的文件保存到计算机。`--json` 以 JSON 返回目录或操作结果，同时启用非交互模式。
+
+关于会话选择和操作查询，参阅 [使用 EAS CLI 控制远程 iOS 模拟器](/eas/simulators/how-to/control-with-eas-cli/)。
+
+## `simulator:exec`
+
+`simulator:exec` 与控制器无关。它会从 **.env.eas-simulator** 加载活动会话的连接变量，然后启动后续的命令及参数。
+
+请使用会话启动时所选控制器对应的命令模式：
+
+<Tabs>
+
+<Tab label="agent-device">
+
+<Terminal cmd={['$ eas simulator:exec npx agent-device@latest <command> [args...]']} />
+
+</Tab>
+
+<Tab label="Argent">
+
+<Terminal cmd={['$ eas simulator:exec argent run <tool> [args...]']} />
+
+</Tab>
+
+<Tab label="Appium">
+
+<Terminal cmd={['$ eas simulator:exec <appium-client> [args...]']} />
+
+</Tab>
+
+</Tabs>
+
+`simulator:exec` 只提供活动会话的连接环境，然后运行后续命令。可用操作及参数语法由 [agent-device](/agents/agent-device/)、[Argent](/agents/argent/) 或 Appium 客户端决定。使用 Appium 时，`simulator:exec` 为客户端设置 `APPIUM_URL` 和 `APPIUM_CAPS`。
+
+## `simulator:events`
+
+显示 **.env.eas-simulator** 所引用会话的活动快照：
+
+<Terminal cmd={['$ eas simulator:events']} />
+
+传入会话 ID 以检查其他会话：
+
+<Terminal cmd={['$ eas simulator:events --id <session-id>']} />
+
+默认文本输出会把相关操作合并为易读的时间线，并在可用时显示时间戳、控制工具、摘要和时长。此命令只显示会话活动以及 agent-device、Argent 或 Appium 的控制操作。要查看应用运行时日志，请使用 [`simulator:logs`](#simulatorlogs)。
+
+在会话运行期间持续查看新活动：
+
+<Terminal cmd={['$ eas simulator:events --follow']} />
+
+`-f` 短标志等同于 `--follow`。会话结束时，命令会停止持续查看。提前停止持续查看，请按 <kbd>Ctrl</kbd> + <kbd>C</kbd>。
+
+对于代理和自动化任务，以 JSON 格式请求原始事件记录：
+
+<Terminal cmd={['$ eas simulator:events --json']} />
+
+JSON 对象包含 `deviceRunSessionId` 和 `events` 数组。常见的事件字段包括 `eventId`、`ts`、`producer`、`type` 和 `summary`，以及可用时的操作 ID、结果、持续时间和控制器特定数据。`--json` 不能与 `--follow` 结合使用。
+
+## `simulator:logs`
+
+显示 **.env.eas-simulator** 指向的运行中 iOS 会话的最新应用日志：
+
+<Terminal cmd={['$ eas simulator:logs']} />
+
+命令会输出最新的缓冲日志行，默认 100 行。使用 `--limit` 更改行数。默认仅显示已安装应用的日志。要包含系统日志，请同时使用 `--scope all` 和 `--follow`。添加 `--timestamp` 可显示每行的时间。会话运行 30 分钟后，只有通过 `--follow` 持续查看时才会显示新日志行。
+
+要收集某个操作的日志，请在执行操作之前开始跟踪：
+
+<Terminal cmd={['$ eas simulator:logs --follow']} />
+
+简写标志 `-f` 等同于 `--follow`。要保存日志，请将输出重定向到文件：
+
+<Terminal cmd={['$ eas simulator:logs --follow > logs.txt']} />
+
+按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 停止跟踪。
+
+使用 `--json` 以 JSON 形式获取缓冲日志。`lines` 数组为每条日志在 `seq` 中提供序号、在 `at` 中提供时间、在 `raw` 中提供日志记录。`--json` 不能和 `--follow` 同时使用。
+
+会话停止后，可以下载已保存的应用日志：
+
+<Terminal cmd={['$ eas simulator:logs --id <session-id> --output ./app-logs.ndjson']} />
+
+对于每台写入应用日志的 iOS 设备，Expo Simulators 都会将日志保存为 **app-logs.ndjson** 产物。每个产物最多包含会话前 30 分钟的应用日志，上限为 20 MiB。如果会话有多台设备，命令会提示选择文件。在非交互模式下，命令会报错并列出文件。使用 `--artifact <index>` 从列表中选择序号，序号从 1 开始。此命令仅提供 iOS 会话的日志。
+
+## `simulator:egress`
+
+为 **.env.eas-simulator** 中的会话运行本地出站访问客户端：
+
+<Terminal cmd={['$ eas simulator:egress']} />
+
+会话必须使用 `--egress local` 启动。在交互模式下，`simulator:start` 会在同一终端中运行出站访问客户端，因此可跳过此命令。使用 `--non-interactive` 时，请在另一个终端中运行 `simulator:egress`，并在整个会话期间保持运行。
+
+使用 `--config-type env` 可从 shell 环境读取会话凭据，无需读取 **.env.eas-simulator**。按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 可停止出站访问客户端。会话会继续运行，直到客户端重新连接，代理请求才会恢复。
+
+## `simulator:get`
+
+获取 **.env.eas-simulator** 所引用的会话：
+
+<Terminal cmd={['$ eas simulator:get --json --non-interactive']} />
+
+显式获取另一个会话：
+
+<Terminal cmd={['$ eas simulator:get --id <session-id> --json --non-interactive']} />
+
+响应包括：
+
+- ID、名称、标签、类型、状态和平台
+- 创建、启动、结束和更新时间戳
+- expo.dev 模拟器会话 URL
+- 控制器连接配置
+- 会话产物（如果有），包括每个产物的 `id`、`name`、`filename`、`fileSizeBytes`、`metadata` 和 `downloadUrl`。`fileSizeBytes` 仅在会话停止后出现
+
+## `simulator:list`
+
+<Terminal
+  cmd={['$ eas simulator:list --platform ios --status in-progress --json --non-interactive']}
+/>
+
+筛选条件可以重复使用：
+
+| 筛选条件       | 值                                                 |
+| ------------ | ----------------------------------------------------------------------------- |
+| `--platform` | `android`, `ios`                                                              |
+| `--type`     | `agent-device`, `appium`, `argent`, `web-preview-only`                        |
+| `--status`   | `new`, `queued`, `starting`, `in-progress`, `stopped`, `errored`              |
+| `--name` | 会话名称的开头文本，忽略大小写。接受一个值 |
+| `--tag` | 标签。会话须包含列出的所有标签 |
+
+使用 `--limit` 控制每页大小（默认 10，最多 100），并将上一次响应的 `endCursor` 传给 `--after` 进行分页。
+
+## `simulator:stop`
+
+停止 **.env.eas-simulator** 所引用的会话：
+
+<Terminal cmd={['$ eas simulator:stop']} />
+
+停止指定的会话：
+
+<Terminal cmd={['$ eas simulator:stop --id <session-id>']} />
+
+对已停止的会话运行 `simulator:stop` 也会成功。
+
+使用 `--json` 输出包含会话 `id` 和最终 `status` 的机器可读对象。
+
+## **.env.eas-simulator**
+
+会话处于活动状态时，托管文件包含会话 ID：
+
+```sh .env.eas-simulator
+EAS_SIMULATOR_SESSION_ID='<session-id>'
+```
+
+会话停止并由 EAS CLI 重置文件后，只保留文件开头的注释。
+
+控制器连接变量取决于所选类型：
+
+| 控制器       | 连接变量                                                         |
+| ------------ | ---------------------------------------------------------------- |
+| agent-device | `AGENT_DEVICE_DAEMON_BASE_URL`, `AGENT_DEVICE_DAEMON_AUTH_TOKEN` |
+| Argent       | `ARGENT_TOOLS_URL`，以及在需要时使用的 `ARGENT_AUTH_TOKEN`       |
+| Appium       | `APPIUM_URL`, `APPIUM_CAPS`                                      |
+
+使用 `--egress local` 启动会话时，还会添加 `EAS_SIMULATOR_EGRESS_URL`、`EAS_SIMULATOR_EGRESS_TOKEN`、`EAS_SIMULATOR_EGRESS_FINGERPRINT`、`EAS_SIMULATOR_EGRESS_PORT`、`EAS_SIMULATOR_EGRESS_PLATFORM` 和 `EAS_SIMULATOR_EGRESS_ALLOW`。
+
+当文件包含会话 ID 时，对 `simulator:start`、`simulator:exec`、`simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs`、`simulator:control` 和 `simulator:egress`，文件值会覆盖 shell 环境中的同名变量。`simulator:egress --config-type env` 直接读取环境。部分命令也会从 shell 环境读取 `EAS_SIMULATOR_SESSION_ID`，包括 `simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs` 和 `simulator:control`。当文件没有会话 ID 且未传入 `--id` 时，这些命令会使用该环境变量。
+
+将该文件添加到 **.gitignore**：
+
+```sh .gitignore
+.env.eas-simulator
+```
+
+会话运行期间不要修改其中的值。

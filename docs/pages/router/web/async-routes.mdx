@@ -81,6 +81,29 @@ Expo Router 可以使用 [React Suspense](https://react.dev/reference/react/Susp
   }}
 />
 
+<a id="granular-bundle-splitting" />
+
+## 细粒度拆分包
+
+从 SDK 58 开始，生产 Web 导出可以选择启用实验性的细粒度拆包。默认情况下，Expo 将多个异步路由共用的依赖项放入公共块。细粒度拆包根据需要依赖项的路由为共享依赖项分组，让路由只下载自己使用的模块。
+
+在应用配置中将 `experiments.chunking.mode` 设为 `granular`，并在 Web 上保持启用异步路由。
+
+```json app.json
+{
+  "expo": {
+    "experiments": {
+      "chunking": { "mode": "granular" }
+    },
+    "plugins": [["expo-router", { "asyncRoutes": { "web": true } }]]
+  }
+}
+```
+
+细粒度拆包只适用于已启用拆包的生产 Web 客户端导出。开发包、原生包和 DOM 组件包继续使用旧策略。启用 React Server Components 的项目对所有包使用旧策略。若 Web Worker 或其依赖项包含异步导入，Expo 会让整个包依赖图回退到旧策略。
+
+移除 `experiments.chunking`，或将其 `mode` 设为 `legacy`，可恢复默认策略。此设置独立于 `asyncRoutes`，启用异步路由后仍需单独开启细粒度拆包。
+
 ## 静态渲染
 
 在生产版 Web 应用中，静态渲染通过在 Node.js 中同步渲染所有 Suspense 边界来实现，然后根据某个 HTML 文件所选中的所有路由，将所有异步 chunk 连接到 HTML 中。这可以确保你在服务器导航时不会遇到一连串的加载状态。后续导航会递归加载任何缺失的 chunk。

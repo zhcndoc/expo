@@ -1,0 +1,170 @@
+---
+title: 通过 Metro 在远程模拟器上使用 Fast Refresh
+sidebar_title: 迭代代码
+description: 通过隧道将 Expo Simulators 上的开发构建连接到 Metro，让源代码改动通过 Fast Refresh 同步到远程设备。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+
+若要在远程设备上看到源代码改动而无需重新构建，请将 [开发构建](/develop/development-builds/introduction/) 连接到计算机上的 Metro。Metro 在本地运行，隧道将其公开，Expo Simulators 上的开发构建通过该隧道加载 JavaScript。首个 bundle 加载后，Fast Refresh 会将每次修改同步到远程应用。
+
+> **warning** 发布构建包含构建时的 JavaScript。即使连接到 Metro，发布构建也无法使用 Fast Refresh。请使用包含 `expo-dev-client` 的开发构建。
+
+<a id="choose-the-build-for-the-goal" />
+
+## 按目标选择构建
+
+| 目标 | 构建类型 |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| 通过 Fast Refresh 查看源码改动 | 连接到 Metro 的开发构建 |
+| 测试可在 Expo Go 中运行的项目 | 连接到 Metro 的 [Expo Go](/eas/simulators/works-with/expo-go/) |
+| 检查固定版本的构建或收集证据 | 发布构建 |
+
+<a id="connect-a-development-build-to-metro" />
+
+## 将开发构建连接到 Metro
+
+<Step label="1">
+
+<a id="create-a-development-build-for-the-simulator" />
+
+### 为模拟器创建开发构建
+
+如果无法在计算机上创建原生构建，请添加包含 `developmentClient: true` 和 `ios.simulator: true` 的 Expo Build 配置：
+
+```json eas.json
+{
+  "build": {
+    "development-simulator": {
+      "developmentClient": true,
+      "ios": {
+        "simulator": true
+      }
+    }
+  }
+}
+```
+
+请在启动会话前创建构建产物：
+
+<Terminal cmd={['$ eas build --platform ios --profile development-simulator --non-interactive']} />
+
+在 Android 上，请使用 `--platform android` 运行同一命令。此配置会生成 APK。
+
+</Step>
+
+<Step label="2">
+
+<a id="start-metro-with-a-tunnel" />
+
+### 使用隧道启动 Metro
+
+远程设备必须能通过互联网访问 Metro。请在启动会话 **之前** 通过 Expo 隧道启动 Metro，因为 Expo Simulators 会在会话启动期间打开 Metro URL：
+
+<Terminal cmd={['$ EXPO_UNSTABLE_TUNNEL_V2=1 npx expo start --tunnel']} />
+
+`EXPO_UNSTABLE_TUNNEL_V2=1` 选择为你的 Expo 账户签名的隧道。它支持 `EXPO_TOKEN` 或机器人用户，也接受任意 `--port`。如果另一个 Metro 进程已占用 8081 端口，请使用其他空闲端口。
+
+从 SDK 58 起，`npx expo start --tunnel` 默认使用此隧道，并忽略 `EXPO_UNSTABLE_TUNNEL_V2`。在 SDK 58 项目中可以省略此变量。
+
+</Step>
+
+<Step label="3">
+
+<a id="start-the-session-with-the-build-and-the-metro-url" />
+
+### 使用构建产物和 Metro URL 启动会话
+
+传入构建 ID 和开发客户端 URL：
+
+<Terminal
+  cmdCopy={`eas simulator:start --platform ios --type agent-device --build-id <build-id> --launch-arg "-EXDevMenuIsOnboardingFinished" --launch-arg "1" --launch-arg "-EXDevMenuShowsAtLaunch" --launch-arg "0" --open-url "<scheme>://expo-development-client/?url=<encoded-public-metro-url>" --name "Checkout live edits" --non-interactive`}
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --build-id <build-id> \\',
+    '    --launch-arg "-EXDevMenuIsOnboardingFinished" --launch-arg "1" \\',
+    '    --launch-arg "-EXDevMenuShowsAtLaunch" --launch-arg "0" \\',
+    '    --open-url "<scheme>://expo-development-client/?url=<encoded-public-metro-url>" \\',
+    '    --name "Checkout live edits" --non-interactive',
+  ]}
+/>
+
+将 `<scheme>` 替换为 [应用配置](/workflow/configuration/) 中的 `scheme` 值，或替换为 `exp+<slug>`。`expo-dev-client` 会为开发构建添加 `exp+<slug>` scheme。此处的 `<slug>` 是应用配置中转为小写并去除 URL scheme 不允许字符后的 `slug`。使用 slug 时必须带 `exp+` 前缀。如果 Metro URL 包含路径或查询参数，请执行 URL 编码。
+
+这些启动参数会隐藏开发者菜单引导页面，并防止启动时打开开发者菜单。添加 `--launch-arg "-EXDevMenuShowFloatingActionButton" --launch-arg "0"` 可隐藏浮动按钮。这些 `-EXDevMenu*` 启动参数仅适用于 iOS，Android 会话应省略。
+
+在 SDK 58 及更高版本中，可以通过 URL 控制两个平台的相同行为。将 `__expo_disable_onboarding=1`、`__expo_disable_fab=1` 和 `__expo_disable_auto_launch=1` 添加到开发客户端 URL 的查询参数。SDK 58 也接受 `npx expo start` 输出的 `<scheme>://?__expo_url=<encoded-public-metro-url>` 格式。示例中的 `expo-development-client/?url=` 格式仍然可用，可将旧版 `disableOnboarding=1`、`disableFab=1` 和 `disableAutoLaunch=1` 与 `url` 一同传入。参阅 [在自动化场景中使用启动 URL](/develop/development-builds/development-workflows/#using-launch-urls-in-automation-scenarios)。
+
+</Step>
+
+<Step label="4">
+
+<a id="attach-the-controller-and-confirm" />
+
+### 连接控制工具并确认
+
+启动命令打开应用时，agent-device 还没有打开的应用会话。直接连接到运行中的应用，无需重新启动，然后截屏：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest open com.example.app --foreground --platform ios',
+    '$ eas simulator:exec npx agent-device@latest screenshot ./artifacts/live.png',
+  ]}
+/>
+
+编辑源文件，再次截屏确认改动。
+
+</Step>
+
+<a id="connect-a-local-development-build" />
+
+## 连接本地开发构建
+
+启动命令仅可从 Expo Build、指纹或归档 URL 安装开发构建。要使用本地开发 **.app**，请启动空白会话，再通过 agent-device 连接：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest install com.example.app ./MyApp.app --platform ios',
+    '$ eas simulator:exec npx agent-device@latest open com.example.app "<scheme>://expo-development-client/?url=<encoded-public-metro-url>" --platform ios --relaunch',
+    '$ eas simulator:exec npx agent-device@latest alert wait 2500 --platform ios',
+    '$ eas simulator:exec npx agent-device@latest alert accept --platform ios',
+  ]}
+/>
+
+如果出现 **打开方式** 对话框，可用 `alert accept` 确认。如果应用显示开发客户端的启动器，请按 **手动输入 URL**，输入 Metro 清单 URL，然后按 **连接**。
+
+<a id="keep-the-loop-reliable" />
+
+## 保持开发流程稳定
+
+- 每个会话只运行一个 Metro 进程。
+- 传入 `--open-url` 时，在启动会话前启动 Metro。
+- 仅在开发构建连接到 Metro 之后截图。
+- 通过隧道加载首个 bundle 较慢。之后的 Fast Refresh 更新很快。
+- 如果首次连接失败，请停止会话和 Metro，然后重新执行一次步骤。请使用开发构建重新连接。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="谁可以通过隧道访问我的 Metro 服务器？">
+
+任何获得 URL 的人员都可以访问。隧道运行期间，其 URL 是公开的。随机 URL 很难猜到，访问时无需身份验证。请仅在会话中分享 URL，使用完毕后停止 Metro。参阅 [Expo Simulators 安全模型](/eas/simulators/how-it-works/security-model/)。
+
+</Collapsible>
+
+<Collapsible summary="可以在 Android 上使用 Fast Refresh 吗？">
+
+可以。请使用开发构建 APK 和同一 Metro 隧道。`-EXDevMenu*` 启动参数仅适用于 iOS，Android 上应省略。
+
+</Collapsible>
+
+<Collapsible summary="为什么 Metro 以退出代码 137 停止？">
+
+退出代码 137 表示操作系统停止了进程，通常是由于内存不足。这在资源较少的云端沙盒中很常见。请错开原生构建和 Metro 的运行时间。
+
+</Collapsible>
+
+</FAQ>

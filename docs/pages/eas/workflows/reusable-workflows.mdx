@@ -1,0 +1,151 @@
+---
+title: Expo Workflows 中的可复用工作流
+sidebar_title: 可复用工作流
+description: 了解如何从一个工作流调用另一个工作流，以复用其中的作业。
+---
+
+import { FileTree } from '~/ui/components/FileTree';
+
+可复用工作流是可以被其他工作流调用的文件。可用它在工作流文件之间共享整个作业。如果需要在作业内共享一组步骤，请使用 [自定义函数](/eas/workflows/custom-functions/)。
+
+有关可复用工作流及调用作业的 YAML 语法，参阅语法参考中的 [`on.workflow_call`](/eas/workflows/syntax/#onworkflow_call) 和 [工作流调用作业](/eas/workflows/syntax/#workflow-call-jobs)。
+
+## 工作原理
+
+只有声明了 [`on.workflow_call`](/eas/workflows/syntax/#onworkflow_call) 的工作流才可以被其他工作流调用。
+
+调用作业通过 [`uses`](/eas/workflows/syntax/#jobsjob_iduses) 设置可复用工作流的路径，通过 [`with`](/eas/workflows/syntax/#jobsjob_idwith) 设置输入值。两个工作流文件都必须位于同一项目的 **.eas/workflows** 目录：
+
+<FileTree
+  files={[
+    'my-app/.eas/workflows/build.yml',
+    'my-app/.eas/workflows/release.yml',
+    'my-app/eas.json',
+  ]}
+/>
+
+调用作业运行时，会启动被调用的运行并等待其结果。
+
+<a id="inputs-and-outputs" />
+
+## 输入和输出
+
+可复用工作流在 [`on.workflow_call.inputs`](/eas/workflows/syntax/#onworkflow_callinputs) 中声明输入，并通过 `${{ inputs.<input_name> }}` 读取。调用作业使用 `with` 设置值。有关 `with` 支持的表达式和值类型，参阅 [`jobs.<job_id>.with`](/eas/workflows/syntax/#jobsjob_idwith)。
+
+可复用工作流在 [`on.workflow_call.outputs`](/eas/workflows/syntax/#onworkflow_calloutputs) 中声明输出。被调用的运行成功后，Expo Workflows 会计算输出值。调用方的运行通过调用作业的 `needs` 上下文读取这些值。
+
+<a id="context-of-a-called-run" />
+
+## 被调用运行的上下文
+
+被调用的运行使用与调用方相同的提交、Git ref 和 [`github`](/eas/workflows/syntax/#github) 上下文，并拥有自己的 [`inputs`](/eas/workflows/syntax/#inputs) 与 [`workflow`](/eas/workflows/syntax/#workflow) 上下文。
+
+可复用工作流中的每个作业从自身的 [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) 读取 [`env`](/eas/workflows/syntax/#env)。调用方不传递环境变量。
+
+被调用的运行从可复用工作流文件读取 [`run_name`](/eas/workflows/syntax/#run_name) 和 [`concurrency`](/eas/workflows/syntax/#concurrency) 设置。如果该运行的 [`concurrency.group`](/eas/workflows/syntax/#concurrencygroup) 与调用链中上一级的某次运行相同，Expo Workflows 会拒绝启动该运行，调用作业会失败。例如，两个工作流只用 `github` 中的值构建并发组时（如 `${{ github.ref_name }}`），由于两个运行共享该上下文，就会出现这种情况。
+
+<a id="status-and-cancellation" />
+
+## 状态和取消
+
+调用作业会以被调用运行的状态结束，可能为成功、失败或已取消。如果被调用的运行失败，其错误会显示在调用作业上。
+
+取消调用方的运行时，Expo Workflows 也会取消被调用的运行。
+
+<a id="nesting-and-limits" />
+
+## 嵌套和限制
+
+可复用工作流可以调用其他可复用工作流，但受以下限制：
+
+- 最多可嵌套调用 4 层。
+- 工作流只能调用其他工作流，所有调用都必须避免回到自身。
+
+## 示例
+
+**.eas/workflows/build.yml** 为某个环境构建应用。当已有构建产物与项目指纹匹配时复用它，否则创建新的构建，并返回新构建的 ID。
+
+```yaml .eas/workflows/build.yml
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: environment
+        required: true
+    outputs:
+      android_build_id:
+        value: ${{ jobs.build_android.outputs.build_id }}
+      ios_build_id:
+        value: ${{ jobs.build_ios.outputs.build_id }}
+
+jobs:
+  fingerprint:
+    type: fingerprint
+    environment: ${{ inputs.environment }}
+  get_android_build:
+    needs: [fingerprint]
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+      platform: android
+      profile: ${{ inputs.environment }}
+  get_ios_build:
+    needs: [fingerprint]
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      platform: ios
+      profile: ${{ inputs.environment }}
+  build_android:
+    needs: [get_android_build]
+    if: ${{ !needs.get_android_build.outputs.build_id }}
+    type: build
+    params:
+      platform: android
+      profile: ${{ inputs.environment }}
+  build_ios:
+    needs: [get_ios_build]
+    if: ${{ !needs.get_ios_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: ${{ inputs.environment }}
+```
+
+每次向 `main` 推送时，**.eas/workflows/release.yml** 都会调用两次可复用工作流。第一次为 `preview` 构建。通过审批后，第二次为 `production` 构建，再将各个新的生产构建提交到应用商店。如果已经存在指纹相同的生产构建，工作流会跳过该平台的构建和提交：
+
+```yaml .eas/workflows/release.yml
+name: Release
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_preview:
+    uses: ./.eas/workflows/build.yml
+    with:
+      environment: preview
+  approve_production:
+    needs: [build_preview]
+    type: require-approval
+  build_production:
+    needs: [approve_production]
+    uses: ./.eas/workflows/build.yml
+    with:
+      environment: production
+  submit_android:
+    needs: [build_production]
+    if: ${{ needs.build_production.outputs.android_build_id }}
+    type: submit
+    params:
+      build_id: ${{ needs.build_production.outputs.android_build_id }}
+  submit_ios:
+    needs: [build_production]
+    if: ${{ needs.build_production.outputs.ios_build_id }}
+    type: submit
+    params:
+      build_id: ${{ needs.build_production.outputs.ios_build_id }}
+```

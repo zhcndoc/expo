@@ -1,7 +1,7 @@
 ---
-title: 使用 TesterArmy 的 e2e
+title: 使用 e2e
 sidebar_title: 使用 e2e
-description: 了解如何在 Android Emulator 或 iOS Simulator 上，使用 TesterArmy 的开源端到端测试框架 e2e 测试 Expo 应用。
+description: 了解如何在 Android 模拟器或 iOS 模拟器上使用开源端到端测试框架 e2e 测试 Expo 应用。
 hasVideoLink: true
 ---
 
@@ -15,24 +15,24 @@ import { Step } from '~/ui/components/Step';
 import { Tab, Tabs } from '~/ui/components/Tabs';
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-[e2e](https://e2e.tester.army/docs) 是 TesterArmy 的开源端到端（E2E）测试框架。它通过 [agent-device](/agents/agent-device/) 在 Android Emulator 或 iOS Simulator 上运行测试。一个测试可以组合两类步骤：
+[e2e](https://e2e.com/docs) 是开源端到端（E2E）测试框架，通过 [agent-device](/agents/agent-device/) 在 Android 模拟器或 iOS 模拟器上运行测试。测试可以组合两类步骤。
 
 - **精确步骤**：使用定位器查找元素、执行操作并断言结果，与其他 E2E 框架类似。
 - **代理步骤**：用自然语言描述目标，由 AI 模型决定要点击的内容。e2e 会记录操作，并在后续运行中无需调用模型即可重放这些操作。
 
-本指南介绍如何在 Expo 项目中设置 e2e，并在本地计算机上运行它。e2e 不需要 TesterArmy 账户。如果要改用 TesterArmy 托管平台运行测试，请参阅[使用 TesterArmy](/guides/using-testerarmy/)。
+本指南介绍如何在 Expo 项目中设置 e2e 并在电脑上运行测试。
 
 <VideoBoxLink
   videoId="2OFB4B7Vy10"
   title="验证工程简介"
-  description="在计算机上设置 e2e，然后使用 EAS Workflows 和 EAS Simulator 为每个 pull request 运行测试。"
+  description="在计算机上设置 e2e，然后使用 Expo Workflows 和 Expo Simulators 为每个 pull request 运行测试。"
 />
 
 ---
 
 <Prerequisites>
-  <Requirement title="Node.js 22.12 或更高版本">
-    e2e 需要 Node.js 22.12 或更高版本。在 Windows 上，请在 Windows Subsystem for Linux（WSL）中运行 e2e。
+  <Requirement title="Node.js 22.22.3 或更高的 22.x 版本，或 Node.js 24.8.0 及更高版本">
+e2e 需要 Node.js 22.22.3 或更高的 22.x 版本，或 Node.js 24.8.0 及更高版本。e2e 不支持 Node.js 23，也不支持早于 24.8.0 的 Node.js 24 版本。在 Windows 上，请在 Windows Subsystem for Linux（WSL）中运行 e2e。
   </Requirement>
   <Requirement title="Android Emulator 或 iOS Simulator">
     安装包含模拟器的 Android SDK，或安装包含 iOS Simulator 运行时的 Xcode。运行 `npx
@@ -55,10 +55,10 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 {
   "expo": {
     "ios": {
-      "bundleIdentifier": "com.example.testerarmye2e"
+      "bundleIdentifier": "com.example.e2e"
     },
     "android": {
-      "package": "com.example.testerarmye2e"
+      "package": "com.example.e2e"
     }
   }
 }
@@ -122,7 +122,7 @@ export default {
         platform: 'ios',
         device: 'iPhone 17 Pro',
       }),
-      app: { bundleId: 'com.example.testerarmye2e' },
+      app: { bundleId: 'com.example.e2e' },
     },
     {
       name: 'android',
@@ -131,7 +131,7 @@ export default {
         device: 'Medium Phone',
       }),
       app: {
-        bundleId: 'com.example.testerarmye2e',
+        bundleId: 'com.example.e2e',
         appPath: 'android/app/build/outputs/apk/release/app-release.apk',
       },
     },
@@ -185,7 +185,7 @@ test('explore tab expands file-based routing', async ({ app, screen }) => {
 
 <Terminal cmd={['$ npx e2e login']} />
 
-要使用 API 密钥，请设置提供商所需的环境变量。如果设置时选择了 **None**，请按照 [e2e 模型设置](https://e2e.tester.army/docs/models)将模型添加到 **e2e.config.ts**。要查看订阅可使用的模型 ID，请运行 `npx e2e models`。
+要使用 API 密钥，请设置提供商所需的环境变量。如果设置时选择了 **None**，请按照 [e2e 模型设置](https://e2e.com/docs/models)将模型添加到 **e2e.config.ts**。要查看订阅可使用的模型 ID，请运行 `npx e2e models`。
 
 然后创建 **tests/agent.e2e.ts**，每次 `agent.act()` 调用只包含一个目标，并在其后添加精确断言：
 
@@ -218,7 +218,7 @@ test('agent expands file-based routing on the explore tab', async ({ agent, app,
 
 <Terminal cmd={['$ npx e2e run --target ios --video']} />
 
-有关更多选项，请参阅 [e2e 调试指南](https://e2e.tester.army/docs/debugging)。
+有关更多选项，请参阅 [e2e 调试指南](https://e2e.com/docs/debugging)。
 
 </Step>
 
@@ -237,7 +237,7 @@ test(
   'deep link opens the explore screen on Android',
   { platforms: ['android'] },
   async ({ device, screen }) => {
-    await device.openLink('testerarmye2eexample://explore');
+    await device.openLink('e2eexample://explore');
     await expect(
       screen.getByText('This starter app includes example', { exact: false })
     ).toBeVisible();
@@ -255,7 +255,7 @@ test(
   async ({ device, screen }) => {
     const openInApp = screen.getByRole('button', { name: 'Open' });
     const exploreIntro = screen.getByText('This starter app includes example', { exact: false });
-    await device.openLink('testerarmye2eexample://explore');
+    await device.openLink('e2eexample://explore');
     await expect
       .poll(async () => (await openInApp.count()) + (await exploreIntro.count()))
       .toBeGreaterThan(0);
@@ -274,13 +274,13 @@ test(
 
 <Collapsible summary="将 e2e 与编码代理结合使用">
 
-**.agents/skills/e2e/** 中的 e2e 技能会告诉 Claude Code、Codex 和 Cursor 等编码代理如何编写和运行 e2e 测试。`e2e mcp` 服务器允许代理打开应用并检查定位器，然后再将定位器添加到测试中。有关更多信息，请参阅 [e2e 编码代理指南](https://e2e.tester.army/docs/coding-agents)。
+**.agents/skills/e2e/** 中的 e2e 技能会告诉 Claude Code、Codex 和 Cursor 等编码代理如何编写和运行 e2e 测试。`e2e mcp` 服务器允许代理打开应用并检查定位器，然后再将定位器添加到测试中。有关更多信息，请参阅 [e2e 编码代理指南](https://e2e.com/docs/coding-agents)。
 
 </Collapsible>
 
-## 在 EAS Workflows 上运行 e2e
+## 在 Expo Workflows 上运行 e2e
 
-[EAS Workflows](/eas/workflows/introduction/) 可以在带有 iOS Simulator 的 macOS worker 上运行 e2e。以下工作流会构建应用、在 worker 上启动模拟器、安装应用并运行测试。
+[Expo Workflows](/eas/workflows/introduction/) 可以在带有 iOS Simulator 的 macOS worker 上运行 e2e。以下工作流会构建应用、在 worker 上启动模拟器、安装应用并运行测试。
 
 <Step label="1">
 
@@ -317,7 +317,7 @@ export default {
     {
       name: 'ios',
       engine: mobile({ platform: 'ios' }),
-      app: { bundleId: 'com.example.testerarmye2e' },
+      app: { bundleId: 'com.example.e2e' },
     },
   ],
   workers: 1,
@@ -404,22 +404,24 @@ jobs:
 
 对于代理步骤：
 
-- 建议使用提供商的 API 密钥，而不是订阅登录，因为登录会在 worker 上过期。e2e 可以从 `E2E_OAUTH_CREDENTIALS` 环境变量读取订阅登录信息，该变量包含本地 **~/.config/e2e/oauth.json** 文件的内容。但 e2e 不会将刷新后的令牌写回该变量。请按照 [e2e 模型设置](https://e2e.tester.army/docs/models)，将 API 密钥对应的代理添加到 **e2e.ci.config.ts**。
-- `e2e_ios` job 设置了 `environment: preview`，因此会读取 `preview` 环境中的变量。将 API 密钥作为 [EAS 环境变量](/eas/environment-variables/manage/#create-environment-variables)保存到该环境，并将可见性设置为 [Secret](/eas/environment-variables/#visibility-settings-for-environment-variables)。
-- `npx e2e init` 会将 `.e2e/cache/` 添加到 **.gitignore**，因此工作流启动时没有已记录的代理步骤。要在 worker 上重放这些步骤，请删除该行并提交 **.e2e/cache** 目录。请参阅[提交跟踪记录](https://e2e.tester.army/docs/cache#commit-your-traces)。
+- 建议使用提供商的 API 密钥，而不是订阅登录，因为登录会在 worker 上过期。e2e 可以从 `E2E_OAUTH_CREDENTIALS` 环境变量读取订阅登录信息，该变量包含本地 **~/.config/e2e/oauth.json** 文件的内容。但 e2e 不会将刷新后的令牌写回该变量。请按照 [e2e 模型设置](https://e2e.com/docs/models)，将 API 密钥对应的代理添加到 **e2e.ci.config.ts**。
+- `e2e_ios` 任务设置了 `environment: preview`，因此从 `preview` 环境读取变量。将 API 密钥保存在该环境的 [Expo Services 环境变量](/eas/environment-variables/manage/#create-environment-variables)中，并将其可见性设为 [Secret](/eas/environment-variables/#visibility-settings-for-environment-variables)。
+- `npx e2e init` 会将 `.e2e/cache/` 添加到 **.gitignore**，因此工作流启动时没有已记录的代理步骤。要在 worker 上重放这些步骤，请删除该行并提交 **.e2e/cache** 目录。请参阅[提交跟踪记录](https://e2e.com/docs/cache#commit-your-traces)。
 - 重放需要屏幕上存在已记录的元素。worker 上的模拟器报告的无障碍树可能与本地模拟器不同，此时代理会调用模型。
 
 </Step>
 
-## 在 EAS Simulator 上运行 e2e
+<a id="run-e2e-on-expo-simulators" />
 
-EAS Simulator 在 EAS 基础设施上运行 Android Emulators 和 iOS Simulators。每次运行开始时，[`@e2e-dev/eas`](https://e2e.tester.army/docs/integrations/eas) 集成会为每个 e2e worker 启动一个 EAS Simulator 会话，并在运行结束时停止会话。e2e 在本地计算机上运行，并通过 agent-device 驱动每台远程设备。下面的示例会在远程 iOS Simulator 上运行测试。
+## 在 Expo Simulators 上运行 e2e
 
-> **重要** EAS Simulator 是一个有限访问的预览功能。有关更多信息，请参阅 [EAS Simulator 文档](/preview/eas-simulator/introduction/)。
+Expo Simulators 在 Expo 基础设施上运行 Android 模拟器和 iOS 模拟器。运行开始时，[`@e2e-dev/eas`](https://e2e.com/docs/integrations/eas) 集成会为每个 e2e 执行器启动一个 Expo Simulators 会话，并在运行结束时停止会话。e2e 在本机运行，并通过 agent-device 操作各个远程设备。以下示例在远程 iOS 模拟器上执行测试。
+
+> **info** Expo Simulators 适用于付费方案。详情见 [Expo Simulators 文档](/eas/simulators/introduction/)。
 
 <Step label="1">
 
-### 安装 EAS Simulator 集成
+### 安装 Expo Simulators 集成
 
 将 `@e2e-dev/eas` 安装为开发依赖项：
 
@@ -432,13 +434,13 @@ EAS Simulator 在 EAS 基础设施上运行 Android Emulators 和 iOS Simulators
   }}
 />
 
-将项目链接到 EAS，并检查账户是否可以使用 EAS Simulator：
+将项目关联到 Expo Services，并确认你的账号可以使用 Expo Simulators。
 
 <Terminal cmd={['$ eas init', '$ eas simulator:availability --json']} />
 
 `eas init` 会在应用配置中设置 `extra.eas.projectId`。集成使用此项目 ID 启动会话。
 
-该集成使用 `EXPO_TOKEN` 环境变量中的 Expo access token 进行身份验证，不会使用通过 `eas login` 登录的账户。请创建一个[个人访问令牌](/accounts/programmatic-access/#personal-access-tokens)，在运行测试时使用。
+集成从 `EXPO_TOKEN` 环境变量读取 Expo 访问令牌以进行身份验证。如果未设置 `EXPO_TOKEN`，则使用通过 `eas login` 登录的账号。共享会话也遵循此规则，可以在这些机器上设置 `EXPO_TOKEN` 以避免使用已登录账号。请创建一个[个人访问令牌](/accounts/programmatic-access/#personal-access-tokens)供运行测试时使用。
 
 </Step>
 
@@ -446,7 +448,7 @@ EAS Simulator 在 EAS 基础设施上运行 Android Emulators 和 iOS Simulators
 
 ### 创建 iOS Simulator 构建
 
-EAS 会从 EAS Build 将应用安装到远程 iOS Simulator。使用[添加 iOS Simulator 构建配置文件](#add-an-ios-simulator-build-profile)中的 `e2e-ios-simulator` 配置文件创建构建：
+Expo Simulators 使用 Expo Build 构建产物将应用安装到远程 iOS 模拟器上。参阅[添加 iOS 模拟器构建配置文件](#add-an-ios-simulator-build-profile)，使用 `e2e-ios-simulator` 配置文件创建构建产物。
 
 <Terminal cmd={['$ eas build --platform ios --profile e2e-ios-simulator']} />
 
@@ -460,9 +462,9 @@ EAS 会从 EAS Build 将应用安装到远程 iOS Simulator。使用[添加 iOS 
 
 <Step label="3">
 
-### 为 EAS Simulator 创建 e2e 配置
+### 为 Expo Simulators 创建 e2e 配置
 
-创建 **e2e.eas.config.ts**。它会复用包含代理的 **e2e.config.ts**，并将目标替换为一个 iOS 目标，通过 `easSimulators()` 从 EAS Simulator 获取设备：
+创建 **e2e.eas.config.ts**。它会复用包含代理的 **e2e.config.ts**，并将目标替换为一个 iOS 目标，通过 `easSimulators()` 从 Expo Simulators 获取设备：
 
 ```ts e2e.eas.config.ts
 import type { E2EConfig } from 'e2e';
@@ -484,17 +486,17 @@ export default {
         }),
         videoTouches: false,
       }),
-      app: { bundleId: 'com.example.testerarmye2e' },
+      app: { bundleId: 'com.example.e2e' },
     },
   ],
 } satisfies E2EConfig;
 ```
 
-将 `<your-eas-project-id>` 替换为应用配置中的 `extra.eas.projectId` 值。每次会话准备就绪前，EAS 都会安装并启动 `buildId` 指定的构建。
+将 `<your-eas-project-id>` 替换为应用配置中的 `extra.eas.projectId` 值。Expo Simulators 会在会话就绪前安装并启动 `buildId` 对应的构建产物。
 
 `videoTouches: false` 会关闭视频录制中的触摸指示器。在远程 iOS Simulator 上，绘制该指示器需要几分钟，因此 e2e 不会保存视频。
 
-每个会话都会计入 EAS Simulator 用量。此配置沿用 **e2e.config.ts** 中的 `workers: 1`，因此每次运行使用一个会话。
+每个会话都会计入 Expo Simulators 用量。此配置沿用 **e2e.config.ts** 中的 `workers: 1`，因此每次运行使用一个会话。
 
 </Step>
 
@@ -510,9 +512,9 @@ export default {
   ]}
 />
 
-EAS 启动远程 iOS Simulator 并安装构建后，会话才准备就绪。启动时间取决于设备容量。每个会话的输出都会链接到 expo.dev 上的会话页面，该页面会显示会话录制和每个 agent-device 操作（例如点击）。
+Expo Simulators 启动远程 iOS 模拟器并安装构建产物后，会话即就绪。启动所需时间因设备容量而异。输出会为每个会话提供 expo.dev 上的会话页面链接。页面上有会话录像以及每次 agent-device 操作，例如点击。
 
-如果运行在 e2e 停止会话前退出，EAS 会在 10 分钟无活动后停止会话。会话还具有取决于套餐的最长持续时间，因此运行必须在达到该时长前完成。
+如果测试在 e2e 停止会话前退出，Expo Simulators 会在会话无操作 10 分钟后停止它。会话的最长持续时间也取决于所用方案，因此必须在会话到达上限前完成测试。
 
 在本地模拟器上记录的代理步骤可以在远程 iOS Simulator 上重放，无需调用模型。
 
@@ -523,6 +525,6 @@ EAS 启动远程 iOS Simulator 并安装构建后，会话才准备就绪。启�
 <BoxLink
   title="e2e 文档"
   description="了解 e2e 的测试 API、模型、跟踪缓存，以及从 Maestro 和 Detox 迁移的指南。"
-  href="https://e2e.tester.army/docs"
+  href="https://e2e.com/docs"
   Icon={Globe01Icon}
 />

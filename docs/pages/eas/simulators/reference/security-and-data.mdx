@@ -1,0 +1,136 @@
+---
+title: Expo Simulators 安全性、权限和数据保留
+sidebar_title: 安全与数据
+description: 了解谁能启动和查看 Expo Simulators 会话、如何保护会话令牌和预览链接，以及 Expo Simulators 保留录屏、截图和日志的时长。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+
+每个 Expo Simulators 会话都归属于一个 Expo Services 项目。账户角色决定谁能启动、查看和停止会话。会话令牌和预览链接可以直接访问远程设备，因此应将其作为机密信息保管。
+
+关于 Expo Simulators 保留作业日志和产物的时长，参阅 [保留与删除](#retention-and-deletion)。
+
+要了解各部分如何连接，参阅 [Expo Simulators 安全模型](/eas/simulators/how-it-works/security-model/)。
+
+## 权限
+
+| 操作 | 所需角色 |
+| ------------------------------- | ------------------------------------------------------- |
+| 启动会话 | Developer 或更高角色 |
+| 停止会话 | Developer 或更高角色 |
+| 删除已结束的会话 | Developer 或更高角色 |
+| 查看会话及其详情 | 任何可以查看项目的角色，包括 View Only |
+
+> **warning** 会话的读取权限包括查看运行中的连接详情。拥有 View Only 角色的成员可以通过 REST API 或 Expo GraphQL API 读取运行中会话的控制工具令牌。
+
+如需自动化操作，请创建拥有 [Developer 角色](/accounts/account-types/#manage-access) 的 [机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)。Developer 是可以创建和停止会话的最低角色。
+
+启动会话的用户被删除时，Expo Simulators 会停止会话。
+
+<a id="session-tokens" />
+
+## 会话令牌
+
+会话连接详情包含控制工具令牌。Expo Simulators 会加密存储连接详情。
+
+| 令牌出现的位置 | 处理方式 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------ |
+| **.env.eas-simulator** | 将文件添加到 **.gitignore**，并避免将其作为 CI 产物上传。 |
+| `--json` 输出中的 `remoteConfig` | 避免在 CI 日志中输出此值。 |
+| REST API 响应中的 `remoteConfig` | 避免记录或缓存此值。 |
+| Argent 的 Model Context Protocol（MCP）配置文件 | 将此文件添加到 **.gitignore**。 |
+
+REST API 仅在会话处于 `in-progress` 时返回 `remoteConfig`。会话停止或失败后，`remoteConfig` 是 `null`。会话停止后，EAS CLI（`eas simulator:get`）和 Expo GraphQL API 仍会返回已存储的连接详情，此时远程设备及其控制工具端点已销毁。会话响应包含 `Cache-Control: private, no-store` 和 `Pragma: no-cache`。
+
+expo.dev 上的会话页面默认会遮蔽令牌值。任何能查看会话页面的人都可以显示或复制令牌。
+
+<a id="browser-preview-links" />
+
+## 浏览器预览链接
+
+| 链接 | 可以打开链接的人员 | 获取方式 |
+| ----------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 私有（默认） | 登录可查看项目的 Expo 账户的人员 | EAS CLI 输出、会话页面的 **打开预览**，或预览中的 **分享** |
+| 公开 | 任何获得链接的人员，无需登录 Expo | 使用 `--public-link` 或 `publicPreview: true` 启动会话时，可从 EAS CLI 的输出或预览中的 **分享** 获取。也可以从任何会话的预览令牌生成。 |
+
+私有链接采用以下格式：
+
+```text
+https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>/preview
+```
+
+公开链接包含预览令牌，应将其作为机密信息保管。会话运行期间，任何获得链接的人都可以查看和使用模拟器。请仅向需要访问的人员分享，并设置会话的最长运行时长。
+
+使用私有链接的会话仍有预览令牌。REST API 会以 `webPreviewToken` 字段将其返回给所有具备会话读取权限的成员。即使会话使用私有链接，也请保密预览令牌。任何获得令牌的人都可以生成公开链接。
+
+使用 `--frame-ancestor` 或 `--cors-origin` 启动会话时，EAS CLI 会输出带预览令牌的预览主机 URL。若通过 `frameAncestors` 或 `corsOrigins` 创建会话，REST API 会将 URL 作为 `previewApiUrl`、令牌作为 `webPreviewToken` 返回。受允许来源的网页使用此令牌显示会话。任何可读取此网页的人都能获取令牌并控制设备。参阅 [在自己的网页上显示 Expo Simulators 会话](/eas/simulators/how-to/embed-a-session/)。
+
+<a id="network-access" />
+
+## 网络访问
+
+- **Metro 隧道：** `npx expo start --tunnel` 生成的 Metro URL 在隧道运行期间可公开访问，无需身份验证。使用完毕后请停止 Metro。
+- **默认出站访问：** 未配置本地出站访问时，来自模拟器的所有流量均从 Expo 基础设施发出。
+- **本地出站访问：** 使用 `--egress local` 后，设备流量由你的计算机发出，包括 Android 上的所有 TCP 流量和 iOS 上遵从系统代理的流量。出站访问客户端会拒绝本地地址、私有地址、链路本地地址和组播地址。只有通过 `--egress-allow` 传入、且完全匹配的 `host:port` 条目例外。
+
+参阅 [Expo Simulators 中的网络流量与本地出站访问](/eas/simulators/how-it-works/network-inspection/)。
+
+<a id="data-that-expo-simulators-stores" />
+
+## Expo Simulators 存储的数据
+
+| 数据 | 查看位置 |
+| ------------------------------------------------------------ | --------------------------------------------------- |
+| 会话详情，包括名称、标签、类型、状态、平台和时间 | `eas simulator:list`、`eas simulator:get`、expo.dev |
+| 截图和截图差异 | 会话页面的 **产物** |
+| 屏幕录制 | 录屏播放器和 **产物** |
+| 跟踪记录、性能指标、原生性能分析及 React 性能分析 | 会话页面的 **产物** |
+| 会话活动事件 | `eas simulator:events` 和会话页面 |
+| 作业日志 | 会话页面的日志区域 |
+
+单个产物最多约 5 GiB。
+
+Expo Simulators 会记录客户端在创建会话时发送的请求来源和智能体标识符。这些值仅用于分析。
+
+<a id="artifact-downloads" />
+
+## 下载产物
+
+`eas simulator:get --json` 会为每个产物返回 `downloadUrl`。下载 URL 包含一个较长的随机密钥，无需身份验证。请将其作为机密信息保管。
+
+`downloadUrl` 保持固定。每次访问它都会重定向到新的签名存储 URL，该 URL 在一小时后过期。稍后再次下载产物时，请重新访问同一 `downloadUrl`。
+
+<a id="retention-and-deletion" />
+
+## 保留与删除
+
+- 会话页面上的作业日志自会话创建起保留 30 天。
+- Expo Simulators 会保留截图、录屏等会话产物，直到你删除会话。
+- 会话结束后即可删除。
+- 删除会话时，Expo Simulators 也会永久删除其录屏和截图。
+- 删除项目时，Expo Simulators 也会删除该项目的会话和产物。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="拥有 View Only 角色的成员能启动会话吗？">
+
+启动会话需要 Developer 或更高角色。
+
+</Collapsible>
+
+<Collapsible summary="没有 Expo 账户的人员能打开我的预览吗？">
+
+可以通过公开链接访问。私有链接要求登录有权访问项目的 Expo 账户。公开链接包含预览令牌，无需登录。参阅 [浏览器预览链接](#browser-preview-links)。
+
+</Collapsible>
+
+<Collapsible summary="如何移除会话的录屏？">
+
+在 expo.dev 上打开已结束会话的页面并删除会话。Expo Simulators 会删除该会话的录屏和截图。
+
+</Collapsible>
+
+</FAQ>

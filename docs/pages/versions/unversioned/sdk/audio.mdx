@@ -23,6 +23,8 @@ import { PlatformTags } from '~/ui/components/Tag/PlatformTags';
 
 请注意，如果耳机／Bluetooth 音频设备断开连接，音频会自动停止。
 
+> **info** 如需更精细地控制音频，推荐使用 [React Native Audio API](https://docs.swmansion.com/react-native-audio-api/)。它实现了 Web Audio API，可以构建音频图来合成声音、应用实时特效和滤镜、分析音频以进行可视化，以及按采样级精度调度播放。有关音效，参阅 [播放短音效](#playing-short-sound-effects)。
+
 ## 安装
 
 <APIInstallSection />
@@ -129,6 +131,16 @@ const styles = StyleSheet.create({
 ```
 
 </SnackInline>
+
+<a id="playing-short-sound-effects" />
+
+### 播放短音效
+
+如果只有少量短音频，可为每个音频创建一个播放器并反复使用。要再次播放，请像上例一样先调用 `seekTo(0)`，再调用 `play()`。同一音频每次播放都可复用已创建的播放器。
+
+`AudioPlayer` 面向音乐、语音和其他长音频或流式音频。每个播放器都是完整的媒体播放器，会在播放过程中解码音频，因此短时间内启动大量播放器可能占用大量资源。有关 Web 的细节，参阅 [Web 使用说明](#notes-on-web-usage)。
+
+需要并发播放大量重叠声音（例如游戏音效）时，推荐使用 [React Native Audio API](https://docs.swmansion.com/react-native-audio-api/)。它将每段音频解码一次并保存到内存，之后每次播放复用解码结果，因此能高效地处理大量短而重叠的音频，并达到采样级精度。
 
 ### 录制声音
 
@@ -422,8 +434,11 @@ import { createAudioPlayer } from 'expo-audio';
 const player = createAudioPlayer(audioSource);
 ```
 
+<a id="notes-on-web-usage" />
+
 ### Web 使用说明
 
+- 在 Web 上，每个 `AudioPlayer` 通过各自的 HTML `<audio>` 元素播放。它适合音乐、语音和其他长音频或流式音频。对于快速连续播放或相互重叠的短音频（如游戏音效），短时间内为大量播放器执行创建、定位和播放操作可能导致页面卡顿或冻结。浏览器也可能为每个新播放器再次请求音频文件。关于音效，参阅 [播放短音效](#playing-short-sound-effects)。
 - Chrome 上的一个 MediaRecorder 问题会生成缺少时长元数据的 WebM 文件。[查看 Chromium 的公开问题](https://bugs.chromium.org/p/chromium/issues/detail?id=642012)。
 - 不同浏览器对 MediaRecorder 的编码选项和其他配置并不一致。在你的应用中使用 [kbumsik/opus-media-recorder](https://github.com/kbumsik/opus-media-recorder) 或 [ai/audio-recorder-polyfill](https://github.com/ai/audio-recorder-polyfill) 之类的 polyfill 将改善你的体验。传递给 `prepareToRecordAsync` 的任何选项都会直接传递给 MediaRecorder API，也会传递给该 polyfill。
 - Web 浏览器要求网站通过安全方式提供服务，才能监听麦克风。更多细节请参见 [MediaDevices `getUserMedia()` 安全性](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia#security)。

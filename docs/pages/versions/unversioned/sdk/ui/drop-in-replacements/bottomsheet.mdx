@@ -59,12 +59,12 @@ A `BottomSheet` 组件，其 API 与 `@gorhom/bottom-sheet` 兼容。它封装�
   android={{
     src: '/static/images/expo-ui/examples/community-bottomsheet-basic-android-light.webp',
     darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-basic-android-dark.webp',
-    alt: '一个处于最小吸附点的底部弹窗，位于打开按钮下方',
+    alt: 'A sheet at its smallest snap point below an Open button',
   }}
   ios={{
     src: '/static/images/expo-ui/examples/community-bottomsheet-basic-ios-light.webp',
     darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-basic-ios-dark.webp',
-    alt: '一个处于最小吸附点的底部弹窗，位于打开按钮下方',
+    alt: 'A sheet at its smallest snap point below an Open button',
   }}>
 
 ```tsx
@@ -112,12 +112,12 @@ export default function BottomSheetExample() {
   android={{
     src: '/static/images/expo-ui/examples/community-bottomsheet-modal-android-light.webp',
     darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-modal-android-dark.webp',
-    alt: '一个半高的模态底部弹窗，包含模态内容和关闭按钮',
+    alt: 'A half-height modal sheet with Modal content and a Dismiss button',
   }}
   ios={{
     src: '/static/images/expo-ui/examples/community-bottomsheet-modal-ios-light.webp',
     darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-modal-ios-dark.webp',
-    alt: '一个半高的模态底部弹窗，包含模态内容和关闭按钮',
+    alt: 'A half-height modal sheet with Modal content and a Dismiss button',
   }}>
 
 ```tsx
@@ -156,12 +156,12 @@ export default function BottomSheetModalExample() {
   android={{
     src: '/static/images/expo-ui/examples/community-bottomsheet-dynamic-android-light.webp',
     darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-dynamic-android-dark.webp',
-    alt: '一个高度适配单行内容的底部弹窗',
+    alt: 'A sheet sized to one line of content',
   }}
   ios={{
     src: '/static/images/expo-ui/examples/community-bottomsheet-dynamic-ios-light.webp',
     darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-dynamic-ios-dark.webp',
-    alt: '一个高度适配单行内容的底部弹窗',
+    alt: 'A sheet sized to one line of content',
   }}>
 
 ```tsx
@@ -199,12 +199,12 @@ export default function DynamicBottomSheetExample() {
   android={{
     src: '/static/images/expo-ui/examples/community-bottomsheet-scrollable-android-light.webp',
     darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-scrollable-android-dark.webp',
-    alt: '一个半高的底部弹窗，其中列出可滚动的条目',
+    alt: 'A half-height sheet listing scrollable items',
   }}
   ios={{
     src: '/static/images/expo-ui/examples/community-bottomsheet-scrollable-ios-light.webp',
     darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-scrollable-ios-dark.webp',
-    alt: '一个半高的底部弹窗，其中列出可滚动的条目',
+    alt: 'A half-height sheet listing scrollable items',
   }}>
 
 ```tsx
@@ -279,6 +279,51 @@ export default function BottomSheetScrollableExample() {
 - `handleComponent={null}` 会隐藏原生或 web 的拖拽指示器。自定义把手组件不会在原生平台上渲染。
 - `backgroundStyle` 在 web 上完全生效。在 Android 上，`backgroundColor` 用于原生容器颜色。在 iOS 上，使用系统底部弹窗背景。
 - 动画、超额拖拽、内容拖动、把手拖动、键盘行为、自定义背景层、自定义背景、自定义页脚、动画值和分离式属性为兼容 API 而接受，但不会改变行为。
+- `modifiers` 是 `@gorhom/bottom-sheet` API 的扩展。它接受来自 `@expo/ui/swift-ui/modifiers` 或 `@expo/ui/jetpack-compose/modifiers` 的修饰符配置，并应用到 iOS 原生面板的内容及 Android 的 `ModalBottomSheet`。Web 会忽略此属性。
+- `contentWindowInsets` 是 `@gorhom/bottom-sheet` API 的扩展，设置 Android 面板在内容周围添加的边距。iOS 和 Web 会忽略此属性。
+
+<a id="platform-specific-modifiers" />
+
+## 平台专用修饰符
+
+在 iOS 上，SwiftUI 在面板内部应用窗口的安全区域。窗口存在横向边距时，例如 iPhone Duo 折叠时的侧栏，面板内容会与边缘留出间距。通过 `modifiers` 传入 `ignoreSafeArea` 可以让内容填满面板。此时由内容处理自己的边距，可在面板中通过 `react-native-safe-area-context` 获取边距。
+
+```tsx
+import { View } from 'react-native';
+import BottomSheet from '@expo/ui/community/bottom-sheet';
+import { ignoreSafeArea } from '@expo/ui/swift-ui/modifiers';
+
+export default function EdgeToEdgeSheet() {
+  return (
+    <BottomSheet modifiers={[ignoreSafeArea({ edges: 'horizontal' })]}>
+      <View style={{ height: 200, backgroundColor: 'tomato' }} />
+    </BottomSheet>
+  );
+}
+```
+
+<a id="edge-to-edge-content-on-android" />
+
+## Android 上延伸到屏幕边缘的内容
+
+在 Android 上，面板会为内容的顶部和底部添加留白，以避开系统栏、屏幕缺口和键盘。因此滚动列表会在导航栏上方停止。通过 `contentWindowInsets` 仅传入顶部边距，可让内容延伸到导航栏下方，再在列表末尾添加留白。此设置下，面板也不会为键盘添加留白。
+
+```tsx
+import { ScrollView } from 'react-native';
+import BottomSheet from '@expo/ui/community/bottom-sheet';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+export default function EdgeToEdgeListSheet({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <BottomSheet snapPoints={['50%', '100%']} contentWindowInsets={{ top: insets.top }}>
+      <ScrollView nestedScrollEnabled contentContainerStyle={{ paddingBottom: insets.bottom }}>
+        {children}
+      </ScrollView>
+    </BottomSheet>
+  );
+}
+```
 
 ## API
 

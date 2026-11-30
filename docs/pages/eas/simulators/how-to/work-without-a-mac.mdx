@@ -1,0 +1,146 @@
+---
+title: 在 Linux 或 Windows 上使用 iOS 模拟器
+sidebar_title: 无需 Mac 即可开发
+description: 通过 Expo Build 构建 iOS 应用，再从 Linux、Windows 或云端沙盒使用 Expo Simulators 在远程 iOS 模拟器上运行应用。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+
+iOS 模拟器只能在 macOS 上运行。使用 Expo Simulators 时，iOS 模拟器在 Expo 托管的 Mac 上运行，你可以通过任意计算机控制它。使用 Expo Build 创建 iOS 模拟器构建产物，然后将其安装到 Expo Simulators 会话。
+
+此工作流也适用于无法运行本地模拟器的云端沙盒或后台编码智能体。
+
+<a id="build-and-run-on-a-remote-ios-simulator" />
+
+## 构建并在远程 iOS 模拟器上运行
+
+<Step label="1">
+
+<a id="add-a-simulator-build-profile" />
+
+### 添加模拟器构建配置
+
+添加以 iOS 模拟器为目标的 Expo Build 配置。要通过 Fast Refresh 实时应用编辑，也请添加 `developmentClient: true`：
+
+```json eas.json
+{
+  "build": {
+    "development-simulator": {
+      "developmentClient": true,
+      "ios": {
+        "simulator": true
+      }
+    }
+  }
+}
+```
+
+iOS 模拟器构建无需签名，因此 Expo Build 不会为此构建请求凭据。
+
+如需无法实时更改的固定构建，请省略 `developmentClient`，跳过步骤 3，并从步骤 4 的命令中移除 `--open-url` 标志。
+
+</Step>
+
+<Step label="2">
+
+<a id="create-the-build-with-expo-build" />
+
+### 使用 Expo Build 创建构建产物
+
+<Terminal cmd={['$ eas build --platform ios --profile development-simulator --non-interactive']} />
+
+记录输出中的构建 ID。
+
+</Step>
+
+<Step label="3">
+
+<a id="start-metro-with-a-tunnel" />
+
+### 使用隧道启动 Metro
+
+<Terminal cmd={['$ EXPO_UNSTABLE_TUNNEL_V2=1 npx expo start --tunnel']} />
+
+从 SDK 58 开始，`npx expo start --tunnel` 默认使用此隧道，并忽略 `EXPO_UNSTABLE_TUNNEL_V2`。在 Windows 上设置此变量的语法，参阅 [在 Windows 上运行命令](#run-commands-on-windows)。
+
+</Step>
+
+<Step label="4">
+
+<a id="start-the-session-with-the-build" />
+
+### 使用构建产物启动会话
+
+<Terminal
+  cmdCopy={`eas simulator:start --platform ios --type agent-device --build-id <build-id> --open-url "<scheme>://expo-development-client/?url=<encoded-public-metro-url>" --name "Profile screen live edits" --non-interactive`}
+  cmd={[
+    '$ eas simulator:start --platform ios --type agent-device --build-id <build-id> \\',
+    '    --open-url "<scheme>://expo-development-client/?url=<encoded-public-metro-url>" \\',
+    '    --name "Profile screen live edits" --non-interactive',
+  ]}
+/>
+
+</Step>
+
+<Step label="5">
+
+<a id="see-and-control-the-simulator" />
+
+### 查看和控制模拟器
+
+在桌面浏览器中打开启动命令输出的浏览器预览 URL。还可以通过 `eas simulator:exec` 使用 agent-device 命令。参阅 [使用 agent-device、Argent 或 Appium 控制远程模拟器](/eas/simulators/how-to/drive-the-device/)。
+
+</Step>
+
+<Step label="6">
+
+### 停止会话
+
+<Terminal cmd={['$ eas simulator:stop']} />
+
+同时停止 Metro。
+
+</Step>
+
+<a id="run-commands-on-windows" />
+
+## 在 Windows 上运行命令
+
+EAS CLI 可以在 Windows 上运行。本文档的 shell 示例使用 macOS 和 Linux 的语法。例如，`EXPO_UNSTABLE_TUNNEL_V2=1 npx expo start --tunnel` 为单条命令设置环境变量，此语法不适用于 PowerShell 或命令提示符。在 PowerShell 中请先设置变量：
+
+<Terminal cmd={['$ $env:EXPO_UNSTABLE_TUNNEL_V2=1; npx expo start --tunnel']} />
+
+在命令提示符中使用 `set`。请紧接变量值写入 `&&`，否则其前面的空格会成为变量值的一部分：
+
+<Terminal cmd={['$ set EXPO_UNSTABLE_TUNNEL_V2=1&& npx expo start --tunnel']} />
+
+PowerShell 也无法运行使用 `\` 换行的命令。请将命令写在一行，或在各行末尾使用反引号 (`` ` ``)。
+
+也可以在 Windows Subsystem for Linux（WSL）或 Git Bash 中按原样运行示例。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="需要安装 Xcode 吗？">
+
+Expo Build 会创建 iOS 模拟器构建产物，Expo Simulators 会运行 iOS 模拟器。只有在自己的计算机上创建构建产物时才需要 Xcode。
+
+</Collapsible>
+
+<Collapsible summary="可以使用哪些 iOS 设备？">
+
+iPhone 17、iPhone 17 Pro、iPhone 17 Pro Max、iPhone 17e、iPhone Air，以及多款 iPad。参阅 [Expo Simulators 设备](/eas/simulators/reference/devices/)。
+
+</Collapsible>
+
+<Collapsible summary="可以在 Linux 上使用 Android 模拟器吗？">
+
+可以。在 Linux 和 Windows 上可以运行本地 Android 模拟器。如果计算机无法运行模拟器，或沙盒中的智能体需要使用模拟器，可以启动 Android 类型的 Expo Simulators 会话。
+
+</Collapsible>
+
+</FAQ>

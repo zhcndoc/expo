@@ -1,25 +1,48 @@
 ---
-title: 使用 Maestro 在 EAS Workflows 上运行 E2E 测试
+title: 使用 Maestro 在 Expo Workflows 上运行 E2E 测试
 sidebar_title: 运行 E2E 测试
-description: 了解如何使用 Maestro 在 EAS Workflows 上设置并运行 E2E 测试。
+description: 了解如何使用 Maestro 在 Expo Workflows 上设置并运行 E2E 测试。
 ---
 
 import { BookOpen02Icon } from '@expo/styleguide-icons/outline/BookOpen02Icon';
 import { Dataflow03Icon } from '@expo/styleguide-icons/outline/Dataflow03Icon';
 
+import { AgentPrompt } from '~/ui/components/AgentPrompt';
 import { BoxLink } from '~/ui/components/BoxLink';
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 
-在本指南中，你将学习如何使用 [Maestro](https://maestro.dev/) 在 EAS Workflows 上运行端到端（E2E）测试。该示例演示了如何使用 [默认 Expo 模板](/more/create-expo/#--template) 配置 E2E 测试工作流。对于你自己的应用，你需要调整这些 flow，以匹配你的应用 UI。
+<AgentPrompt
+  title="使用 AI 智能体运行端到端测试"
+  description="将此提示粘贴到 Claude、Cursor、Codex 或其他智能体中。">
+
+```text wrap
+Set up and run E2E tests with Maestro on Expo Workflows. Use https://docs.expo.dev/eas/workflows/examples/e2e-tests.md as the source for each command and file.
+
+1. Check that EAS CLI is installed and up to date. If it is not, run `npm install -g eas-cli`.
+2. Check that I am logged in with `eas whoami`. If I am not, stop and ask me to run `eas login` or to set `EXPO_TOKEN`. Do not print a token.
+3. If the project does not have an Expo Services project ID, ask me before you run `eas init`.
+4. Ask me which platforms to test: Android, iOS, or both.
+5. Read the screens of my app. Write two or more Maestro flows in the .maestro directory that launch the app and check text that my app shows. The flows on the page match only the default Expo template. Set `appId` in each flow to `android.package` or `ios.bundleIdentifier` from the app config. If the value is not set, ask me for it. If I test both platforms and the two values are different, ask me how to continue.
+6. Add the `e2e-test` build profile from the page to eas.json. Create eas.json if it does not exist. Do not change the other profiles.
+7. For each platform, write the workflow from the page to .eas/workflows/e2e-test-android.yml or .eas/workflows/e2e-test-ios.yml. Put the paths of my flows in `flow_path`.
+8. For each workflow, run `eas workflow:run .eas/workflows/<file name> --non-interactive --wait --json`.
+9. If a run fails, find the failed job in the JSON output, run `eas workflow:logs <job ID> --non-interactive`, and tell me which job failed and why. If a Maestro flow fails, tell me which step failed and suggest a change to the flow. Do not change my app code without asking me.
+10. Give me the workflow run links from the command output. Tell me which files you changed and which commands you ran.
+11. Tell me that the workflows run on each pull request only when my GitHub repository is linked to the project in the Expo dashboard.
+```
+
+</AgentPrompt>
+
+在本指南中，你将学习如何使用 [Maestro](https://maestro.dev/) 在 Expo Workflows 上运行端到端（E2E）测试。该示例演示了如何使用 [默认 Expo 模板](/more/create-expo/#--template) 配置 E2E 测试工作流。对于你自己的应用，你需要调整这些 flow，以匹配你的应用 UI。
 
 <Step label="1">
 ## 设置你的项目
 
-如果你还没有这样做，请创建一个新项目并将其与 EAS 同步。
+如果还没有项目，请创建一个项目并将其同步到 Expo Services。
 
-按照 [EAS Workflows 入门指南](/eas/workflows/get-started/) 创建一个新项目并将其与 EAS 同步。然后，[配置你的项目](/eas/workflows/get-started/) 并关联你的 GitHub 仓库。
+按照 [开始使用 Expo Workflows 的指南](/eas/workflows/get-started/) 创建新项目并将其同步到 Expo Services。然后 [配置项目](/eas/workflows/get-started/) 并连接 GitHub 仓库。
 
 </Step>
 
@@ -86,7 +109,7 @@ appId: dev.expo.eastestsexample # 这是一个示例应用 ID。请将其替换�
 <Step label="4">
 ## E2E 测试的构建配置
 
-E2E 测试需要一个已构建的应用文件：Android 使用 **.apk**，iOS 使用 **.app** —— EAS 可以将其安装到模拟器/仿真器上并进行测试。
+端到端测试需要 Expo Workflows 能够在模拟器上安装并测试的应用构建文件。Android 使用 **.apk**，iOS 使用 **.app**。
 
 在你的 **eas.json** 文件中，为 E2E 测试创建一个构建配置。如果该文件不存在，请运行 `eas build:configure` 来生成它。
 
@@ -106,7 +129,7 @@ E2E 测试需要一个已构建的应用文件：Android 使用 **.apk**，iOS �
 }
 ```
 
-上述构建配置会为 Android 生成 **.apk**，并为 iOS 生成 **.app**。该工作流使用此配置在 EAS 服务器上构建应用。
+上述构建配置会为 Android 生成 **.apk**，并为 iOS 生成 **.app**。该工作流使用此配置在 Expo 服务器上构建应用。
 
 </Step>
 
@@ -162,7 +185,7 @@ jobs:
       flow_path: ['.maestro/home.yml', '.maestro/expand_test.yml']
 ```
 
-了解更多关于 [EAS Workflows 语法](/eas/workflows/syntax/) 的信息。
+了解更多关于 [Expo Workflows 语法](/eas/workflows/syntax/) 的信息。
 
 </Step>
 
@@ -177,12 +200,12 @@ jobs:
 
 2. **在你打开 pull request 时自动运行**
 
-该工作流使用 `pull_request` 触发器，在有人向你的仓库打开 pull request 时自动运行。了解更多关于 [EAS Workflows 触发器](/eas/workflows/syntax/#on) 的信息。
+该工作流使用 `pull_request` 触发器，在有人向你的仓库打开 pull request 时自动运行。了解更多关于 [Expo Workflows 触发器](/eas/workflows/syntax/#on) 的信息。
 
-工作流启动后，你可以在 EAS 仪表板中跟踪进度并查看结果。下面是一个已完成工作流运行的截图：
+工作流启动后，你可以在 Expo 仪表板中跟踪进度并查看结果。下面是一个已完成工作流运行的截图：
 
 <ContentSpotlight
-  alt="EAS 仪表板显示了一个已完成的端到端测试工作流运行，其中 iOS 构建和 Maestro 测试任务均已完成。"
+  alt="Expo 仪表板显示了一个已完成的端到端测试工作流运行，其中 iOS 构建和 Maestro 测试任务均已完成。"
   src="/static/images/eas-build/tests/e2e-workflow.webp"
 />
 
@@ -191,15 +214,15 @@ jobs:
 ## 更多
 
 <BoxLink
-  title="EAS Workflows 语法"
-  description="了解更多关于 EAS Workflows 语法的信息。"
+  title="Expo Workflows 语法"
+  description="了解更多关于 Expo Workflows 语法的信息。"
   href="/eas/workflows/syntax/"
   Icon={Dataflow03Icon}
 />
 
 <BoxLink
   title="示例 CI/CD 工作流"
-  description="了解更多关于 EAS Workflows 示例 CI/CD 工作流的信息。"
+  description="了解更多关于 Expo Workflows 示例 CI/CD 工作流的信息。"
   href="/eas/workflows/examples/introduction/"
   Icon={Dataflow03Icon}
 />

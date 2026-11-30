@@ -1,6 +1,6 @@
 ---
 title: 排查构建错误和崩溃
-description: 使用 EAS Build 时排查构建错误和崩溃的参考指南。
+description: 使用 Expo Build 时排查构建错误和崩溃的参考指南。
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
@@ -60,7 +60,7 @@ import { A } from '~/ui/components/Text';
   ]}
 />
 
-这个特定错误意味着应用正在导入 **./src/Routes**，但它没有被找到。原因可能是 Git 中的文件名大小写与开发者文件系统中的不同（例如，Git 中是 **routes.js**，而不是 **Routes.js**），或者项目有一个构建步骤，但它没有配置为在 EAS Build 上运行。在这种情况下，事实证明 **./src/Routes** 原本是要导入 **./src/Routes/index.js**，但这个路径不小心被开发者的 **.gitignore** 排除了。
+这个特定错误意味着应用正在导入 **./src/Routes**，但它没有被找到。原因可能是 Git 中的文件名大小写与开发者文件系统中的不同（例如，Git 中是 **routes.js**，而不是 **Routes.js**），或者项目有一个构建步骤，但它没有配置为在 Expo Build 上运行。在这种情况下，事实证明 **./src/Routes** 原本是要导入 **./src/Routes/index.js**，但这个路径不小心被开发者的 **.gitignore** 排除了。
 
 需要注意的是，对于 iOS 构建，构建详情页面只会显示一部分日志，因为 `xcodebuild` 的完整输出可能达到约 10MB。有时有必要打开完整的 Xcode 日志来查找你需要的信息；例如，当 JavaScript 构建失败但你在构建详情页面上看不到任何有用信息时。要打开完整的 Xcode 日志，请在构建完成后滚动到构建详情页面底部，然后点击查看或下载它们。
 
@@ -72,9 +72,9 @@ import { A } from '~/ui/components/Text';
 
 <Collapsible summary="你是否在使用 monorepo？">
 
-Monorepo 非常有用，但它们也会带来自己的一套问题。需要将整个 monorepo 上传到 EAS Build 构建器，完成设置，然后运行构建。
+Monorepo 非常有用，但它们也会带来自己的一套问题。需要将整个 monorepo 上传到 Expo Build 构建器，完成设置，然后运行构建。
 
-EAS Build 更像是典型的 CI 服务，因为我们需要的是源代码，而不是编译后的 JavaScript bundle 和清单。EAS Build 对 Yarn workspaces 提供一流支持，而[使用其他 monorepo 工具时，结果可能会有所不同](/build-reference/limitations)。
+Expo Build 更像是典型的 CI 服务，因为我们需要的是源代码，而不是编译后的 JavaScript bundle 和清单。Expo Build 对 Yarn workspaces 提供一流支持，而[使用其他 monorepo 工具时，结果可能会有所不同](/build-reference/limitations)。
 
 有关更多信息，请参阅[使用 monorepo](/guides/monorepos)。
 
@@ -88,7 +88,7 @@ EAS Build 更像是典型的 CI 服务，因为我们需要的是源代码，而
 
 要确定 bundle 的大小以及查看大小来源的分布情况，请使用 [Expo Atlas](/guides/analyzing-bundles/)。
 
-要提高 EAS Build 构建器的内存限制，请在 **eas.json** 中使用 [`large` resource class](/eas/json/#resourceclass)。更多信息请参阅 [Android-specific resource class](/build-reference/infrastructure/#android-build-server-configurations) 和 [iOS-specific resource class](/build-reference/infrastructure/#ios-build-server-configurations)。
+要提高 Expo Build 构建器的内存限制，请在 **eas.json** 中使用 [`large` resource class](/eas/json/#resourceclass)。更多信息请参阅 [Android-specific resource class](/build-reference/infrastructure/#android-build-server-configurations) 和 [iOS-specific resource class](/build-reference/infrastructure/#ios-build-server-configurations)。
 
 </Collapsible>
 
@@ -102,7 +102,7 @@ EAS Build 更像是典型的 CI 服务，因为我们需要的是源代码，而
 
 - 将 Metro 无法解析的任何文件或目录从 **.gitignore** 中移除。不过，这会带来安全风险，因为这些文件中包含的任何敏感信息现在都会出现在项目的源代码和 Git 提交历史中。
 
-- 使用 `base64` 对文件进行编码，将该字符串保存为 secrets，并在 EAS Build hook 中创建该文件。更多信息请参阅[如果文件被 gitignore，如何将其上传到 EAS Build？](https://expo.fyi/eas-build-archive.md#how-can-i-upload-files-to-eas-build-if-they-are-gitignored)
+- 将文件保存为[文件环境变量](/eas/environment-variables/faq/#can-i-use-file-environment-variables-in-my-expo-services-project)。如果文件不含机密值，可以使用 [.easignore](/build-reference/easignore/#adding-files-to-your-project-upload-with-easignore)将其加入项目归档。
 
 - 重构源代码，避免在客户端导入敏感文件。如果某个文件是第三方提供商自动生成的代码，并且该提供商已经自动将文件列入你的 **.gitignore**，那么该文件很可能包含敏感信息。你不应在客户端包含它。在应用开发过程中，请确保遵循安全实践，例如使用环境变量或通过后端提供这些内容。更多信息请参阅[在环境变量中使用 secrets](/eas/environment-variables/#visibility-settings-for-environment-variables)。
 
@@ -110,11 +110,11 @@ EAS Build 更像是典型的 CI 服务，因为我们需要的是源代码，而
 
 ## 比较构建日志
 
-当之前成功的 EAS Build 开始失败时，找出两次构建之间发生了哪些变化，有助于定位根本原因。EAS Build 详情页面上的**比较**按钮可以帮助你并排比较两个构建，显示它们在构建日志和配置上的差异。
+当之前成功的 Expo Build 开始失败时，找出两次构建之间发生了哪些变化，有助于定位根本原因。Expo Build 详情页面上的**比较**按钮可以帮助你并排比较两个构建，显示它们在构建日志和配置上的差异。
 
 要比较两个构建：
 
-- 在失败构建的 [EAS 仪表板](https://expo.dev/accounts/[account]/projects/[project]/builds) 中打开构建详情页面
+- 在失败构建的 [Expo 仪表板](https://expo.dev/accounts/[account]/projects/[project]/builds) 中打开构建详情页面
 - 点击**比较**按钮打开比较弹窗
 - 输入你想进行比较的构建的 build ID 或完整 build URL。这将是之前成功的构建。
 - 点击**比较**。
@@ -145,17 +145,17 @@ EAS Build 更像是典型的 CI 服务，因为我们需要的是源代码，而
 
 当构建因 `Task :app:bundleReleaseJsAndAssets FAILED`（Android）或 `Metro encountered an error`（iOS）而失败时，这意味着 Metro bundler 在尝试将应用的 JavaScript 代码嵌入到应用二进制文件中时，无法完成打包。该错误信息通常后面会跟随语法错误或其他有关打包失败原因的详细信息。不幸的是，标准 React Native 项目被配置为在 Gradle/Xcode 构建步骤的后期执行此步骤，这意味着你可能需要花一段时间才能看到这个错误。
 
-你可以在本地运行 `npx expo export` 来构建生产 bundle，从而绕过其他所有构建步骤，以便更快地看到这个错误。重复运行该命令，解决发现的任何语法错误或其他问题，直到 bundle 成功构建。然后再次尝试你的 EAS Build。
+你可以在本地运行 `npx expo export` 来构建生产 bundle，从而绕过其他所有构建步骤，以便更快地看到这个错误。重复运行该命令，解决发现的任何语法错误或其他问题，直到 bundle 成功构建。然后再次尝试你的 Expo Build。
 
 ## 验证你的项目是否可以在本地构建和运行
 
-如果日志不足以立即帮助你了解并修复根本原因，那么是时候尝试在本地复现该问题了。如果你的项目可以在本地以 release 模式构建和运行，那么只要满足以下所有条件，它也应该能够在 EAS Build 上构建：
+如果日志不足以立即帮助你了解并修复根本原因，那么是时候尝试在本地复现该问题了。如果你的项目可以在本地以 release 模式构建和运行，那么只要满足以下所有条件，它也应该能够在 Expo Build 上构建：
 
 - 两个环境中的相关[构建工具版本](/build/eas-json#configuring-build-tools)（例如 Xcode、Node.js、npm、Yarn）相同。
 - 两个环境中的相关[环境变量](/eas/environment-variables)相同。
-- 上传到 EAS Build 的[归档文件](https://expo.fyi/eas-build-archive)包含相同的相关源文件。
+- EAS CLI 上传给 Expo Build 的[项目归档](/build-reference/project-upload/#what-the-project-archive-includes)包含相同的相关源文件。
 
-你可以使用 `npx expo run:android` 和 `npx expo run:ios` 命令在本地验证项目是否可以构建，并将 variant/configuration 标志设置为 release，以尽可能忠实地复现 EAS Build 的执行过程。更多信息，请参阅[Android 构建流程](/build-reference/android-builds)和[iOS 构建流程](/build-reference/ios-builds)。
+你可以使用 `npx expo run:android` 和 `npx expo run:ios` 命令在本地验证项目是否可以构建，并将 variant/configuration 标志设置为 release，以尽可能忠实地复现 Expo Build 的执行过程。更多信息，请参阅[Android 构建流程](/build-reference/android-builds)和[iOS 构建流程](/build-reference/ios-builds)。
 
 <Terminal
   cmd={{
@@ -193,26 +193,26 @@ EAS Build 更像是典型的 CI 服务，因为我们需要的是源代码，而
 > 如果你使用 [CNG](/workflow/continuous-native-generation/)，这些命令会运行 `npx expo prebuild` 来生成原生项目以供编译。排查完成后，你可能需要[清理这些更改](https://expo.fyi/prebuild-cleanup)，除非你想改为直接管理这些项目，而不是按需生成它们。
 >
 > <br />
-> 你也可以改用 `eas build --local` 进行本地构建——此命令会执行一系列步骤，与托管 EAS Build 服务上的远程执行过程高度相似。它会将你的项目复制到临时目录，并在那里进行任何必要的更改。[了解如何设置并使用它进行调试](/build-reference/local-builds/#use-local-builds-for-debugging)。
+> 你也可以改用 `eas build --local` 进行本地构建——此命令会执行一系列步骤，与托管 Expo Build 服务上的远程执行过程高度相似。它会将你的项目复制到临时目录，并在那里进行任何必要的更改。[了解如何设置并使用它进行调试](/build-reference/local-builds/#use-local-builds-for-debugging)。
 
-如果你的原生工具链已正确安装，但项目仍无法在本地以 release 模式构建和运行，那么它也无法在 EAS Build 上成功构建。请先在本地修复问题，然后再重新尝试 EAS Build。本文档中的其他建议可能会帮助你在本地解决问题，但这通常需要具备一定的原生工具链知识，或寻求 Google、Stack Overflow 和 GitHub Issues 上的适当帮助。
+如果你的原生工具链已正确安装，但项目仍无法在本地以 release 模式构建和运行，那么它也无法在 Expo Build 上成功构建。请先在本地修复问题，然后再重新尝试 Expo Build。本文档中的其他建议可能会帮助你在本地解决问题，但这通常需要具备一定的原生工具链知识，或寻求 Google、Stack Overflow 和 GitHub Issues 上的适当帮助。
 
 <Collapsible summary="你的机器尚未设置 Xcode 和 Android Studio？">
 
-**如果你没有在本地安装原生工具链**，例如，如果你没有 Apple 电脑，因而无法在自己的机器上构建 iOS 应用，那么调试构建错误会更具挑战性。在本地进行小幅修改并查看 EAS Build 结果的反馈循环，比在本地执行相同步骤更慢，因为 EAS Build 构建器必须先设置环境、下载你的项目并安装依赖项，然后才能开始构建。
+**如果你没有在本地安装原生工具链**，例如，如果你没有 Apple 电脑，因而无法在自己的机器上构建 iOS 应用，那么调试构建错误会更具挑战性。在本地进行小幅修改并查看 Expo Build 结果的反馈循环，比在本地执行相同步骤更慢，因为 Expo Build 构建器必须先设置环境、下载你的项目并安装依赖项，然后才能开始构建。
 
 如果你愿意并且能够设置相关的原生工具，请参阅 [React Native 环境设置指南](https://reactnative.dev/docs/environment-setup)。
 
 </Collapsible>
 
-<Collapsible summary="我的应用可以在本地构建，但无法在 EAS Build 上构建">
+<Collapsible summary="我的应用可以在本地构建，但无法在 Expo Build 上构建">
 
-默认情况下，EAS Build 会遵循相对直接的流程来构建你的应用（[Android](/build-reference/android-builds) 或 [iOS](/build-reference/ios-builds)）。如果 `npx expo run:android --variant release` 和 `npx expo run:ios --configuration Release` 可以在本地正常运行，但你的构建失败了，那么是时候逐步缩小范围，找出你的机器上已配置、但 EAS Build 项目中尚未设置的内容。
+默认情况下，Expo Build 会遵循相对直接的流程来构建你的应用（[Android](/build-reference/android-builds) 或 [iOS](/build-reference/ios-builds)）。如果 `npx expo run:android --variant release` 和 `npx expo run:ios --configuration Release` 可以在本地正常运行，但你的构建失败了，那么是时候逐步缩小范围，找出你的机器上已配置、但 Expo Build 项目中尚未设置的内容。
 
-- 使用 `git clone` 将你的项目重新克隆到一个新目录中，并让它运行起来，最好在另一台机器上进行。注意每一个必需的步骤，并确认这些步骤也已为 EAS Build 配置。
+- 使用 `git clone` 将你的项目重新克隆到一个新目录中，并让它运行起来，最好在另一台机器上进行。注意每一个必需的步骤，并确认这些步骤也已为 Expo Build 配置。
 - 检查你的[环境变量](/guides/environment-variables)是否配置正确。
 - 验证两个环境中的 Node.js、npm、Yarn、Xcode、Java 和其他工具的版本是否相同。
-- 确保你上传到 EAS Build 的[归档文件](https://expo.fyi/eas-build-archive)包含相同的相关源文件。
+- 请确保[上传给 Expo Build 的项目归档](/build-reference/project-upload/#what-the-project-archive-includes)包含相同的相关源文件。
 
 </Collapsible>
 

@@ -1,7 +1,7 @@
 ---
-title: EAS 工作流语法
+title: Expo Workflows 语法
 sidebar_title: 语法
-description: EAS 工作流配置文件语法参考指南。
+description: Expo Workflows 配置文件语法参考。
 maxHeadingDepth: 5
 ---
 
@@ -15,7 +15,7 @@ import { EASFunctionDescription } from '~/ui/components/EASFunctionDescription';
 
 A workflow is a configurable automated process made up of one or more jobs. You must create a YAML file to define your workflow configuration.
 
-To get started with workflows, see [Get Started with EAS Workflows](/eas/workflows/get-started) or see [Examples](/eas/workflows/examples/introduction) for complete workflow configurations.
+要开始使用工作流，请参阅 [开始使用 Expo Workflows](/eas/workflows/get-started)，或查看 [示例](/eas/workflows/examples/introduction) 中的完整工作流配置。
 
 ## Workflow files
 
@@ -40,7 +40,7 @@ Below is a reference for the syntax of the workflow configuration file.
 
 ## `name`
 
-The human-friendly name of the workflow. This is displayed on the EAS dashboard on the workflows list page and is the title of the workflow's detail page. To set a title for each individual run, use [`run_name`](#run_name).
+便于阅读的工作流名称。它显示在 Expo 仪表盘的工作流列表中，并用作工作流详情页的标题。要为每次运行单独设置标题，请使用 [`run_name`](#run_name)。
 
 ```yaml
 # @info #
@@ -69,17 +69,17 @@ on:
         required: true
 ```
 
-The value is a string. It can include `${{ }}` expressions. EAS renders the template when it creates the run, before any job starts.
+该值为字符串，可以包含 `${{ }}` 表达式。Expo Workflows 会在创建运行时渲染模板，此时尚未启动任何作业。
 
-The expression can use the [`github`](#github), [`app_store_connect`](#app_store_connect), `inputs`, [`workflow`](#workflow), `app`, and `account` contexts. It supports all [context functions](#context-functions) except `success()`, `failure()`, and `hashFiles()`. Those functions need a job or step that has already run.
+表达式可以使用 [`github`](#github)、[`app_store_connect`](#app_store_connect)、[`observe`](#observe)、[`inputs`](#inputs)、[`workflow`](#workflow)、[`app`](#app) 和 [`account`](#account) 上下文。支持全部 [上下文函数](#context-functions)，但 `success()`、`failure()` 和 `hashFiles()` 需要已有运行过的作业或步骤，因此此处不可用。
 
-Job-level contexts such as `needs`, `steps`, and `env` are not available. If the template references an unsupported context, the run fails. EAS stores an error and does not store a custom title.
+`needs`、`steps` 和 `env` 等作业级上下文不可用。如果模板引用不受支持的上下文，运行会失败。Expo Workflows 会存储错误，并省略自定义标题。
 
-If the rendered text is longer than 255 characters, EAS truncates it to 254 characters and appends an ellipsis.
+渲染后的文本超过 255 个字符时，Expo Workflows 会截取前 254 个字符并添加省略号。
 
 ## `on`
 
-The `on` key defines which GitHub events trigger the workflow. Any workflow can be triggered with the `eas workflow:run` command, regardless of the `on` key.
+`on` 键定义启动工作流运行的事件。工作流可由 GitHub 事件、[计划](#onschedulecron)、[App Store Connect 事件](#onapp_store_connect) 或 [Expo Observe 中的新错误](#onobservenew_error) 启动。也可在其他工作流通过 [`workflow_call`](#onworkflow_call) 调用此工作流时启动。无论 `on` 如何设置，都可以使用 `eas workflow:run` 或 [REST API](/eas/workflows/rest-api/) 手动启动任意工作流。要为手动运行设置输入，请使用 [`on.workflow_dispatch.inputs`](#onworkflow_dispatchinputs)。
 
 ```yaml
 on:
@@ -135,7 +135,7 @@ on:
 
 ### `on.ref_delete`
 
-Runs your workflow when a GitHub branch or tag is deleted. Requires a [linked GitHub repository](/eas/workflows/get-started/#automate-workflows-with-github-events) on your EAS project.
+GitHub 分支或标签被删除时运行工作流。Expo Services 项目必须 [关联 GitHub 仓库](/eas/workflows/get-started/#automate-workflows-with-github-events)。
 
 With the `branches` list, you can trigger the workflow only when those specified branches are deleted. For example, if you use `branches: ['feat/**']`, only deletion of branches matching `feat/**` triggers the workflow. Supports globs. By using the `!` prefix you can specify branches to ignore (you still need to provide at least one branch pattern without it). See [`on.push`](#onpush) for details on glob and negation pattern matching.
 
@@ -147,7 +147,7 @@ With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run 
 
 > **info** Workflow files are read from the default branch HEAD at the time of deletion, not from the deleted ref.
 
-Pair this trigger with the [`branch-delete`](/eas/workflows/pre-packaged-jobs#branch-delete) job to remove EAS Update branches when GitHub branches are deleted. See the [Clean up update branches example](/eas/workflows/examples/branch-cleanup) for a complete workflow.
+将此触发器与 [`branch-delete`](/eas/workflows/pre-packaged-jobs#branch-delete) 作业结合使用，即可在删除 GitHub 分支时移除 Expo Update 分支。完整工作流见 [清理更新分支示例](/eas/workflows/examples/branch-cleanup)。
 
 ```yaml
 on:
@@ -168,6 +168,8 @@ on:
 ### `on.pull_request`
 
 Runs your workflow when you create or update a pull request that targets one of the matching branches.
+
+运行使用拉取请求分支最新提交中的工作流文件和代码。因此，拉取请求可以更改自身运行所使用的工作流。
 
 > **info** Pull requests opened from a fork of the connected repository do not trigger `pull_request` workflow runs.
 
@@ -277,7 +279,7 @@ on:
 
 Runs your workflow when one of the selected App Store Connect events occurs.
 
-> **info** To use this trigger, configure your App Store Connect connection in the [EAS dashboard](https://expo.dev/accounts/[account]/projects/[project]/settings). For setup steps, see the [App Store Connect trigger setup](/eas/workflows/get-started/#trigger-workflows-from-app-store-connect-events) section.
+> **info** 要使用此触发器，请在 [Expo 仪表盘](https://expo.dev/accounts/[account]/projects/[project]/settings) 中配置 App Store Connect 连接。具体步骤见 [App Store Connect 触发器设置](/eas/workflows/get-started/#trigger-workflows-from-app-store-connect-events)。
 
 When `on.app_store_connect` is present, you must specify at least one event domain (`app_version`, `build_upload`, `external_beta`, or `beta_feedback`). Within a configured event domain, you can specify which states should trigger your workflow.
 
@@ -344,6 +346,8 @@ Supported values:
 - `crash`
 - `screenshot`
 
+此事件的 [`app_store_connect`](/eas/workflows/environment/#app_store_connect) 上下文仅包含反馈的 `id`、`type` 和 `url`。要在作业中读取反馈，请将 URL 传给 [`eas testflight:feedback`](/eas/cli/#eas-testflight-feedback-id)，例如 `eas testflight:feedback "${{ app_store_connect.beta_feedback.url }}" --json`。作业必须先运行 `eas/checkout`，因为命令会读取 [应用配置](/workflow/configuration/) 和 **eas.json**。命令使用 `production` 提交配置中的 App Store Connect API 密钥，也可通过 `--profile` 指定其他配置。密钥还可以来自环境变量，或使用 Expo 服务器为项目或账户保存的密钥。对于崩溃，命令返回完整的崩溃日志。对于截图，返回测试人员评论及截图 URL。完整工作流见 [使用 AI 智能体分诊缺陷报告](/agentic-workflows/bug-triage/)。
+
 All filter values must be lowercase and are case-sensitive.
 
 ```yaml
@@ -379,7 +383,34 @@ on:
     build_upload: {}
 ```
 
+### `on.observe.new_error`
+
+[Expo Observe](/eas/observe/errors/) 在项目中检测到新的错误组时运行工作流。Expo Observe 通过指纹和环境识别错误组。如果相同指纹先在预发布环境出现，后在生产环境出现，可以分别触发两次运行。同一环境中的重复错误只触发一次，即使后续发生在其他平台。
+
+要启用触发器，请 [连接项目的 GitHub 仓库](/eas/workflows/get-started/#automate-workflows-with-github-events)，并将工作流文件推送到默认分支。运行使用该分支的最新提交。添加工作流前已有的错误组不会触发运行。定期执行检测，因此收到错误后，运行可能不会立即启动。
+
+```yaml
+on:
+  observe:
+    new_error:
+      environments: [production]
+      platforms: [android, ios]
+      if: ${{ observe.event.severity == 'fatal' }}
+```
+
+所有筛选条件均为可选：
+
+- `environments`：非空的环境名称列表。值必须与报告给 Expo Observe 的环境完全匹配。省略时匹配所有环境。
+- `platforms`：包含 `android`、`ios` 或两者的非空列表。省略时匹配所有平台。
+- `if`：可读取 [`observe.event`](#observe) 的 [触发条件](#ontriggerif)，例如严重级别或异常消息。
+
+事件必须匹配所有配置的筛选条件。筛选条件适用于首次出现并标识新组的错误。如果首次出现不匹配，后续错误也不会触发工作流。
+
+要匹配所有新错误组且不使用筛选条件，请使用 `new_error: {}`。完整示例见 [出现新错误时触发工作流](/eas/observe/errors/#trigger-a-workflow-for-a-new-error)。
+
 ### `on.schedule.cron`
+
+> **info** 付费套餐支持按计划运行工作流。详情见 [Expo 定价](https://expo.dev/pricing)。
 
 Runs your workflow on a schedule using [unix-cron](https://www.ibm.com/docs/en/db2/11.5?topic=task-unix-cron-format) syntax. You can use [crontab guru](https://crontab.guru/) and their [examples](https://crontab.guru/examples.html) to generate cron strings.
 
@@ -475,11 +506,47 @@ jobs:
           echo "Hello, ${{ inputs.name || 'World' }}!"
 ```
 
+### `on.workflow_call`
+
+允许同一项目中的其他工作流调用此工作流。作业通过将 [`uses`](#jobsjob_iduses) 设为此文件的路径来调用它。关于被调用运行的行为，参阅 [可复用工作流](/eas/workflows/reusable-workflows/)。
+
+```yaml .eas/workflows/build-android.yml
+on:
+  # @info #
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+    outputs:
+      build_id:
+        description: 'ID of the Android build'
+        value: ${{ jobs.build_android.outputs.build_id }}
+  # @end #
+
+jobs:
+  build_android:
+    type: build
+    params:
+      platform: android
+      profile: ${{ inputs.profile }}
+```
+
+#### `on.workflow_call.inputs`
+
+定义可复用工作流可以从调用作业接收的输入。调用作业通过 [`with`](#jobsjob_idwith) 设置输入值。输入使用与 [`on.workflow_dispatch.inputs`](#onworkflow_dispatchinputs) 相同的属性。可复用工作流以 `${{ inputs.<input_name> }}` 的形式读取它们。
+
+#### `on.workflow_call.outputs`
+
+定义被调用的运行返回给调用作业的值。将每个输出的 `value` 设置为不超过 250 个字符的表达式，例如 `${{ jobs.<job_id>.outputs.<output_name> }}`。调用方通过 `${{ needs.<job_id>.outputs.<output_name> }}` 读取输出，此处的 `<job_id>` 是调用作业的 ID。
+
+EAS 会将数字和布尔值转换为字符串。缺失的值（例如被跳过作业的输出）会变为 `null`。直接返回列表或对象会导致调用作业失败，请使用 [`toJSON()`](#tojsonvalue) 包裹此类值。
+
 ### `on.<trigger>.if`
 
 The `if` condition on a trigger decides whether a workflow run starts.
 
-You can add `if:` under `push`, `ref_delete`, `pull_request`, `pull_request_labeled`, `pull_request_comment`, and each `app_store_connect` event domain (`app_version`, `build_upload`, `external_beta`, or `beta_feedback`).
+你可以在 `push`、`ref_delete`、`pull_request`、`pull_request_labeled`、`pull_request_comment`、`observe.new_error` 和各个 `app_store_connect` 事件域（`app_version`、`build_upload`、`external_beta` 或 `beta_feedback`）下添加 `if:`。
 
 The value is a boolean or an expression string. You can write it with or without the `${{ }}` wrapper.
 
@@ -495,7 +562,7 @@ The expression must fit in one `${{ }}` block and can be at most 250 characters.
 
 When the condition evaluates to false, no workflow run starts for that trigger event. A retry of an existing run skips this check. It only applies when a new run is created.
 
-The expression can use the [`github`](#github), [`app_store_connect`](#app_store_connect), `inputs`, [`workflow`](#workflow), `app`, and `account` contexts. It supports all [context functions](#context-functions) except `success()`, `failure()`, and `hashFiles()`. Those functions need a job or step that has already run, but a trigger's `if` condition evaluates before any job starts.
+表达式可以使用 [`github`](#github)、[`app_store_connect`](#app_store_connect)、[`observe`](#observe)、[`inputs`](#inputs)、[`workflow`](#workflow)、[`app`](#app) 和 [`account`](#account) 上下文。支持全部 [上下文函数](#context-functions)，但 `success()`、`failure()` 和 `hashFiles()` 需要已有运行过的作业或步骤。触发器的 `if` 条件在作业启动前求值，因此这几个函数不可用。
 
 ```yaml
 on:
@@ -545,7 +612,7 @@ jobs:
 
 ### `jobs.<job_id>.environment`
 
-Sets the [EAS environment variable](/eas/environment-variables/) environment for the job. There are three possible values:
+为作业设置 [Expo Services 环境变量](/eas/environment-variables/) 的环境。可选值有三种：
 
 - `production`
 - `preview`
@@ -563,7 +630,7 @@ jobs:
 
 ### `jobs.<job_id>.env`
 
-Sets environment variables for the job. The property is available on all jobs running a VM (all jobs except for the pre-packaged `apple-device-registration-request`, `branch-delete`, `doc`, `get-build`, `github-comment`, `require-approval`, `slack`, and `update-rollout` jobs).
+为作业设置环境变量。此属性适用于所有在虚拟机上运行的作业，即除预置 `apple-device-registration-request`、`branch-delete`、`doc`、`email`、`get-build`、`github-comment`、`require-approval`、`slack` 和 `update-rollout` 外的作业。
 
 ```yaml
 jobs:
@@ -574,6 +641,28 @@ jobs:
       RETRY_COUNT: 3
       PREV_JOB_OUTPUT: ${{ needs.previous_job.outputs.some_output }}
     # @end #
+```
+
+### `jobs.<job_id>.permissions`
+
+设置作业执行时使用的 [角色](/accounts/account-types/#manage-access)，覆盖工作流的 [`permissions`](#permissions)。可选值和要求见 [`permissions`](#permissions)。
+
+角色控制以下两项：
+
+- **作业的 `EXPO_TOKEN`。** 在虚拟机上运行的作业中，`eas update` 等命令及脚本会使用此令牌调用 Expo Services，其可用操作受角色限制。参阅 [`jobs.<job_id>.env`](#jobsjob_idenv)。
+- **环境变量访问。** 如果角色低于 Release Manager 且作业的 [环境](#jobsjob_idenvironment) 含有 [受保护的环境变量](/eas/protected-resources/)，作业加载变量时会失败。在虚拟机上运行的作业始终会加载这些变量。
+
+```yaml
+jobs:
+  publish_update:
+    type: update
+    # @info #
+    permissions:
+      account:
+        role: release_manager
+    # @end #
+    params:
+      channel: production
 ```
 
 ### `jobs.<job_id>.hooks`
@@ -594,6 +683,27 @@ jobs:
       after_maestro_cloud:
         - run: echo "After upload"
 ```
+
+### `jobs.<job_id>.defaults.run.working_directory`
+
+Sets the directory to run commands in for all steps in the job.
+
+```yaml
+jobs:
+  my_job:
+    # @info #
+    defaults:
+      run:
+        working_directory: ./my-app
+    # @end #
+    steps:
+      - name: My first step
+        run: pwd # prints: /home/expo/workingdir/build/my-app
+```
+
+## `defaults`
+
+Parameters to use as defaults for all jobs defined in the workflow configuration.
 
 ### `defaults.hooks`
 
@@ -673,22 +783,130 @@ jobs:
         run: yarn --version # should print a concrete version, like 2.4.3
 ```
 
+## `permissions`
+
+设置工作流的作业在项目所属账户中执行时使用的 [角色](/accounts/account-types/#manage-access)。作业可通过 [`jobs.<job_id>.permissions`](#jobsjob_idpermissions) 覆盖它。
+
+```yaml
+# @info #
+permissions:
+  account:
+    role: release_manager
+# @end #
+```
+
+`permissions.account.role` 可取以下值之一：
+
+- `runner`
+- `developer`
+- `release_manager`
+
+启动运行的人员或机器人，必须在 [角色层级](/accounts/account-types/#manage-access) 中具备所请求的角色或更高角色，否则作业失败。由 GitHub 事件、[App Store Connect 事件](#onapp_store_connect) 或计划触发的运行以 [GitHub App 机器人](/accounts/programmatic-access/#github-app-robot) 身份执行，其默认角色为 Developer。
+
+省略 `permissions` 时，作业使用启动运行的人员或机器人的角色，最高为 Release Manager。
+
 ## `concurrency`
 
-Configuration for concurrency control. Currently only allows setting `cancel_in_progress` for same-branch workflows.
+控制同一并发组中的工作流运行如何重叠。将 `group` 渲染为同一个键的运行属于同一组。当新运行到达且组内已有活动运行时，新运行会等待该运行完成，或将其取消。
 
 ```yaml
 # @info #
 concurrency:
-  cancel_in_progress: true
   group: ${{ workflow.filename }}-${{ github.ref }}
+  cancel_in_progress: true
 # @end #
 ```
 
-| 属性                  | 类型                    | 描述                                                                                                                                                    |
-| -------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cancel_in_progress` | `boolean` 或表达式      | 为 true 时，从 GitHub 启动的新工作流运行会取消同一分支上当前正在运行的工作流。可以是 `${{ }}` 表达式。                                                   |
-| `group`              | `string`                | 我们目前尚不支持自定义并发组。请设置此占位值，以便将来支持自定义组时，你的工作流仍保持兼容。                                                            |
+在此配置下，新运行会取消同一分支上、由同一工作流文件产生且尚未完成的运行，只保留最新运行。
+
+| 属性             | 类型      | 必填       | 描述                                                                         |
+| -------------------- | ----------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group` | `string` | <YesIcon /> | 并发组的键，支持字面文本和 `${{ }}` 表达式。参阅 [`concurrency.group`](#concurrencygroup)。 |
+| `cancel_in_progress` | `boolean` 或表达式 | <NoIcon /> | 指定新运行是否取消同组中的运行。默认值为 `false`，即等待这些运行结束。参阅 [`concurrency.cancel_in_progress`](#concurrencycancel_in_progress)。 |
+| `queue` | `single` 或 `max` | <NoIcon /> | 该组可排队的运行数。默认为 `single`。参阅 [`concurrency.queue`](#concurrencyqueue)。 |
+
+### `concurrency.group`
+
+并发组键的模板。可填写字面文本、`${{ }}` 表达式，或混合使用。Expo Workflows 会在创建运行时将模板渲染为键，只渲染一次。
+
+每个组归属于一个项目。同一项目中渲染出的键相同的运行会共用同一个组，即使来自不同的工作流文件。不同项目的组彼此独立。每个新运行都会将自身的 `cancel_in_progress` 和 `queue` 设置应用到整个组。例如，设置了 `queue: single` 的运行会替换组中所有排队的运行，包括由其他工作流文件通过 `queue: max` 加入队列的运行。共用同一组的工作流文件应使用相同设置。
+
+```yaml
+# Every workflow file that uses this key shares one group per branch.
+concurrency:
+  # @info #
+  group: deploy-${{ github.ref }}
+  # @end #
+```
+
+这些表达式可使用 [`github`](#github)、[`app_store_connect`](#app_store_connect)、[`inputs`](#inputs)、[`workflow`](#workflow)、[`app`](#app) 和 [`account`](#account) 上下文。支持除 `success()`、`failure()` 和 `hashFiles()` 外的所有 [上下文函数](#context-functions)。`needs`、`after`、`steps` 和 `env` 等作业级上下文不可用。若模板引用其他名称，例如作业级上下文、`success()` 或拼写有误的上下文，Expo Workflows 会在创建运行前验证工作流文件时拒绝该模板。[ `eas workflow:validate`](/eas/workflows/troubleshooting/#validate-the-workflow-file) 会报告相同错误。参阅 [上下文可用性](#context-availability)。
+
+Expo Workflows 按以下规则解析分组键。
+
+- 每个表达式的结果必须是字符串、数字或布尔值。对象等其他类型的值会导致运行失败。
+- 缺失的值会解析为空字符串，因此所有缺少该值的运行都会获得同一个键并归入同一组。例如，`push` 运行缺少 `github.event.pull_request.number`，所以 `e2e-${{ github.event.pull_request.number }}` 会把所有推送触发的运行放入 `e2e-` 组。可以用 `||` 提供备用值，例如 `e2e-${{ github.event.pull_request.number || github.ref }}`。
+- 解析得到的键为空时，运行会失败。如果某些触发器可能使所有表达式都为空，请加入 `ci-` 等固定文本。
+- 模板最多可有 250 个字符。Expo Workflows 会在验证工作流文件时拒绝过长的模板。解析得到的键最多可有 2048 字节。键超出此限制时，运行会失败。
+
+解析失败时，Expo Workflows 会创建该运行并标记为失败，在运行页面上显示错误。该运行不会进入分组。
+
+### `concurrency.cancel_in_progress`
+
+控制新运行是取消同组运行，还是等待它们完成。取值为布尔值或单个 `${{ }}` 表达式。默认值为 `false`。
+
+- 值为 `true` 或表达式的结果为真值时，新运行会立即启动。Expo Workflows 会取消同组中当前正在执行的运行和所有等待中的运行。新运行无需等待这些运行停止。
+- 值为 `false` 或表达式的结果为假值时，新运行会等到组内没有运行正在执行再启动。省略此属性的效果与设置为 `false` 相同。
+
+部署时可省略 `cancel_in_progress`，让正在执行的部署完整结束。最新运行会等待它完成，Expo Workflows 会替换其间排队的运行。
+
+```yaml
+concurrency:
+  group: ${{ workflow.filename }}-${{ github.ref }}
+```
+
+使用表达式可以针对每次运行决定处理方式。此示例中，功能分支上的新运行会取消该分支上过时的运行。`main` 分支上的运行会依次等待，保证部署完整执行。
+
+```yaml
+concurrency:
+  group: ${{ workflow.filename }}-${{ github.ref }}
+  # @info #
+  cancel_in_progress: ${{ github.ref_name != 'main' }}
+  # @end #
+```
+
+Expo Workflows 在创建运行时对表达式求值一次。表达式必须是一个最多 250 字符的 `${{ }}` 块，可使用与 [`concurrency.group`](#concurrencygroup) 相同的上下文和函数，并在工作流文件验证期间按相同规则验证。求值失败时，Expo Workflows 会创建该运行并标记为失败。该运行不会取消任何运行，也不会进入分组。
+
+### `concurrency.queue`
+
+控制在分组中可以等待的运行数量。默认值为 `single`。
+
+- `single` 仅允许最新的运行等待。更新的运行到来时会替换等待中的运行。Expo Workflows 会取消被替换的运行。
+- `max` 最多允许 100 个运行等待。它们按 Expo Workflows 创建运行的顺序逐个启动。已有 100 个运行等待时，Expo Workflows 会取消新运行。
+
+必须执行每次运行时，例如数据库迁移，请使用 `max`。使用 `migrate-production` 等固定键可让所有分支的运行依次等待。
+
+```yaml
+concurrency:
+  group: migrate-production
+  # @info #
+  queue: max
+  # @end #
+```
+
+`queue: max` 与 `cancel_in_progress: true` 不能同时使用。Expo Workflows 会在验证工作流文件时拒绝这种组合。如果 `cancel_in_progress` 是表达式，Expo Workflows 会在每次创建运行时检查。如果该表达式为真值且 `queue` 为 `max`，新运行会被标记为失败。该运行不会取消任何运行，也不会进入分组。
+
+<a id="waiting-and-canceled-runs" />
+
+### 等待中和已取消的运行
+
+- 等待同组运行结束的运行在 Expo 控制台显示为 **Queued**，并带有指向所等待运行的链接。`eas workflow:run --wait` 会输出“Workflow run is queued”和该运行的名称。由 GitHub 触发时，提交状态会显示“Workflow run is waiting for another run in its concurrency group.”。
+- 等待中的运行还没有任务。运行启动后才会使用账号的构建时长或并发名额。
+- 当前运行完成、失败或取消后，下一个等待中的运行会启动。需要用户操作的运行，例如等待 [`require-approval`](#require-approval) 任务审批的运行，会一直占用该组，直到成功、失败或取消。
+- 等待超过 30 天的运行会以失败结束。如果已上传的项目源文件过期，或者启动运行的用户失去了项目访问权限，运行也会失败。随后 Expo Workflows 会启动下一个等待中的运行。
+- 由 `cancel_in_progress` 取消的运行会显示为已取消，并带有“Canceled by”以及指向新运行的链接。这适用于正在执行和等待中的运行。
+- 在 `queue: single` 模式下被新运行替换的等待中运行会显示为已取消，并带有“Replaced by”及指向新运行的链接。如果某个 `queue: max` 分组已有 100 个等待中的运行，Expo Workflows 取消新运行时会显示“Queue was full (limit 100)”。
+- GitHub 提交状态和 `eas workflow:run --wait` 会显示运行已取消。在 Expo 控制台中打开该运行可查看原因。
+- 等待中的运行可按取消其他运行的方式取消。
 
 ## Control flow
 
@@ -749,6 +967,75 @@ jobs:
 You can customize the behavior of a workflow — commands to execute, control flow, environment variables, build profile, app version, and more — based on the workflow run's context.
 
 Use the `${{ expression }}` syntax to access context properties and functions. For example: `${{ github.ref_name }}` or `${{ needs.build_ios.outputs.build_id }}`.
+
+<a id="operators" />
+
+### 运算符
+
+表达式支持以下运算符。
+
+- 比较两个值可使用 `==`、`!=`、`===`、`!==`、`<`、`>`、`<=` 和 `>=`。
+- 组合条件可使用 `&&`、`||` 和 `!`。
+- 按条件选取值可使用 `condition ? value_if_true : value_if_false`。
+
+```yaml
+jobs:
+  deploy:
+    # @info #
+    if: ${{ github.event_name == 'push' && !startsWith(github.ref_name, 'wip/') }}
+    # @end #
+    steps:
+      - run: |
+          echo "Deploy to ${{ github.ref_name == 'main' ? 'production' : 'preview' }}"
+```
+
+三元运算符中的冒号（`:`）也是 YAML 语法。请给包含三元运算符的值加上引号。上例中的 `run` 脚本也可使用 `|` 块。请勿将 `if:` 条件写入 `|` 块，因为块会添加换行符，使条件无效。
+
+Expo Workflows 会对表达式的每个部分求值。`&&` 和 `||` 都会求值右侧，`? :` 会求值两个候选值。任何部分求值失败，整个表达式都会失败。例如，`inputs.data` 为空时，`${{ inputs.data && fromJSON(inputs.data) }}` 会因 `fromJSON('')` 失败而报错。可以为 `fromJSON()` 提供备用值，如 `${{ fromJSON(inputs.data || '{}') }}`。
+
+<a id="context-availability" />
+
+### 上下文可用范围
+
+Expo Workflows 会在四个阶段对 `${{ }}` 表达式求值。每个阶段可使用的上下文和函数各不相同。
+
+- **创建运行**。Expo Workflows 会在创建运行时求值 [`run_name`](#run_name)、[`on.<trigger>.if`](#ontriggerif)、[`concurrency.group`](#concurrencygroup) 和 [`concurrency.cancel_in_progress`](#concurrencycancel_in_progress)。此时尚未创建任务。
+- **任务**。任务就绪后，Expo Workflows 会求值除 `steps`、`hooks` 和 `outputs` 以外的所有字段，如 [`jobs.<job_id>.if`](#jobsjob_idif)、`env` 和 `params`。
+- **步骤**。任务运行期间，Expo Workflows 会在执行器上求值 [`jobs.<job_id>.steps`](#jobsjob_idsteps)、[`jobs.<job_id>.hooks`](#jobsjob_idhooks) 和 [`jobs.<job_id>.outputs`](#jobsjob_idoutputs)。
+- **被调用运行的输出**。Expo Workflows 会在被调用的运行成功后求值 [`on.workflow_call.outputs`](#onworkflow_calloutputs)。
+
+| 上下文或函数 | 创建运行 | 任务 | 步骤 | 被调用运行的输出 |
+| ------------------------------------------------------------------------------------------------------- | ------------ | ----------- | ------------------------------- | ------------------ |
+| [`github`](#github)                                                                                     | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
+| [`inputs`](#inputs)                                                                                     | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
+| [`workflow`](#workflow)                                                                                 | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
+| [`app`](#app)                                                                                           | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
+| [`account`](#account)                                                                                   | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
+| [`app_store_connect`](#app_store_connect) | <YesIcon /> | <YesIcon /> | <YesIcon />（仅限 `build` 任务） | <YesIcon /> |
+| [`observe`](#observe)                                                                                   | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
+| [`needs`](#needs)                                                                                       | <NoIcon />   | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
+| [`after`](#after)                                                                                       | <NoIcon />   | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
+| [`jobs`](#onworkflow_calloutputs)                                                                       | <NoIcon />   | <NoIcon />  | <NoIcon />                      | <YesIcon />        |
+| [`env`](#env)                                                                                           | <NoIcon />   | <YesIcon /> | <YesIcon />                     | <NoIcon />         |
+| [`steps`](#steps)                                                                                       | <NoIcon />   | <NoIcon />  | <YesIcon />                     | <NoIcon />         |
+| [`always()`](#always) 和 [`never()`](#never) | <YesIcon /> | <YesIcon /> | <YesIcon /> | <YesIcon /> |
+| [`success()`](#success) 和 [`failure()`](#failure) | <NoIcon /> | <YesIcon /> | <YesIcon /> | <YesIcon /> |
+| `fromJSON()`、`toJSON()`、`contains()`、`startsWith()`、`endsWith()`、`replaceAll()` 和 `substring()` | <YesIcon /> | <YesIcon /> | <YesIcon /> | <YesIcon /> |
+| `hashFiles()`                                                                                           | <NoIcon />   | <NoIcon />  | <YesIcon />                     | <NoIcon />         |
+
+在 [`on.<trigger>.if`](#ontriggerif) 中，`workflow` 上下文只有 `name` 和 `filename`。Expo Workflows 会在创建运行前对该条件求值，此时 `workflow.id` 和 `workflow.url` 尚未生成。
+
+仅 App Store Connect 事件触发的运行有 `app_store_connect` 值。在步骤中，仅 `build` 任务会收到该值。
+
+由 Observe 事件触发的运行、这些运行的重试及其调用的工作流才有 `observe` 值。
+
+在任务级别，Expo Workflows 确定任务的 [`environment`](#jobsjob_idenvironment) 后，`env` 才可用。`jobs.<job_id>.environment` 本身无法使用 `env`。
+
+如果 `build`、`repack`、`submit` 或 `testflight` 任务未显式设置 `environment`，Expo Workflows 会先求值其 `params` 来确定要使用的环境。这些参数无法使用 `env`。例如，`submit` 任务会继承源构建产物的环境，但 Expo Workflows 必须先求值 `params.build_id` 才能找到该构建产物。要在任务的参数中使用 `env`，请显式设置其 `environment`。对于 `appdrop` 任务，Expo Workflows 仅会以这种方式求值 `params.build_id`。其 `params.update_link` 可以使用 `env`。
+
+[`jobs.<job_id>.if`](#jobsjob_idif) 的条件引用了 `env` 时，如果 Expo Workflows 无法确定环境，例如任务参数无效，任务会失败。显式设置 `environment` 后，条件可直接使用 `env`。
+
+验证工作流文件时，如果 `on.<trigger>.if` 或 `concurrency` 引用了不可用的上下文或函数，Expo Workflows 会拒绝该文件。`run_name` 会在生成标题时检查。如果 `run_name` 模板引用了不可用的上下文或函数，Expo Workflows 会在该阶段将运行标记为失败。
 
 ### Context properties
 
@@ -825,7 +1112,7 @@ jobs:
 
 A record of all steps in the current job. Each step provides its outputs set using the [`set-output`](#set-output) function.
 
-> **Note:** The `steps` context is only available within a job's steps, not at the workflow level. To expose a step's output to other jobs, use the [`set-output`](#set-output) function and [`outputs` configuration of the job](#jobsjob_idoutputs).
+> **注意**，`steps` 上下文仅可在任务步骤内使用。要向其他任务公开步骤输出，请使用 [`set-output`](#set-output) 函数和[任务的 `outputs` 配置](#jobsjob_idoutputs)。参阅[上下文可用范围](#context-availability)。
 
 Example:
 
@@ -847,7 +1134,7 @@ jobs:
 
 #### `inputs`
 
-A record of inputs provided when manually triggering a workflow with [`workflow_dispatch`](#onworkflow_dispatchinputs). Available when the workflow is triggered via `eas workflow:run` command with input parameters.
+记录通过 [`workflow_dispatch`](#onworkflow_dispatchinputs) 手动触发工作流时传入的输入，或通过 [`workflow_call`](#onworkflow_callinputs) 调用当前工作流时由调用任务提供的输入。通过 `eas workflow:run` 命令传入参数来触发工作流，或由调用任务在 [`with`](#jobsjob_idwith) 中设置输入后，该记录可用。
 
 Example:
 
@@ -867,7 +1154,7 @@ jobs:
 
 #### `github`
 
-To ease the migration from GitHub Actions to EAS Workflows we expose some context fields you may find useful.
+Expo Workflows 提供了部分上下文字段，便于从 GitHub Actions 迁移。
 
 ```ts
 type GitHubContext = {
@@ -922,6 +1209,10 @@ type GitHubContext = {
 
 If a workflow run is started from `eas workflow:run`, its `event_name` will be `workflow_dispatch` and all the rest of the properties will be empty.
 
+传入 `--git-branch` 和 `--git-commit-hash` 时，`event_name` 为 `push`。`sha` 和 `commit_message` 属性来自提交，`ref`、`ref_name` 和 `ref_type` 来自分支。`repository` 和 `repository_owner` 为空。此时未设置 `event` 属性，请通过 [`inputs`](#inputs) 上下文读取运行的输入。`github.event.inputs` 在此处不可用。
+
+[被调用的运行](/eas/workflows/reusable-workflows/#context-of-a-called-run) 继承调用方运行的 `github` 上下文。
+
 Example:
 
 ```yaml
@@ -971,12 +1262,12 @@ jobs:
 
 #### `app`
 
-Information about the EAS project the workflow runs for. This context is available in every workflow run.
+包含工作流运行所属项目的信息。
 
 ```ts
 type AppContext = {
   id: string;
-  slug: string;
+  slug: string; // For example, my-app
 };
 ```
 
@@ -984,30 +1275,27 @@ Example:
 
 ```yaml
 jobs:
-  print_context:
-    steps:
-      - run: echo "Project ${{ app.slug }} (${{ app.id }})"
+  notify:
+    type: slack
+    params:
+      webhook_url: ${{ env.SLACK_WEBHOOK_URL }}
+      message: ${{ account.name }}/${{ app.slug }} started ${{ workflow.name }}
 ```
+
+示例从 `SLACK_WEBHOOK_URL` [环境变量](/eas/environment-variables/manage/#manage-environment-variables)读取 webhook URL。请在运行工作流之前，在 `production` 环境中创建该变量。
 
 #### `account`
 
-Information about the account that owns the project. This context is available in every workflow run.
+包含拥有该项目的账号的信息。
 
 ```ts
 type AccountContext = {
   id: string;
-  name: string;
+  name: string; // For example, my-account
 };
 ```
 
-Example:
-
-```yaml
-jobs:
-  print_context:
-    steps:
-      - run: echo "Account ${{ account.name }} (${{ account.id }})"
-```
+参阅 [`app`](#app) 示例，其中的 Slack 消息使用了两个上下文。
 
 #### `app_store_connect`
 
@@ -1095,11 +1383,32 @@ jobs:
       submit_beta_review: true
 ```
 
+#### `observe`
+
+包含触发 [`on.observe.new_error`](#onobservenew_error) 工作流的错误信息。在触发条件和任务中通过 `observe.event` 读取这些字段。手动启动工作流时，此上下文不可用。
+
+| 属性                  | 类型                    | 描述                                                                                                                                                    |
+| --------------------------- | ------------------ | -------------------------------------------------------------- |
+| `event.id` | `string` | 用于检测新分组的错误实例 ID。 |
+| `event.type` | `string` | 始终为 `new_error`。 |
+| `event.occurredAt` | `string` | 错误发生时间，格式为 ISO 8601。 |
+| `event.appId` | `string` | Expo 项目 ID。 |
+| `event.fingerprint.value` | `string` | 用于归并匹配错误的指纹。 |
+| `event.fingerprint.version` | `string` 或 `null` | 指纹算法版本，若有。 |
+| `event.severity` | `string` | `fatal` 或 `error`。 |
+| `event.environment` | `string` 或 `null` | 上报的环境名称，获取不到时为 `null`。 |
+| `event.platform` | `string` 或 `null` | `android`、`ios` 或 `null`。无法识别平台时返回最后一个值。 |
+| `event.deviceOs` | `string`，可选 | 上报的操作系统名称。 |
+| `event.exception.type` | `string` 或 `null` | 异常类型，若有。 |
+| `event.exception.message` | `string` 或 `null` | 异常消息，若有。 |
+
+事件本身不包含堆栈跟踪。在 [Expo Observe 控制台](/eas/observe/errors/#investigate-an-error)中打开该错误可查看堆栈跟踪和各次发生的记录。
+
 #### `env`
 
 A record of environment variables available in the current job context.
 
-> **Note:** The `env` context is only available within a job's context, not at the workflow level.
+> **注意**，`env` 上下文在任务和步骤中可用，此时 Expo Workflows 已创建运行。对于任务字段，需要等到 Expo Workflows 确定任务环境后才能使用。参阅[上下文可用范围](#context-availability)。
 
 Example:
 
@@ -1136,6 +1445,38 @@ jobs:
     if: ${{ failure() }}
     steps:
       - run: echo "A job failed"
+```
+
+#### `always()`
+
+始终返回 `true`。在步骤的 `if` 中使用此函数，可以在前面的步骤失败时运行该步骤。在任务的 `if` 中，`always()` 仍遵循 `needs`，如果 `needs` 列表中的任务有任何一个未成功，Expo Workflows 会跳过当前任务。如果无论前置任务结果如何都要运行当前任务，请用 [`after`](#jobsjob_idafter) 替换 `needs`。
+
+```yaml
+jobs:
+  test:
+    steps:
+      - uses: eas/checkout
+      - run: ./scripts/run-tests.sh # writes results into ./results
+      - uses: eas/upload_artifact
+        # @info #
+        if: ${{ always() }}
+        # @end #
+        with:
+          type: other
+          name: test-results
+          path: results/**/*
+```
+
+#### `never()`
+
+始终返回 `false`。可用于保留文件中的任务或步骤并跳过执行。
+
+```yaml
+jobs:
+  my_job:
+    if: ${{ never() }}
+    steps:
+      - run: echo "Never runs"
 ```
 
 #### `fromJSON(value)`
@@ -1216,7 +1557,7 @@ jobs:
 
 Returns a hash of files matching the provided glob patterns. Useful for cache keys.
 
-> **Note:** The `hashFiles` function is only available within a job's steps, not at the workflow level.
+> **注意**，`hashFiles` 函数仅可在任务的步骤内使用。参阅[上下文可用范围](#context-availability)。
 
 Example:
 
@@ -1271,7 +1612,7 @@ Learn about the different pre-packaged jobs below.
 
 #### `build`
 
-Creates an Android or iOS build of your project using [EAS Build](/build/introduction/). See [Build job documentation](/eas/workflows/pre-packaged-jobs#build) for detailed information and examples.
+使用 [Expo Build](/build/introduction/) 为项目创建 Android 或 iOS 构建产物。详细信息和示例见 [Build 任务文档](/eas/workflows/pre-packaged-jobs#build)。
 
 ```yaml
 jobs:
@@ -1289,7 +1630,7 @@ jobs:
       after_install_node_modules: step[] # optional
 ```
 
-This job outputs the following properties:
+此任务会输出以下属性。
 
 ```json
 {
@@ -1311,7 +1652,7 @@ This job outputs the following properties:
 
 #### `deploy`
 
-Deploys your application using [EAS Hosting](/eas/hosting/introduction/). See [Deploy job documentation](/eas/workflows/pre-packaged-jobs#deploy) for detailed information and examples.
+使用 [Expo Hosting](/eas/hosting/introduction/) 部署应用。详细信息和示例见 [Deploy 任务文档](/eas/workflows/pre-packaged-jobs#deploy)。
 
 ```yaml
 jobs:
@@ -1329,7 +1670,7 @@ jobs:
       after_install_node_modules: step[] # optional
 ```
 
-This job outputs the following properties:
+此任务会输出以下属性。
 
 ```json
 {
@@ -1359,7 +1700,7 @@ jobs:
       after_install_node_modules: step[] # optional
 ```
 
-This job outputs the following properties:
+此任务会输出以下属性。
 
 ```json
 {
@@ -1368,11 +1709,11 @@ This job outputs the following properties:
 }
 ```
 
-> **Note:** For accurate fingerprint matching, ensure the fingerprint job's `environment` matches your build profile. Consider using [EAS environment variables](/eas/environment-variables/) instead of `env` for better consistency across jobs.
+> **注意**，要准确匹配指纹，请确保指纹任务的 `environment` 与构建配置文件一致。使用 [Expo Services 环境变量](/eas/environment-variables/)可在各任务间共享一致的值。通过 `env` 设置的变量仅适用于对应的任务。
 
 #### `get-build`
 
-Retrieves an existing build from EAS that matches the provided parameters. See [Get Build job documentation](/eas/workflows/pre-packaged-jobs#get-build) for detailed information and examples.
+从 Expo Build 获取符合给定参数的现有构建产物。详细信息和示例见 [Get Build 任务文档](/eas/workflows/pre-packaged-jobs#get-build)。
 
 ```yaml
 jobs:
@@ -1396,7 +1737,7 @@ jobs:
       wait_for_in_progress: boolean # optional
 ```
 
-This job outputs the following properties:
+此任务会输出以下属性。
 
 ```json
 {
@@ -1418,7 +1759,7 @@ This job outputs the following properties:
 
 #### `submit`
 
-Submits an Android or iOS build to the app store using [EAS Submit](/deploy/submit-to-app-stores/). See [Submit job documentation](/eas/workflows/pre-packaged-jobs#submit) for detailed information and examples.
+使用 [Expo Submit](/deploy/submit-to-app-stores/) 将 Android 或 iOS 构建产物提交到应用商店。详细信息和示例见 [Submit 任务文档](/eas/workflows/pre-packaged-jobs#submit)。
 
 ```yaml
 jobs:
@@ -1438,7 +1779,7 @@ jobs:
       after_submit: step[] # optional
 ```
 
-This job outputs the following properties:
+此任务会输出以下属性。
 
 ```json
 {
@@ -1483,9 +1824,32 @@ This job outputs the following properties, where `asc_build_id` is only set when
 }
 ```
 
+#### `appdrop`
+
+将 Android 或 iOS 构建产物发布到 [AppDrop](https://appdrop.app/)，并输出分享链接。详细信息和示例见 [AppDrop 任务文档](/eas/workflows/pre-packaged-jobs#appdrop)。
+
+```yaml
+jobs:
+  my_job:
+    # @info #
+    type: appdrop
+    # @end #
+    params:
+      build_id: string # required
+      update_link: string # optional
+```
+
+此任务会输出以下属性。
+
+```json
+{
+  "share_url": string // Share link of the published build.
+}
+```
+
 #### `update`
 
-Publishes an update using [EAS Update](/eas-update/introduction/). See [Update job documentation](/eas/workflows/pre-packaged-jobs#update) for detailed information and examples.
+使用 [Expo Update](/eas-update/introduction/) 发布更新。详细信息和示例见 [Update 任务文档](/eas/workflows/pre-packaged-jobs#update)。
 
 ```yaml
 jobs:
@@ -1509,7 +1873,7 @@ jobs:
       after_update: step[] # optional
 ```
 
-This job outputs the following properties:
+此任务会输出以下属性。
 
 ```json
 {
@@ -1520,7 +1884,7 @@ This job outputs the following properties:
 
 #### `update-rollout`
 
-Increases the rollout percentage of an in-progress EAS Update rollout. See [Update rollout job documentation](/eas/workflows/pre-packaged-jobs#update-rollout) for detailed information and examples.
+提高正在分阶段发布的 Expo Update 更新的发布比例。详细信息和示例见 [Update Rollout 任务文档](/eas/workflows/pre-packaged-jobs#update-rollout)。
 
 ```yaml
 jobs:
@@ -1533,7 +1897,7 @@ jobs:
       rollout_percentage: number # optional - 0 to 100, defaults to 100
 ```
 
-This job outputs the following properties:
+此任务会输出以下属性。
 
 ```json
 {
@@ -1545,7 +1909,7 @@ This job outputs the following properties:
 
 #### `branch-delete`
 
-Deletes an EAS Update branch and all of its updates. See [Branch delete job documentation](/eas/workflows/pre-packaged-jobs#branch-delete) for detailed information and examples.
+删除 Expo Update 分支及其上的全部更新。详细信息和示例见 [Branch Delete 任务文档](/eas/workflows/pre-packaged-jobs#branch-delete)。
 
 ```yaml
 jobs:
@@ -1558,7 +1922,7 @@ jobs:
       fail_on_missing: boolean # optional, default: false
 ```
 
-This job outputs the following properties:
+此任务会输出以下属性。
 
 ```json
 {
@@ -1591,7 +1955,7 @@ jobs:
       record_screen: boolean # optional, defaults to false. If true, uploads a screen recording of the tests.
       include_tags: string | string[] # optional. Tags to include in the tests. Will be passed to Maestro as `--include-tags`.
       exclude_tags: string | string[] # optional. Tags to exclude from the tests. Will be passed to Maestro as `--exclude-tags`.
-      maestro_version: string # optional. Version of Maestro to use for the tests. If not provided, the latest version will be used.
+      maestro_version: string # optional. Version of Maestro to use for the tests. If not provided, the version preinstalled on the image is used when found, otherwise the latest version. Set to `latest` to always install the newest version.
       android_system_image_package: string # optional. Android Emulator system image package to use.
       device_identifier: string | { android?: string, ios?: string } # optional. Device identifier to use for the tests.
       output_format: string # optional, defaults to junit. Maestro test report format. Will be passed to Maestro as `--format`. Can be `junit` or other supported formats.
@@ -1623,7 +1987,7 @@ jobs:
       maestro_api_key: string # optional. The API key to use for the Maestro project. By default, `MAESTRO_CLOUD_API_KEY` environment variable will be used. Corresponds to `--api-key` param to `maestro cloud`.
       include_tags: string | string[] # optional. Tags to include in the tests. Will be passed to Maestro as `--include-tags`.
       exclude_tags: string | string[] # optional. Tags to exclude from the tests. Will be passed to Maestro as `--exclude-tags`.
-      maestro_version: string # optional. Version of Maestro to use for the tests. If not provided, the latest version will be used.
+      maestro_version: string # optional. Version of Maestro to use for the tests. If not provided, the version preinstalled on the image is used when found, otherwise the latest version. Set to `latest` to always install the newest version.
       maestro_config: string # optional. Path to the Maestro `config.yaml` file to use for the tests. Will be passed to Maestro as `--config`.
       device_locale: string # optional. Device locale to use for the tests. Will be passed to Maestro as `--device-locale`.
       device_model: string # optional. Model of the device to use for the tests. Will be passed to Maestro as `--device-model`. Run `maestro list-cloud-devices` for a list of supported values.
@@ -1654,6 +2018,23 @@ jobs:
       payload: object # required if message is not provided
 ```
 
+#### `email`
+
+向拥有该项目的账号成员发送邮件。详细信息和示例见 [Email 任务文档](/eas/workflows/pre-packaged-jobs#email)。
+
+```yaml
+jobs:
+  my_job:
+    # @info #
+    type: email
+    # @end #
+    params:
+      usernames: string[] # required if emails is not provided
+      emails: string[] # required if usernames is not provided
+      subject: string # required
+      body: string # required
+```
+
 #### `github-comment`
 
 Automatically posts comprehensive reports of your workflow's completed builds, updates, and deployments to GitHub pull requests or content provided by you. See [GitHub Comment job documentation](/eas/workflows/pre-packaged-jobs#github-comment) for detailed information and examples.
@@ -1677,7 +2058,7 @@ jobs:
       payload: string # optional - raw markdown/HTML content for fully custom comment
 ```
 
-This job outputs the following properties:
+此任务会输出以下属性。
 
 ```json
 {
@@ -1753,7 +2134,7 @@ jobs:
 
 ## Custom jobs
 
-Runs custom code and can use built-in EAS functions. Does not require a `type` field.
+运行自定义代码，可使用内置的 `eas/` 函数。`type` 字段可省略。
 
 ```yaml
 jobs:
@@ -1929,7 +2310,7 @@ jobs:
 
 ### `jobs.<job_id>.steps.<step>.uses`
 
-EAS 提供了一组内置的可复用函数，可在工作流步骤中使用。`uses` 关键字用于指定要使用的函数。所有内置函数都以 `eas/` 前缀开头。
+Expo Workflows 提供了可在工作流步骤中调用的内置可复用函数。使用 `uses` 关键字指定函数。所有内置函数均以 `eas/` 开头。
 
 ```yaml
 jobs:
@@ -1944,7 +2325,7 @@ jobs:
       # @end #
 ```
 
-你可以在项目中定义可复用的步骤序列，并使用以 `./` 或 `../` 开头的路径调用它们，例如 `./.eas/functions/setup`。请参阅[自定义函数 schema](#custom-functions)以及[在 EAS Workflows 中使用自定义函数](/eas/workflows/custom-functions/)指南。
+你可以在项目中定义可复用的步骤序列，并使用以 `./` 或 `../` 开头的路径调用它们，例如 `./.eas/functions/setup`。请参阅[自定义函数 schema](#custom-functions)以及[在 Expo Workflows 中使用自定义函数](/eas/workflows/custom-functions/)指南。
 
 以下是可以在工作流步骤中使用的内置函数列表。
 
@@ -2210,7 +2591,7 @@ jobs:
 
 #### `eas/download_artifact`
 
-根据工件的 ID 或名称从 EAS 下载一个工件。适用于将前面作业中的工件发送到其他服务。
+根据产物 ID 或名称从 Expo 服务器下载产物。可将之前任务的产物传给其他服务。
 
 ```yaml
 jobs:
@@ -2246,7 +2627,7 @@ jobs:
         run: echo ${{ steps.download_artifact.outputs.artifact_path }}
 ```
 
-以下函数可将你的工作流连接到 [PostHog](/guides/using-posthog/)。运行 `eas integrations:posthog:connect` 以关联 PostHog 项目，并设置这些函数读取的环境变量。`eas/posthog_capture_event` 使用你的公共项目 API 密钥，而其他函数使用 PostHog 个人 API 密钥，并要求具备各函数注明的权限范围。有关设置，请参阅[使用 PostHog](/guides/using-posthog/)；有关完整工作流，请参阅 [EAS Workflows 的 PostHog 配方](/guides/using-posthog/recipes)。
+以下函数可将你的工作流连接到 [PostHog](/guides/using-posthog/)。运行 `eas integrations:posthog:connect` 以关联 PostHog 项目，并设置这些函数读取的环境变量。`eas/posthog_capture_event` 使用你的公共项目 API 密钥，而其他函数使用 PostHog 个人 API 密钥，并要求具备各函数注明的权限范围。有关设置，请参阅[使用 PostHog](/guides/using-posthog/)；有关完整工作流，请参阅 [Expo Workflows 的 PostHog 配方](/guides/using-posthog/recipes)。
 
 #### `eas/posthog_capture_event`
 
@@ -2382,11 +2763,46 @@ jobs:
 
 <EASFunctionDescription name="posthog_upload_sourcemaps" />
 
+<a id="workflow-call-jobs" />
+
+## 调用工作流的任务
+
+带有 `uses` 的任务将同一项目中的另一个工作流文件作为单独的一次工作流运行来执行。[可复用工作流](/eas/workflows/reusable-workflows/) 必须声明 [`on.workflow_call`](#onworkflow_call)。
+
+### `jobs.<job_id>.uses`
+
+要调用的工作流文件路径。必须是 `./.eas/workflows/<name>.yml` 或 `./.eas/workflows/<name>.yaml` 格式的固定路径。路径中不可使用子目录或 `${{ }}` 表达式。
+
+带有 `uses` 的任务只接受 [`name`](#jobsjob_idname)、[`needs`](#jobsjob_idneeds)、[`after`](#jobsjob_idafter)、[`if`](#jobsjob_idif)、`uses` 和 [`with`](#jobsjob_idwith)。可复用工作流定义自身的任务和设置。
+
+### `jobs.<job_id>.with`
+
+传给可复用工作流的输入值。使用该工作流在 [`on.workflow_call.inputs`](#onworkflow_callinputs) 中声明的输入名称。如果缺少必填输入，或提供的值与输入类型不匹配，调用任务会失败。
+
+由于带有 `uses` 的任务无法设置 [`environment`](#jobsjob_idenvironment)，因此值无法使用 [`env`](#env)。表达式结果为 `null` 时，被调用的运行会使用该输入的默认值。
+
+```yaml
+jobs:
+  setup:
+    outputs:
+      profile: ${{ steps.pick.outputs.profile }}
+    steps:
+      - id: pick
+        run: set-output profile "preview"
+  build:
+    needs: [setup]
+    uses: ./.eas/workflows/build-android.yml
+    # @info #
+    with:
+      profile: ${{ needs.setup.outputs.profile }}
+    # @end #
+```
+
 ## 自定义函数
 
-在项目中定义可复用的步骤序列，并通过 [`uses`](#jobsjob_idstepsstepuses) 使用相对路径调用它们。路径必须是静态的字面字符串，不能包含 `${{ }}` 插值或反斜杠。自定义函数调用接受与内置函数调用相同的字段：`id`、`name`、`with`、`if` 和 `env`。不要在调用步骤上设置 `working_directory`，而应在函数的内部步骤上设置。将每个自定义函数存储在包含 **function.yml** 或 **function.yaml** 文件的目录中。自定义函数中的步骤使用与[自定义作业步骤](#jobsjob_idsteps)相同的格式。有关组织文件、嵌套函数以及从作业或钩子调用函数的详细信息，请参阅 [EAS Workflows 中的自定义函数](/eas/workflows/custom-functions/)。
+在项目中定义可复用的步骤序列，并通过 [`uses`](#jobsjob_idstepsstepuses) 使用相对路径调用它们。路径必须是静态的字面字符串，不能包含 `${{ }}` 插值或反斜杠。自定义函数调用接受与内置函数调用相同的字段：`id`、`name`、`with`、`if` 和 `env`。不要在调用步骤上设置 `working_directory`，而应在函数的内部步骤上设置。将每个自定义函数存储在包含 **function.yml** 或 **function.yaml** 文件的目录中。自定义函数中的步骤使用与[自定义作业步骤](#jobsjob_idsteps)相同的格式。有关组织文件、嵌套函数以及从作业或钩子调用函数的详细信息，请参阅 [Expo Workflows 中的自定义函数](/eas/workflows/custom-functions/)。
 
-你的 **function.yml** 文件支持以下顶层属性：`name`、`description`、`inputs`、`outputs` 和 `runs`。EAS Workflows 会拒绝未知的顶层属性。
+你的 **function.yml** 文件支持以下顶层属性：`name`、`description`、`inputs`、`outputs` 和 `runs`。Expo Workflows 会拒绝未知的顶层属性。
 
 ### 函数 `name`
 
@@ -2421,7 +2837,7 @@ inputs:
 | ---------------- | --------- | ---------- | ---------------------------------------------------------------------------- |
 | `name`           | `string`  | <YesIcon /> | 输入的名称。使用 `${{ inputs.<name> }}` 访问该输入。                        |
 | `type`           | `string`  | <NoIcon />  | 输入类型：`string`、`boolean`、`number` 或 `json`。默认为 `string`。         |
-| `default_value`  | varies    | <NoIcon />  | 未提供输入时 EAS Workflows 使用的值。必须与 `type` 匹配。                   |
+| `default_value`  | varies    | <NoIcon />  | 未提供输入时 Expo Workflows 使用的值。必须与 `type` 匹配。                   |
 | `allowed_values` | array     | <NoIcon />  | 可以为此输入传递的值。                                                       |
 | `required`       | `boolean` | <NoIcon />  | 是否必须提供此输入。默认为 `false`。                                        |
 
@@ -2454,7 +2870,7 @@ outputs:
     description: The rendered greeting.
 ```
 
-EAS Workflows 会将每个输出公开为字符串。使用 `${{ steps.<call_id>.outputs.<name> }}` 读取输出。使用调用步骤中的 `id`。调用者无法引用函数内部步骤的标识符。
+Expo Workflows 会将每个输出公开为字符串。使用 `${{ steps.<call_id>.outputs.<name> }}` 读取输出。使用调用步骤中的 `id`。调用者无法引用函数内部步骤的标识符。
 
 ### 函数 `runs.steps`
 
@@ -2469,7 +2885,7 @@ runs:
 
 ## 内置 shell 函数
 
-EAS Workflows 提供了以下 shell 函数，你可以在工作流步骤中使用它们来设置变量输出。
+Expo Workflows 提供了以下 shell 函数，你可以在工作流步骤中使用它们来设置变量输出。
 
 ### `set-output`
 

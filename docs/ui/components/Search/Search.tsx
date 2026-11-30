@@ -77,7 +77,7 @@ export const Search = ({ mainSection }: SearchProps) => {
             }}
             customSections={[
               {
-                heading: 'EAS 控制台',
+                heading: 'Expo 控制台',
                 items: expoDashboardItems,
                 getItemsAsync: getExpoItemsAsync,
                 sectionIndex: Number.MAX_SAFE_INTEGER,

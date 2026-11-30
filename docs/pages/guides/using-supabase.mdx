@@ -19,8 +19,8 @@ EAS CLI 集成会自动完成标准设置：授权你的 Supabase 帐户、创�
     注册一个 [Expo 帐户](https://expo.dev/signup)。
   </Requirement>
   <Requirement title="EAS CLI">使用 `npm install -g eas-cli` 全局安装 EAS CLI。</Requirement>
-  <Requirement title="已关联到 EAS 的 Expo 项目">
-    创建一个 Expo 项目，并使用 `eas init` 将其关联到 EAS。
+  <Requirement title="已关联到 Expo Services 的 Expo 项目">
+    创建一个 Expo 项目，并使用 `eas init` 将其关联到 Expo Services。
   </Requirement>
   <Requirement title="Supabase 帐户">
     注册一个 [Supabase 帐户](https://supabase.com/dashboard/sign-up?utm_source=expo&utm_medium=referral&utm_term=expo-react-native)。
@@ -54,7 +54,7 @@ EAS CLI 集成会自动完成标准设置：授权你的 Supabase 帐户、创�
 - 如果你的帐户拥有多个 Supabase **组织**，询问要使用哪个组织。
 - 从美洲、欧洲／中东／非洲和亚太地区中询问一个**区域**，然后创建项目并等待其准备就绪。区域决定你的数据驻留位置，项目创建后无法更改。
 - 安装用于存储身份验证会话的 `@supabase/supabase-js` 和 `expo-sqlite`，并将 `expo-sqlite` 配置插件添加到你的[应用配置](/workflow/configuration/)中。如果你使用[动态应用配置](/workflow/configuration/#dynamic-configuration)，命令会打印插件条目，供你自行添加。
-- 将 `EXPO_PUBLIC_SUPABASE_URL` 和 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 写入 **.env.local**，并写入 Production、Preview 和 Development 环境中的 EAS 环境变量。
+- 将 `EXPO_PUBLIC_SUPABASE_URL` 和 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 写入 **.env.local**，并写入 Expo Services 的 Production、Preview 和 Development 环境变量。
 
 这两个值本来就是公开的，因此可以随应用一起发布。任何拥有这些值的人都可以查询你的数据库，因此行级安全策略负责保护数据隐私。请启用行级安全策略，并为应用读取或写入的每个表添加策略。
 
@@ -78,7 +78,7 @@ EAS CLI 集成会自动完成标准设置：授权你的 Supabase 帐户、创�
 
 <Collapsible summary="在 CI 或非交互模式下运行">
 
-EAS Build 和 EAS Update 会从它们运行环境中读取变量，因此只有在 CI 创建或关联项目时，才应在 CI 中运行 `connect`：
+Expo Build 和 Expo Update 会从它们运行环境中读取变量，因此只有在 CI 创建或关联项目时，才应在 CI 中运行 `connect`：
 
 <Terminal
   cmd={['$ eas integrations:supabase:connect --non-interactive --region us-east-1 --overwrite']}
@@ -200,6 +200,8 @@ export default function Index() {
   href="https://supabase.com/docs/guides/database/overview?utm_source=expo&utm_medium=referral&utm_term=expo-react-native"
 />
 
+<a id="add-authentication" />
+
 ## 添加身份验证
 
 [第 2 步](#create-the-supabase-client)中的客户端已经会存储会话，因此电子邮件和密码登录无需额外配置。新的 Supabase 项目默认会确认电子邮件地址。首次调用 `signUp` 时，在地址确认之前，或者你在项目的电子邮件提供商设置中关闭 **Confirm email** 之前，返回的 `data.user` 中 `data.session` 会设置为 `null`。
@@ -222,7 +224,7 @@ OAuth 提供商和魔法链接需要一个返回应用的深层链接，详见 [
 
 ## 设置环境
 
-`connect` 会将这些值存储为[EAS 环境变量](/eas/environment-variables/)，因此每个构建或更新都会从其运行的环境中读取这些值。
+`connect` 将这些值保存为 [Expo Services 环境变量](/eas/environment-variables/)，每次构建或更新都会从自己的运行环境读取。
 
 一个 Supabase 项目包含一个环境的数据，因此不同环境意味着不同项目。创建第二个项目之前，请查看你的 [Supabase 计划限制](https://supabase.com/pricing?utm_source=expo&utm_medium=referral&utm_term=expo-react-native)。
 
@@ -263,13 +265,13 @@ OAuth 提供商和魔法链接需要一个返回应用的深层链接，详见 [
 
 **Production** 使用 `connect` 设置的项目。
 
-**Preview** 默认没有自己的项目。若要为 Preview 或任何其他 EAS 环境提供自己的托管项目，请使用 `--environment` 重新运行 `connect`。这会创建第二个项目，并计入计划的活跃项目限制：
+**Preview** 默认没有专用项目。要为 Preview 或其他 Expo Services 环境创建专用托管项目，请附加 `--environment` 参数重新运行 `connect`。这会创建第二个项目并计入方案的活跃项目上限。
 
 <Terminal cmd={['$ eas integrations:supabase:connect --environment preview']} />
 
 新项目的 URL 和密钥仅会写入指定的环境，其他环境仍会指向第一个项目。如果目标环境中已经存在 `EXPO_PUBLIC_SUPABASE_*` 值，命令会在替换这些值前要求确认。与不带 `--environment` 的 `connect` 不同，该命令不会安装 SDK，也不会修改 **.env.local**。不能将 `--environment` 与 `--link`、`--reauth` 或 `--organization` 结合使用。
 
-若要让 EAS 环境指向已有的 Supabase 项目，请使用 [`eas env:set`](/eas/environment-variables/) 自行设置两个变量，而不要使用 `--environment`。如上所示，先将共享变量替换为两个变量，以便其他环境继续使用当前项目。
+要将 Expo Services 环境指向现有 Supabase 项目，可用 [`eas env:set`](/eas/environment-variables/)手动设置这两个变量，省去传入 `--environment` 创建项目的步骤。请先按上文所示将共享变量拆分为两个变量，以便其他环境继续使用各自当前的项目。
 
 ## 管理集成
 

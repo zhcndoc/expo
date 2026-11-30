@@ -1,0 +1,155 @@
+---
+title: 从远程模拟器获取截图、录屏和日志
+sidebar_title: 收集证据
+description: 通过 Expo Simulators 会话截屏、录制视频、查看会话活动并下载会话产物，以验证改动正常工作。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+
+证据记录应用在远程设备上的行为。用 **截图** 记录静态状态，用 **录屏** 记录动态效果。通过 **会话活动** 查看人员或智能体的操作列表。Expo Simulators 也会保留录屏和截图等 **会话产物**，你可以通过 EAS CLI 或 expo.dev 上的会话页面下载。
+
+<a id="choose-the-evidence" />
+
+## 选择证据
+
+| 问题 | 证据 |
+| -------------------------------------------------- | ---------------------------------------------------- |
+| 页面显示是否正确？ | 截图 |
+| 动画、手势或转场是否正常？ | 屏幕录制 |
+| 智能体执行了哪些操作，顺序是什么？ | `eas simulator:events` 返回的会话活动 |
+| 应用输出了什么？ | 通过 `eas simulator:logs` 或控制工具获取的应用日志 |
+
+<a id="take-a-screenshot" />
+
+## 截图
+
+对于运行中的 iOS 会话，可以直接使用 EAS CLI 下载截图。任何提供预览服务器的会话类型都支持此操作，无需先通过控制工具打开应用会话：
+
+<Terminal
+  cmd={['$ eas simulator:control screenshot.capture --output ./home.png --id <session-id>']}
+/>
+
+输出路径位于你的计算机上。更多选项请参阅 [将截图保存到计算机](/eas/simulators/how-to/control-with-eas-cli/#save-a-screenshot-on-your-computer)。
+
+如需通过 agent-device 截图，请先打开应用。agent-device 需要打开的应用会话才能截图：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest open com.example.app --platform ios',
+    '$ eas simulator:exec npx agent-device@latest screenshot ./artifacts/home.png',
+  ]}
+/>
+
+截图会下载到运行命令的计算机上。请先确认屏幕显示的是正确的构建产物，再截图。发布构建显示的是构建时的代码。参阅 [在 Expo Simulators 上安装哪种构建产物](/eas/simulators/how-it-works/builds-and-bundles/)。若要确认截图来自远程设备，参阅 [确认智能体控制的是远程设备](/eas/simulators/how-it-works/agent-targeting/#confirm-that-the-agent-controls-the-remote-device)。
+
+<a id="control-the-screenshot-size" />
+
+### 控制截图尺寸
+
+在 iOS 模拟器上，agent-device 截图默认使用 1 倍逻辑点，例如 iPhone 17 上的 402 × 874。如需全分辨率图片，请传入 `--pixel-density 3`（iPhone 17 上为 1206 × 2622）。智能体读取全分辨率图片时会消耗更多 token。从 agent-device 0.20.6 起，可传入值为 0.01 到 1 的 `--scale` 缩小图片：
+
+<Terminal
+  cmd={['$ eas simulator:exec npx agent-device@latest screenshot ./artifacts/home.png --scale 0.5']}
+/>
+
+需要与其他图片逐像素比较时，请使用全分辨率。
+
+<a id="record-the-screen" />
+
+## 录制屏幕
+
+<Terminal
+  cmd={[
+    '$ eas simulator:exec npx agent-device@latest open com.example.app --platform ios',
+    '$ eas simulator:exec npx agent-device@latest record start ./artifacts/flow.mp4',
+    '# Use the app',
+    '$ eas simulator:exec npx agent-device@latest record stop',
+  ]}
+/>
+
+agent-device 会将录屏写入传给 `record start` 的路径，并在旁边写入 **.gesture-telemetry.json** 文件。Expo Simulators 也会将录屏上传为会话产物。如果 `record stop` 超时时，远程设备仍在导出录屏，请再次运行 `record stop`。如果 agent-device 报告找不到录屏，请添加 `--platform ios`。
+
+录屏可能会遗漏部分帧，因此无法据此确认或排除短暂掉帧。
+
+使用 Argent 时，可调用 `screen-recording-start` 和 `screen-recording-stop` 工具。Argent 默认移除未变化的帧，测量时序时请关闭此选项。Expo Simulators 上的 Argent 录屏带有 Argent 水印。
+
+<a id="recover-a-recording-that-did-not-download" />
+
+### 找回未下载的录屏
+
+如果控制工具未下载录屏，可以从会话产物中获取。Expo Simulators 会将 agent-device 录屏上传为产物，该产物可能在会话仍运行时出现。Expo Simulators 也会录制整个会话的屏幕，并在会话停止后将录屏上传为产物。通过 ID 获取会话，在 `artifacts` 数组中找到录屏：
+
+<Terminal cmd={['$ eas simulator:get --id <session-id> --json --non-interactive']} />
+
+从对应的 `downloadUrl` 下载文件：
+
+<Terminal
+  cmd={[`$ curl --fail --location --max-time 600 --output ./capture.mp4 '<download-url>'`]}
+/>
+
+`downloadUrl` 保持固定。每次访问它都会重定向到新的签名 URL，有效期为一小时。签名 URL 过期后，再次访问同一 `downloadUrl`。会话停止后仍可获得产物。
+
+<a id="read-session-activity" />
+
+## 读取会话活动
+
+使用 agent-device、Argent 或 Appium 的会话会记录每条控制操作。显示迄今为止的活动：
+
+<Terminal cmd={['$ eas simulator:events']} />
+
+你或智能体使用设备期间，可以在另一个终端中持续查看新活动：
+
+<Terminal cmd={['$ eas simulator:events --follow']} />
+
+使用 `--json` 为脚本或智能体获取原始事件记录。`--json` 和 `--follow` 互斥。会话活动仅显示控制工具操作。应用日志通过日志功能查看。
+
+<a id="read-app-logs" />
+
+## 读取应用日志
+
+对于 iOS 会话，可以通过 EAS CLI 读取已安装应用的日志。请先开始跟踪日志，再复现问题：
+
+<Terminal cmd={['$ eas simulator:logs --follow']} />
+
+会话停止后，使用 `--id <session-id> --output <path>` 下载已保存的应用日志。保存的日志仅覆盖会话的前 30 分钟。参阅 [`simulator:logs`](/eas/simulators/reference/cli/#simulatorlogs)。
+
+agent-device 也有 `logs` 命令，用于收集由它打开的应用的日志。默认关闭日志记录。建议只在单次复现期间记录日志。要查看语法，请阅读与所用版本匹配的帮助：
+
+<Terminal cmd={['$ eas simulator:exec npx agent-device@latest help debugging']} />
+
+<a id="find-artifacts-on-expodev" />
+
+## 在 expo.dev 上查找产物
+
+expo.dev 上的会话页面会显示 Expo Simulators 为会话保存的证据：
+
+| 部分 | 内容 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 预览或录屏 | 会话运行时显示 **打开预览** 按钮，结束后显示录屏播放器。 |
+| 会话活动 | 已记录的控制工具操作。 |
+| 产物 | 文件按截图、屏幕录制、跟踪记录、性能指标、原生性能分析、React 性能分析、会话事件和其他文件分组。 |
+| 日志 | 运行会话的作业日志。此部分默认折叠。 |
+
+Android 会话也会生成会话屏幕录制产物。expo.dev 上的会话页面显示 **打开预览** 按钮，点击后会在新标签页中打开浏览器预览。
+
+会话页面上的作业日志自会话创建起保留 30 天。Expo Simulators 会保留截图、录屏等会话产物，直到你删除会话。拥有 Developer 或更高角色时，可从 expo.dev 上已结束会话的页面删除会话。请下载要保留的文件。参阅 [Expo Simulators 安全性、权限和数据保留](/eas/simulators/reference/security-and-data/)。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="为什么截图命令提示没有活动会话？">
+
+agent-device 需要有已打开的应用。请在 `screenshot` 之前运行 `open <app-id>`。如果启动命令通过 `--open-url` 启动了应用，可以运行 `open <app-id> --foreground --platform ios` 直接连接，无需重新启动应用。
+
+</Collapsible>
+
+<Collapsible summary="其他人可以看到我的产物吗？">
+
+可以访问项目的人员能够看到会话页面。产物下载链接无需登录 Expo，因此请仅与需要查看文件的人分享。
+
+</Collapsible>
+
+</FAQ>

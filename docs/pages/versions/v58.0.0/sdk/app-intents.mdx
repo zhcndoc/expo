@@ -8,6 +8,7 @@ isAlpha: true
 ---
 
 import APISection from '~/components/plugins/APISection';
+import { AgentSkillSection } from '~/components/plugins/AgentSkillSection';
 import { APIInstallSection } from '~/components/plugins/InstallSection';
 import { ConfigPluginExample } from '~/ui/components/ConfigSection';
 import { Collapsible } from '~/ui/components/Collapsible';
@@ -26,6 +27,12 @@ import { Terminal } from '~/ui/components/Snippet';
 ## 安装
 
 <APIInstallSection />
+
+<a id="agent-skill" />
+
+### 智能体技能
+
+<AgentSkillSection />
 
 ## 在应用配置中进行配置
 
@@ -170,6 +177,8 @@ struct NoteQuery: EntityStringQuery {
 
 类别字符串必须与传递给 `setEntityCatalogAsync()` 的值相匹配。每个 `AppIntentEntityRecord` 都包含一个 `id` 和显示用的 `title`。它还可以包含 `subtitle` 和 `synonyms`。通过 `init(record:)` 之类的初始化方法将记录转换为具体的 `AppEntity`。目录存储在设备上，因此请保持精简，只发布 Siri 和快捷指令所需的值。
 
+<a id="donate-an-intent" />
+
 ### 捐赠 intent
 
 捐赠会告知系统用户在应用中执行了 intent 的操作。系统会从捐赠中学习，并可稍后在锁定屏幕、Siri 建议和 Spotlight 中推荐该操作。只有 Swift 可以创建 intent，因此请让 intent 遵循 `DonatableAppIntent`，并根据 JavaScript 传入的参数构建它。使用带有 `@Field` 属性的 `DonationParams` 记录声明这些参数：
@@ -234,6 +243,10 @@ await AppIntents.deleteDonationsAsync({ intent: 'saveNote' });
 将 `--visual-intelligence` 与邮件示例一起使用，可搭建其 Spotlight 集成。此选项会添加本机代码，使草稿可供搜索，并允许系统传递和打开草稿。它还会注册 `mailDraft` 实体类别，以便 [`appEntityIdentifier()`](#appintentsappentityidentifierentity-id) 能够识别视图所代表的草稿。生成的代码会扩展基础邮件类型，因此无论是否使用此标志，该示例都能以相同方式运行。
 
 <Terminal cmd={['$ npx expo-app-intents init --examples mail --visual-intelligence']} />
+
+传入 `--donations` 可生成原生代码，让 JavaScript [捐赠](#donate-an-intent)所选示例中的 intent。这会为每个示例 intent 添加一个 `DonatableAppIntent` 扩展，并在 **AppIntentsSetup.swift** 中使用它们 dispatch 时的名称（例如 `orderFood`）注册 intent。选择示例后，交互式提示会询问是否启用此选项。与 `--visual-intelligence` 一样，生成的代码会扩展基础类型，因此无论是否使用此标志，每个示例都以相同方式运行。
+
+<Terminal cmd={['$ npx expo-app-intents init --examples restaurant --donations']} />
 
 然后重新构建本机项目：
 

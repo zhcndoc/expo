@@ -1,0 +1,89 @@
+---
+title: EAS CLI 如何上传项目
+sidebar_title: 项目上传流程
+description: 了解 EAS CLI 会向 Expo Build 上传哪些文件，以及版本控制工作流如何影响上传的文件。
+---
+
+import { YesIcon, NoIcon } from '~/ui/components/DocIcons';
+import { Terminal } from '~/ui/components/Snippet';
+
+运行 `eas build` 时，[EAS CLI](/eas/cli/) 会在你的计算机上创建项目归档，然后将其上传到私有云存储桶。Expo Build 随后会下载项目归档并在构建服务器上解包。
+
+项目归档包含哪些文件，取决于你的版本控制工作流和忽略文件。
+
+<a id="version-control-workflows" />
+
+## 版本控制工作流
+
+EAS CLI 支持三种版本控制系统（VCS）工作流：
+
+| 工作流 | 使用方法 | 是否需要提交 | EAS CLI 上传的内容 |
+| -------- | ------------------------------------------------- | ----------------- | -------------------------------------------------------------- |
+| 默认 | 无需设置 | <NoIcon /> | 将工作目录复制到 Git 浅克隆后的结果 |
+| 完整 Git | 在 **eas.json** 中将 `cli.requireCommit` 设为 `true` | <YesIcon /> | 最近一次提交的 Git 浅克隆 |
+| 无 VCS | 将 `EAS_NO_VCS` 环境变量设为 `1` | <NoIcon /> | 项目目录的副本，不含 Git 数据 |
+
+<a id="default-workflow" />
+
+### 默认工作流
+
+EAS CLI 使用 Git 查找仓库根目录，并读取当前分支、提交哈希等元数据。构建前无需提交改动。
+
+EAS CLI 会创建仓库的 Git 浅克隆，然后将工作目录复制进去。项目归档包含未提交和未跟踪的文件，忽略文件中排除的文件除外。
+
+此工作流需要 Git 仓库。如果项目没有 Git 仓库，EAS CLI 会询问是否运行 `git init` 并创建初始提交。
+
+<a id="full-git-workflow" />
+
+### 完整 Git 工作流
+
+要在每次构建前都要求提交，请在 **eas.json** 中将 `cli.requireCommit` 设为 `true`：
+
+```json eas.json
+{
+  "cli": {
+    "requireCommit": true
+  }
+}
+```
+
+构建前，EAS CLI 会检查未提交的改动。如果发现改动，会询问是否提交。在非交互模式下，构建会停止。
+
+项目归档是最近一次提交的 Git 浅克隆。此工作流仍会应用 **.easignore**，因此项目归档可能与该提交不同。详情请参阅 [EAS CLI 如何应用 .easignore](/build-reference/easignore/#how-eas-cli-applies-easignore)。
+
+<a id="no-vcs-workflow" />
+
+### 无 VCS 工作流
+
+如果你使用其他版本控制系统，或未使用版本控制，可采用此工作流。将 `EAS_NO_VCS` 环境变量设为 `1` 即可启用：
+
+<Terminal cmd={['$ EAS_NO_VCS=1 eas build --platform android']} />
+
+EAS CLI 将项目目录复制到项目归档中。它会提示不推荐此工作流。项目归档省略 **.git** 目录。
+
+EAS CLI 将 `EAS_PROJECT_ROOT` 环境变量指定的绝对路径用作项目目录。未设置时，使用 Git 仓库根目录。如果没有仓库，则使用当前目录。
+
+<a id="what-the-project-archive-includes" />
+
+## 项目归档中包含的内容
+
+EAS CLI 创建项目归档时遵循以下规则：
+
+- 在默认和无 VCS 工作流中，EAS CLI 排除 **.gitignore** 文件列出的文件，包括已由 Git 跟踪的文件。如果存在 **.easignore** 文件，EAS CLI 会用它替代所有 **.gitignore** 文件。详情请参阅 [通过 .easignore 忽略文件](/build-reference/easignore/)。
+- 在默认和无 VCS 工作流中，即使忽略文件未列出 **node_modules**，EAS CLI 也会将其省略。Expo Build 会在构建服务器上安装依赖。
+- 在默认和完整 Git 工作流中，项目归档包含浅克隆的 **.git** 目录。
+- 在默认和无 VCS 工作流中，EAS CLI 单独读取每个 **.gitignore** 文件。子目录中的反向规则（如 `!keep.log`）无法覆盖父目录中的规则（如 `*.log`）。Git 会保留该文件，EAS CLI 会将其排除。要包含该文件，请使用 **.easignore**。
+- 在默认工作流中，项目归档包含 Git 子模块在工作目录中的当前内容。有关完整 Git 工作流和 CI，请参阅 [使用 Git 子模块](/build-reference/git-submodules/)。
+- 在默认和无 VCS 工作流中，EAS CLI 按文件在磁盘上的状态复制文件。如果使用 git-crypt 且文件已解锁，EAS CLI 会上传未加密的文件。
+
+项目归档超过 150 MiB 时，EAS CLI 会显示警告。超过 2 GiB 时会报错并停止，错误消息为“Project archive is too big. Maximum allowed size is 2.0 GB.”。要缩小项目归档，请使用 [.easignore](/build-reference/easignore/) 排除文件。
+
+要查看 EAS CLI 为项目上传的文件，请按照 [检查 EAS CLI 上传的文件](/build-reference/easignore/#check-which-files-eas-cli-uploads) 中的步骤操作。
+
+<a id="how-long-expo-keeps-the-project-archive" />
+
+## Expo 保留项目归档的时长
+
+Expo Build 仅使用项目归档来运行构建。构建完成后，Expo 会删除项目归档。此后无法下载或恢复归档，Expo 也不会保留源代码的副本。请自行备份项目，例如将其保存在具有远程仓库的 Git 仓库中。
+
+构建详情页面的 **项目归档内容** 部分列出项目归档中的文件。此列表属于构建元数据，仅存储文件信息。

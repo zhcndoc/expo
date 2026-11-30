@@ -30,7 +30,7 @@ import { View, Text } from 'react-native';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { File, Paths } from 'expo-file-system';
-import { Asset, requestPermissionsAsync } from 'expo-media-library';
+import { Asset, MediaLibrary } from 'expo-media-library';
 
 export default function SaveToMediaLibraryExample() {
   const [asset, setAsset] = useState<Asset | null>(null);
@@ -48,7 +48,7 @@ export default function SaveToMediaLibraryExample() {
   useEffect(() => {
     const downloadAndSaveAsset = async () => {
       const file = await downloadFile();
-      const { status } = await requestPermissionsAsync();
+      const { status } = await MediaLibrary.requestPermissions();
       if (status !== 'granted') {
         return;
       }
@@ -67,7 +67,7 @@ export default function SaveToMediaLibraryExample() {
           <Image source={{ uri: asset.id }} style={{ width: 200, height: 300 }} />
         </>
       ) : (
-        <Text>正在下载并创建资源...</Text>
+        <Text>Downloading and creating asset...</Text>
       )}
     </View>
   );
@@ -83,7 +83,7 @@ export default function SaveToMediaLibraryExample() {
 ```tsx
 import { View, Text } from 'react-native';
 import { useEffect, useState } from 'react';
-import { AssetField, MediaType, Query, requestPermissionsAsync } from 'expo-media-library';
+import { AssetField, MediaType, Query, MediaLibrary } from 'expo-media-library';
 
 export default function RetrievingAssetPropertiesExample() {
   const [assetInfo, setAssetInfo] = useState<{
@@ -98,7 +98,7 @@ export default function RetrievingAssetPropertiesExample() {
 
   useEffect(() => {
     const querySomeAsset = async () => {
-      const { status } = await requestPermissionsAsync();
+      const { status } = await MediaLibrary.requestPermissions();
       if (status !== 'granted') {
         return;
       }
@@ -122,7 +122,7 @@ export default function RetrievingAssetPropertiesExample() {
           modificationTime,
         });
       } else {
-        console.log('在媒体库中未找到资源。');
+        console.log('No assets found in the media library.');
       }
     };
 
@@ -133,27 +133,27 @@ export default function RetrievingAssetPropertiesExample() {
     <View>
       {assetInfo ? (
         <View>
-          <Text>资源 ID: {assetInfo.id}</Text>
-          <Text>文件名: {assetInfo.filename}</Text>
-          <Text>媒体类型: {assetInfo.mediaType}</Text>
+          <Text>Asset ID: {assetInfo.id}</Text>
+          <Text>Filename: {assetInfo.filename}</Text>
+          <Text>Media Type: {assetInfo.mediaType}</Text>
           <Text>
-            尺寸: {assetInfo.width} x {assetInfo.height}
+            Dimensions: {assetInfo.width} x {assetInfo.height}
           </Text>
           <Text>
-            创建时间:{' '}
+            Creation Time:{' '}
             {assetInfo.creationTime
               ? new Date(assetInfo.creationTime).toLocaleString()
-              : '不可用'}
+              : 'Unavailable'}
           </Text>
           <Text>
-            修改时间:{' '}
+            Modification Time:{' '}
             {assetInfo.modificationTime
               ? new Date(assetInfo.modificationTime).toLocaleString()
-              : '不可用'}
+              : 'Unavailable'}
           </Text>
         </View>
       ) : (
-        <Text>正在获取资源 ...</Text>
+        <Text>Fetching asset ...</Text>
       )}
     </View>
   );
@@ -169,14 +169,7 @@ export default function RetrievingAssetPropertiesExample() {
 ```tsx
 import { View, Text, FlatList, Image, Button } from 'react-native';
 import { useState } from 'react';
-import {
-  Asset,
-  AssetField,
-  MediaType,
-  Query,
-  requestPermissionsAsync,
-  Album,
-} from 'expo-media-library';
+import { Asset, AssetField, MediaType, Query, MediaLibrary, Album } from 'expo-media-library';
 
 export default function CreateAlbumExample() {
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -184,16 +177,16 @@ export default function CreateAlbumExample() {
   const [albumTitle, setAlbumTitle] = useState<string>('');
 
   const createAlbumWithAsset = async () => {
-    await requestPermissionsAsync();
+    await MediaLibrary.requestPermissions();
 
     const [asset] = await new Query().limit(1).eq(AssetField.MEDIA_TYPE, MediaType.IMAGE).exe();
 
     if (!asset) {
-      console.log('在媒体库中未找到资源。');
+      console.log('No assets found in the media library.');
       return;
     }
 
-    const newAlbum = await Album.create('我的新相册', [asset]);
+    const newAlbum = await Album.create('MyNewAlbum', [asset]);
 
     setAlbum(newAlbum);
     setAlbumTitle(await newAlbum.getTitle());
@@ -203,12 +196,12 @@ export default function CreateAlbumExample() {
 
   return (
     <View style={{ flex: 1, padding: 20 }}>
-      <Button title="创建相册并添加资源" onPress={createAlbumWithAsset} />
+      <Button title="Create album and add asset" onPress={createAlbumWithAsset} />
 
       {assets.length > 0 ? (
         <>
           <Text style={{ marginTop: 20, fontSize: 18, fontWeight: 'bold' }}>
-            {albumTitle} 中的资源：
+            Assets in {albumTitle}:
           </Text>
           <FlatList
             data={assets}
@@ -224,7 +217,7 @@ export default function CreateAlbumExample() {
           />
         </>
       ) : (
-        <Text style={{ marginTop: 20 }}>{album ? '相册为空。' : '尚未创建相册。'}</Text>
+        <Text style={{ marginTop: 20 }}>{album ? 'Album is empty.' : 'No album created yet.'}</Text>
       )}
     </View>
   );
@@ -236,4 +229,4 @@ export default function CreateAlbumExample() {
 
 ## API
 
-<APISection packageName="expo-media-library" apiName="MediaLibrary" />
+<APISection packageName="expo-media-library" />

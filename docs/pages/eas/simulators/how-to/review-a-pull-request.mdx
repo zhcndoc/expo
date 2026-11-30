@@ -1,0 +1,102 @@
+---
+title: 在远程 Android 或 iOS 模拟器上审阅拉取请求
+sidebar_title: 审阅拉取请求
+description: 为拉取请求添加链接，在浏览器中的 Expo Simulators 会话里打开改动，使审阅者无需构建即可测试。
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+
+审阅者可以在浏览器直接测试拉取请求，无需在本地构建。为拉取请求创建与模拟器兼容的构建产物，然后添加 **会话创建链接**。审阅者打开链接时，Expo Simulators 会使用构建产物启动会话并显示浏览器预览。iOS 使用 iOS 模拟器构建。Android 使用 APK 构建。
+
+<a id="add-a-review-link-to-a-pull-request" />
+
+## 为拉取请求添加审阅链接
+
+<Step label="1">
+
+<a id="create-a-simulator-compatible-build-for-the-pull-request" />
+
+### 为拉取请求创建与模拟器兼容的构建产物
+
+iOS 使用包含 `ios.simulator: true` 的构建配置。Android 使用生成 APK 的构建配置，因为模拟器无法安装 AAB。通过 CI 或 Expo Workflows 创建构建：
+
+<Terminal
+  cmd={[
+    '$ eas build --platform ios --profile remote-device --non-interactive',
+    '$ eas build --platform android --profile remote-device --non-interactive',
+  ]}
+/>
+
+记录构建 ID。有关配置示例，参阅 [构建与模拟器兼容的应用](/eas/simulators/how-to/install-your-app/#build-a-simulator-compatible-app)。
+
+</Step>
+
+<Step label="2">
+
+<a id="build-the-link" />
+
+### 生成链接
+
+使用账户名称、项目 slug 和构建 ID。添加包含拉取请求编号的名称：
+
+```text
+https://expo.dev/accounts/acme/projects/my-app/simulator-sessions/create?buildId=BUILD_UUID&name=PR%201234%20review
+```
+
+若要使用与拉取请求原生代码匹配的最新构建产物，请将 `buildId` 换为 `buildFingerprint` 和 `platform`（`android` 或 `ios`）。有关全部参数，参阅 [从链接启动会话](/eas/simulators/how-to/hand-off-a-session/#start-a-session-from-a-link)。
+
+</Step>
+
+<Step label="3">
+
+<a id="post-the-link" />
+
+### 发布链接
+
+将链接添加到拉取请求说明或 CI 发布的评论中。告知审阅者每次点击都会启动一个新会话。
+
+</Step>
+
+<a id="what-the-reviewer-sees" />
+
+## 审阅者的操作流程
+
+1. 审阅者打开链接并登录有权访问项目的 Expo 账户。
+2. expo.dev 验证构建产物并启动会话。这可能需要约一分钟。
+3. 会话就绪后，expo.dev 重定向到其浏览器预览。审阅者可在浏览器中使用应用。
+4. 审阅结束后，审阅者从 expo.dev 上的会话页面停止会话。
+
+要返回同一个会话，审阅者可从项目的 **模拟器会话** 页面打开它。再次打开创建链接会启动新会话。
+
+<a id="let-an-agent-review-the-change" />
+
+## 让智能体审阅改动
+
+智能体也可以测试拉取请求并发布证据。让智能体使用 Expo Simulators 技能，并用拉取请求的构建产物启动会话。然后让它执行改动后的流程，附上截图或录屏。参阅 [让 AI 编码智能体在远程模拟器上验证改动](/eas/simulators/how-to/verify-a-change-with-an-agent/)。Callstack 的 [agent-device Expo Workflows 模板](https://github.com/callstackincubator/eas-agent-device/blob/main/.eas/workflows/agent-qa-mobile.yml) 展示了 Expo Workflows 中类似的流程，使用作业自己的模拟器。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="审阅者可以通过链接测试 Android 构建吗？">
+
+可以。会话创建链接支持 Android 和 iOS。使用 Android APK 构建的 ID，或使用 `buildFingerprint` 与 `platform=android`。带有以 **.apk** 结尾的应用归档 URL 的链接也会启动 Android 会话。Android 构建产物或归档须为 **.apk** 文件。安装 **.aab** 文件会失败。
+
+</Collapsible>
+
+<Collapsible summary="团队以外的人员能使用该链接吗？">
+
+访问者必须登录拥有项目访问权限的 Expo 账户，且该账户需要有 Developer 或更高角色才能启动会话。
+
+</Collapsible>
+
+<Collapsible summary="如何限制审阅链接产生的用量？">
+
+请让审阅者在结束后停止会话。每次点击链接都会启动一个新会话，持续运行直至有人停止。通过链接创建的会话使用套餐的默认最长运行时长。参阅 [Expo Simulators 用量、限制和计费](/eas/simulators/reference/usage-and-billing/)。
+
+</Collapsible>
+
+</FAQ>

@@ -7,7 +7,7 @@ import { Terminal } from '~/ui/components/Snippet';
 
 一次 rollout 允许你将变更发布给部分用户，以便在将该变更发布给所有用户之前捕获 bug 或其他问题。
 
-EAS 提供**按更新和基于分支的 rollout 机制**，具体取决于你的使用场景。
+Expo Update 提供**按更新和按分支两种分阶段发布方式**，可以根据使用场景选择。
 
 ## 按更新的 rollout
 
@@ -31,15 +31,45 @@ EAS 提供**按更新和基于分支的 rollout 机制**，具体取决于你的
 
 ### 结束
 
-在结束基于更新的 rollout 时，你有两个选项：
+结束按更新的分阶段发布时，有三种选择。
 
-- **完全发布**：要实现此最终状态，请按上述方式推进 rollout，并将百分比设置为 100。
-- **恢复到之前的状态**：要实现此目的，请运行 `eas update:revert-update-rollout`，它会引导你恢复到之前的状态。
+- **完成分阶段发布**。使用 `eas update:edit` 将发布比例提高到 100%。
+- **撤销分阶段发布**。使用 `eas update:revert-update-rollout` 恢复对照组使用的更新。
+- **替换分阶段发布**。发布新更新或回滚到构建内嵌的更新。参阅[在分阶段发布期间发布更新](#publishing-while-a-rollout-is-in-progress)。
+
+<a id="publishing-while-a-rollout-is-in-progress" />
+
+### 在分阶段发布期间发布更新
+
+如果需要在分阶段发布结束前发布修复或回滚，可以替换当前进行中的分阶段发布。发布到相同的分支、平台和运行时版本时，EAS CLI 会显示当前分阶段发布并停止发布。
+
+要结束分阶段发布并发布更新，请添加 `--force-end-active-rollout`。下方命令演示如何发布修复。
+
+<Terminal
+  cmd={[
+    '$ eas update --branch production --environment production --message "Fix a crash" --force-end-active-rollout',
+  ]}
+/>
+
+也可以用以下命令回滚到构建内嵌的更新。
+
+<Terminal cmd={['$ eas update:roll-back-to-embedded --force-end-active-rollout']} />
+
+该标志可用于 `eas update`、`eas update:republish`、`eas update:roll-back-to-embedded` 和 `eas update:rollback`。
+
+> **warning** `--force-end-active-rollout` 需要 EAS CLI 24.9.0 或更高版本。
+
+当前分阶段发布会持续到新更新就绪。如果使用代码签名，EAS CLI 为新更新签名后才会结束当前分阶段发布。
+
+分阶段发布结束后，符合分支、平台及运行时版本要求的所有用户都可获取新更新。用户应用会按照其更新行为下载并启动该更新。如果发布回滚到内嵌更新的操作，每个用户的应用则会恢复使用构建内嵌的更新。
+
+替换分阶段发布会保留分阶段发布的更新组及其控制台链接。使用 `eas update:revert-update-rollout` 撤销分阶段发布时会删除该更新组。
+
+进行中的分阶段发布无法直接用另一项分阶段发布替换。要使用 `--rollout-percentage` 发布新更新，请先用 `eas update:edit` 完成当前分阶段发布，或用 `eas update:revert-update-rollout` 撤销。
 
 ### 其他说明
 
-- 在同一时间，一个分支上只能有一个更新处于 rollout 状态。
-- 当 rollout 正在进行时，必须先使用上述选项之一结束它，之后才能发布一个新的更新（具有相同的 runtime version）。这可以防止意外覆盖 rollout。
+- 对于给定的分支、平台和运行时版本，同一时间只能有一项分阶段发布在进行。
 - 要查看 rollout 的状态，请使用 `eas update:list` 或 `eas update:view` 命令。
 - 回滚在已有更新的分支上创建的 rollout 时，会重新发布控制更新。这可确保所有客户端都回退到之前的状态。
 - 可以在没有当前更新的分支上启动 rollout，在这种情况下，第一条更新将按指定百分比发布给用户。回滚时，将创建一个回滚到嵌入式更新（rollback-to-embedded update），这会将客户端恢复到之前的状态（嵌入式更新）。

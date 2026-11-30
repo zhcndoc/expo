@@ -1,0 +1,288 @@
+---
+title: Chart
+description: 使用 Swift Charts 展示数据可视化的 SwiftUI Chart 组件。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['ios', 'tvos', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { ComponentExample } from '~/ui/components/ComponentExample';
+
+Expo UI Chart 封装 Apple 的 [Swift Charts](https://developer.apple.com/documentation/charts) 框架，支持绘制带参考线的折线图、散点图、柱状图、面积图、饼图和矩形图。
+
+## 安装
+
+<APIInstallSection />
+
+## 用法
+
+<a id="line-chart" />
+
+### 折线图
+
+<ComponentExample
+  title="LineChartExample.tsx"
+  src="/static/images/expo-ui/examples/chart-line-ios-light.webp"
+  darkSrc="/static/images/expo-ui/examples/chart-line-ios-dark.webp"
+  alt="一月至四月共四个月的折线图，数值范围为 15 到 32">
+
+```tsx
+import { Host, Chart } from '@expo/ui/swift-ui';
+
+export default function LineChartExample() {
+  return (
+    <Host style={{ flex: 1 }}>
+      <Chart
+        type="line"
+        data={[
+          { x: 'Jan', y: 15 },
+          { x: 'Feb', y: 25 },
+          { x: 'Mar', y: 18 },
+          { x: 'Apr', y: 32 },
+        ]}
+      />
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="bar-chart" />
+
+### 柱状图
+
+<ComponentExample
+  title="BarChartExample.tsx"
+  src="/static/images/expo-ui/examples/chart-bar-ios-light.webp"
+  darkSrc="/static/images/expo-ui/examples/chart-bar-ios-dark.webp"
+  alt="四个季度的柱状图，每个柱子颜色不同，下方有图例">
+
+```tsx
+import { Host, Chart } from '@expo/ui/swift-ui';
+
+export default function BarChartExample() {
+  return (
+    <Host style={{ flex: 1 }}>
+      <Chart
+        type="bar"
+        data={[
+          { x: 'Q1', y: 75 },
+          { x: 'Q2', y: 85 },
+          { x: 'Q3', y: 65 },
+          { x: 'Q4', y: 95 },
+        ]}
+        showLegend
+      />
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="pie-chart" />
+
+### 饼图
+
+饼图需要 iOS 17 或更高版本，或 tvOS 17 或更高版本。在较早的版本上，图表不会显示扇区。
+
+<ComponentExample
+  title="PieChartExample.tsx"
+  src="/static/images/expo-ui/examples/chart-pie-ios-light.webp"
+  darkSrc="/static/images/expo-ui/examples/chart-pie-ios-dark.webp"
+  alt="带有 Direct、Social 和 Email 扇区的环形图，下方有图例">
+
+```tsx
+import { Host, Chart } from '@expo/ui/swift-ui';
+
+export default function PieChartExample() {
+  return (
+    <Host style={{ flex: 1 }}>
+      <Chart
+        type="pie"
+        data={[
+          { x: 'Direct', y: 45 },
+          { x: 'Social', y: 30 },
+          { x: 'Email', y: 25 },
+        ]}
+        pieStyle={{ innerRadius: 0.5, angularInset: 2 }}
+        showLegend
+      />
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="point-and-area-charts" />
+
+### 散点图和面积图
+
+<ComponentExample
+  title="PointAreaExample.tsx"
+  src="/static/images/expo-ui/examples/chart-point-area-ios-light.webp"
+  darkSrc="/static/images/expo-ui/examples/chart-point-area-ios-dark.webp"
+  alt="绿色面积图上方的散点图，数据点为小菱形">
+
+```tsx
+import { Host, Chart, VStack } from '@expo/ui/swift-ui';
+import { frame } from '@expo/ui/swift-ui/modifiers';
+
+const data = [
+  { x: 0, y: 10 },
+  { x: 1.5, y: 25 },
+  { x: 3, y: 18 },
+  { x: 4.5, y: 32 },
+];
+
+export default function PointAreaExample() {
+  return (
+    <Host style={{ flex: 1 }}>
+      <VStack spacing={16}>
+        <Chart
+          type="point"
+          data={data}
+          pointStyle={{ pointStyle: 'diamond', pointSize: 8 }}
+          modifiers={[frame({ height: 150 })]}
+        />
+        <Chart
+          type="area"
+          data={data}
+          areaStyle={{ color: '#10B981' }}
+          modifiers={[frame({ height: 150 })]}
+        />
+      </VStack>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="per-point-colors" />
+
+### 为各数据点设置颜色
+
+在数据点上设置 `color`，可选择它在 `bar`、`pie`、`point` 和 `rectangle` 图表中的颜色。`line` 和 `area` 图表会忽略此属性。在 `bar` 和 `pie` 图表中，为任意数据点设置 `color` 都会关闭自动分类配色和图例。
+
+<ComponentExample
+  title="PerPointColorExample.tsx"
+  src="/static/images/expo-ui/examples/chart-per-point-color-ios-light.webp"
+  darkSrc="/static/images/expo-ui/examples/chart-per-point-color-ios-dark.webp"
+  alt="周一、周二和周三的柱状图，分别显示蓝色、蓝绿色和绿色柱子">
+
+```tsx
+import { Host, Chart } from '@expo/ui/swift-ui';
+
+export default function PerPointColorExample() {
+  return (
+    <Host style={{ flex: 1 }}>
+      <Chart
+        type="bar"
+        data={[
+          { x: 'Mon', y: 20, color: '#4A90E2' },
+          { x: 'Tue', y: 22, color: '#50C8D8' },
+          { x: 'Wed', y: 18, color: '#5AD67D' },
+        ]}
+      />
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="reference-lines" />
+
+### 参考线
+
+使用 `referenceLines` 可以在每项的 `y` 值处绘制水平线，例如标出目标值或平均值。图表不会绘制条目的 `x` 值，但每个条目都需要唯一的 `x`。通过 `ruleStyle` 设置参考线样式。
+
+<ComponentExample
+  title="ReferenceLinesExample.tsx"
+  src="/static/images/expo-ui/examples/chart-reference-lines-ios-light.webp"
+  darkSrc="/static/images/expo-ui/examples/chart-reference-lines-ios-dark.webp"
+  alt="带有红色虚线参考线的折线图，参考值为 22.5">
+
+```tsx
+import { Host, Chart } from '@expo/ui/swift-ui';
+
+export default function ReferenceLinesExample() {
+  return (
+    <Host style={{ flex: 1 }}>
+      <Chart
+        type="line"
+        data={[
+          { x: 'Jan', y: 15 },
+          { x: 'Feb', y: 25 },
+          { x: 'Mar', y: 18 },
+          { x: 'Apr', y: 32 },
+        ]}
+        referenceLines={[{ x: 'Average', y: 22.5 }]}
+        ruleStyle={{
+          color: '#FF6B6B',
+          lineWidth: 2,
+          dashArray: [5, 5],
+        }}
+      />
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="styling-and-animation" />
+
+### 样式和动画
+
+传入 `showGrid`、`showLegend` 和 `animate` 控制图表外观。使用 `lineStyle`、`barStyle` 和 `pieStyle` 等特定类型的样式属性自定义相应图形。
+
+<ComponentExample
+  title="StyledChartExample.tsx"
+  src="/static/images/expo-ui/examples/chart-styled-ios-light.webp"
+  darkSrc="/static/images/expo-ui/examples/chart-styled-ios-dark.webp"
+  alt="不含网格和坐标轴的紫色虚线折线图">
+
+```tsx
+import { Host, Chart } from '@expo/ui/swift-ui';
+
+export default function StyledChartExample() {
+  return (
+    <Host style={{ flex: 1 }}>
+      <Chart
+        type="line"
+        data={[
+          { x: 'Jan', y: 15 },
+          { x: 'Feb', y: 25 },
+          { x: 'Mar', y: 18 },
+          { x: 'Apr', y: 32 },
+        ]}
+        showGrid={false}
+        animate={false}
+        lineStyle={{
+          color: '#6366F1',
+          width: 3,
+          dashArray: [5, 5],
+          pointStyle: 'square',
+          pointSize: 8,
+        }}
+      />
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+## 接口
+
+```tsx
+import { Chart } from '@expo/ui/swift-ui';
+```
+
+<APISection packageName="expo-ui/swift-ui/chart" apiName="Chart" />

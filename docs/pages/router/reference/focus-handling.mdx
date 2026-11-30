@@ -1,0 +1,103 @@
+---
+title: 处理界面焦点
+description: 在 Expo Router 界面获得焦点时运行副作用、渲染界面并响应导航事件。
+---
+
+import { FileTree } from '~/ui/components/FileTree';
+
+Expo Router 提供三种方式来响应界面获得或失去焦点。
+
+| 用途 | API |
+| ------------------------------------------------- | ----------------------------- |
+| 界面获得焦点时开始工作，并在失去焦点时清理 | `useFocusEffect` |
+| 焦点变化时更新界面 | `useIsFocused` |
+| 监听特定的聚焦或失焦事件 | `useNavigation().addListener` |
+
+<a id="run-an-effect-when-a-screen-is-focused" />
+
+## 在界面获得焦点时运行副作用
+
+使用 `useFocusEffect` 处理只应在界面获得焦点时运行的操作，例如订阅。用 `useCallback` 包裹回调，以免每次渲染时都运行副作用。
+
+<FileTree files={['src/app/profile.tsx']} />
+
+```tsx src/app/profile.tsx
+import { useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
+
+export default function Profile() {
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = subscribeToProfileUpdates();
+
+      return () => subscription.unsubscribe();
+    }, [])
+  );
+
+  return null;
+}
+```
+
+界面获得焦点时会运行回调。界面保持焦点期间，任何依赖项发生变化也会重新运行回调。
+
+返回清理函数，在界面失去焦点、依赖项变化或组件卸载时停止该工作。
+
+<a id="pass-dependencies-to-usefocuseffect" />
+
+### 向 `useFocusEffect` 传入依赖项
+
+`useFocusEffect` 只接受一个参数。请把依赖项放在 `useCallback` 的依赖项数组中。
+
+```tsx
+useFocusEffect(
+  useCallback(() => {
+    const subscription = subscribeToProfileUpdates(profileId);
+    return () => subscription.unsubscribe();
+  }, [profileId])
+);
+```
+
+<a id="render-based-on-focus" />
+
+## 根据焦点状态渲染
+
+界面显示内容取决于是否获得焦点时，使用 `useIsFocused`。它返回一个布尔值，并在焦点状态变化时重新渲染组件。
+
+```tsx src/app/profile.tsx
+import { useIsFocused } from 'expo-router';
+
+export default function Profile() {
+  const isFocused = useIsFocused();
+
+  return <ProfileContent showLiveStatus={isFocused} />;
+}
+```
+
+<a id="listen-for-focus-and-blur-events" />
+
+## 监听聚焦和失焦事件
+
+> **info** 尽量使用 `useFocusEffect`。如果操作无法用与界面焦点关联的副作用表达，再使用 `useNavigation().addListener`。
+
+使用 `useNavigation` 为指定的 `focus` 或 `blur` 事件运行代码。在副作用中订阅，并在清理时移除两个监听器。
+
+```tsx src/app/profile.tsx
+import { useEffect } from 'react';
+import { useNavigation } from 'expo-router';
+
+export default function Profile() {
+  const navigation = useNavigation();
+
+  useEffect(() => {
+    const removeFocusListener = navigation.addListener('focus', recordProfileView);
+    const removeBlurListener = navigation.addListener('blur', pauseProfileUpdates);
+
+    return () => {
+      removeFocusListener();
+      removeBlurListener();
+    };
+  }, [navigation]);
+
+  return null;
+}
+```
