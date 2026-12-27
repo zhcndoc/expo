@@ -1,0 +1,166 @@
+---
+title: 'Expo Modules API 2.0：快速开始'
+sidebar_title: 快速开始
+description: 了解如何通过 Expo Modules API 2.0 创建模块。
+---
+
+import { CpuChip01Icon } from '@expo/styleguide-icons/outline/CpuChip01Icon';
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { BoxLink } from '~/ui/components/BoxLink';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+
+使用 Expo Modules API 2.0 的模块从与其他 Expo 模块相同的模板开始创建。然后，为 Android 启用该 API，从模块配置中移除模块列表，并替换模块类。
+
+> **warning** Expo Modules API 2.0 处于测试阶段，在 **SDK 59 及以上版本**中可用。API 仍有可能变化。
+
+<a id="requirements" />
+
+## 要求
+
+在 iOS 上，使用 Expo Modules API 2.0 的模块须满足以下要求：
+
+- **平台**：iOS 16.4、tvOS 16.4 或 macOS 13.4 及以上版本。这些是 `ExpoModulesCore` 所支持的最低版本。
+- **Swift 编译器**：包含 Swift 6.3 或更高版本的 Xcode。自动链接生成的模块列表使用模块选择器，如 Swift 6.3 引入的 `ExpoFoo::FooModule`。
+- **Swift 语言模式**：Swift 5 或 Swift 6。模块可选择任一模式，例如在其 podspec 中使用 `s.swift_version` 指定。
+- **构建系统**：CocoaPods 或 Swift Package Manager。两者均从 `expo-modules-macros` 包中获取宏。
+
+<Step label="1">
+
+<a id="create-a-module" />
+
+## 创建模块
+
+按照 [Expo Modules API 快速开始](/modules/get-started/)，使用 `create-expo-module` 创建模块。例如，可在项目中创建本地模块：
+
+<Terminal
+  cmd={{
+    npm: ['$ npx create-expo-module@latest --local'],
+    yarn: ['$ yarn create expo-module --local'],
+    pnpm: ['$ pnpm create expo-module --local'],
+    bun: ['$ bun create expo-module --local'],
+  }}
+/>
+
+本指南接下来使用名为 `MyModule` 的原生模块。请调整名称与路径以匹配你的模块。
+
+</Step>
+
+<Step label="2">
+
+<a id="turn-on-expo-modules-api-20-for" />
+
+## 为 Android 启用 Expo Modules API 2.0
+
+在模块的 **android/build.gradle** 中添加 `expoModule` 块，并设置 `v2 true`：
+
+```groovy android/build.gradle
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+expoModule {
+  v2 true
+}
+```
+
+这会应用读取 `@ExpoModule` 和 `@JS` 注解的 Kotlin 编译器插件。Swift 无需改动构建配置，宏由 `ExpoModulesCore` 提供。
+
+</Step>
+
+<Step label="3">
+
+<a id="remove-the-module-list-from-the-module" />
+
+## 从模块配置移除模块列表
+
+自动链接可在没有列表的情况下找到使用 Expo Modules API 2.0 的模块。在 Android 上，由 Kotlin 编译器插件注册模块。在 iOS 上，自动链接扫描模块的 Swift 源文件以查找 `@ExpoModule` 类。因此，请从 **expo-module.config.json** 中移除包含 `modules` 列表的 `apple` 和 `android` 对象，并保留 `platforms` 列表。例如，同时面向 Android、iOS 和 Web 的模块使用以下配置：
+
+```json expo-module.config.json
+{
+  "platforms": ["apple", "android", "web"]
+}
+```
+
+> **warning** 在 iOS 上，`modules` 列表会关闭扫描，即使是空列表也如此。如果包中还包含使用[模块定义领域特定语言（DSL）](/modules/module-api/)的模块，请在对应平台的 `modules` 列表中保留该模块。在 iOS 上，还要将 `@ExpoModule` 类添加到 `apple.modules` 列表。
+
+</Step>
+
+<Step label="4">
+
+<a id="replace-the-module-class" />
+
+## 替换模块类
+
+将 Kotlin 和 Swift 模块文件的内容替换为使用 Expo Modules API 2.0 的类：
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+package expo.modules.mymodule
+
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+
+@ExpoModule("MyModule")
+class MyModule : Module() {
+  @JS
+  fun hello(): String = "Hello world!"
+}
+```
+
+```swift
+import ExpoModulesCore
+
+@ExpoModule("MyModule")
+public class MyModule: Module {
+  @JS
+  func hello() -> String {
+    "Hello world!"
+  }
+}
+```
+
+</CodeBlocksTable>
+
+JavaScript 使用 `requireNativeModule` 加载该模块，方法与其他 Expo 模块相同：
+
+```ts
+import { requireNativeModule } from 'expo';
+
+const MyModule = requireNativeModule('MyModule');
+
+MyModule.hello(); // "Hello world!"
+```
+
+重新构建应用以查看更改，例如运行 `npx expo run:android` 或 `npx expo run:ios`。
+
+</Step>
+
+<a id="next-steps" />
+
+## 后续步骤
+
+<BoxLink
+  title="教程：使用 Expo Modules API 2.0 创建原生模块"
+  description="逐步构建能够持久化设置并发送事件的模块。"
+  href="/modules/v2/tutorials/native-module/"
+  Icon={CpuChip01Icon}
+/>
+
+<BoxLink
+  title="功能支持"
+  description="了解 Kotlin 和 Swift 各自支持的 Expo Modules API 2.0 功能。"
+  href="/modules/v2/feature-support/"
+  Icon={CpuChip01Icon}
+/>
+
+<BoxLink
+  title="模块参考"
+  description="了解模块的函数、属性和常量。"
+  href="/modules/v2/reference/modules/"
+  Icon={CpuChip01Icon}
+/>

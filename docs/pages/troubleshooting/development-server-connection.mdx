@@ -1,0 +1,62 @@
+---
+title: 无法连接到开发服务器
+sidebar_title: 连接开发服务器
+description: 了解 Expo Go 无法从开发服务器加载项目时的处理方法，包括如何通过隧道连接。
+---
+
+import { Terminal } from '~/ui/components/Snippet';
+
+运行 `npx expo start` 时，Expo CLI 会在电脑上启动开发服务器。Expo Go 从该服务器加载项目。默认情况下，设备通过局域网连接。如果设备无法访问电脑，项目将无法打开。
+
+<a id="identify-the-error-message" />
+
+## 确认错误消息
+
+在 Android 上，Expo Go 会显示 Something went wrong.。轻触 **View error log** 可查看错误详情。遇到连接问题时，日志会显示以下内容：
+
+```text
+Uncaught Error: java.io.IOException: Failed to download remote update
+```
+
+在 iOS 上，如果项目在 5 秒内未加载，Expo Go 会显示以下消息：
+
+```text
+This is taking much longer than it should. You might want to check your internet connectivity.
+```
+
+请求失败时，Expo Go 会显示 There was a problem running the requested project.，并附有以下某条详情：
+
+- The request timed out.：设备未收到电脑的响应。请按[检查网络](#check-your-network)中的步骤操作。
+- Could not connect to the server.：设备可以访问电脑，但没有开发服务器接受连接。请确认 `npx expo start` 仍在运行，然后重新扫描二维码。
+
+<a id="check-your-network" />
+
+## 检查网络
+
+- 将电脑和设备连接到同一个 Wi-Fi 网络。
+- 在实际 iOS 设备上，确认 **Settings** 应用中已为 Expo Go 启用 **Local Network** 权限。Expo Go 使用此权限从开发服务器加载项目。
+- 确认防火墙或代理没有阻止网络设备连接到你的电脑。详见[排查代理问题](/troubleshooting/proxies/)。
+- 如果 Expo Go 在 iOS 实体设备上提示 Expo 账户相关的错误，请参阅 [Expo Go 需要登录](/troubleshooting/expo-go-sign-in-required/)。
+
+<a id="connect-with-a-tunnel" />
+
+## 通过隧道连接
+
+隧道会为开发服务器提供公开 URL，设备便可通过互联网连接。如果使用隧道时能打开项目，直接连接时不行，说明局域网阻止了连接。公共网络经常出现此限制。
+
+通过隧道启动开发服务器，然后重新扫描二维码：
+
+<Terminal
+  cmd={{
+    npm: ['$ npx expo start --tunnel'],
+    yarn: ['$ yarn expo start --tunnel'],
+    pnpm: ['$ pnpm expo start --tunnel'],
+    bun: ['$ bun expo start --tunnel'],
+  }}
+/>
+
+在 SDK 58 及以上版本中，隧道使用你的 Expo 账户。如果没有登录，Expo CLI 会报错并停止。可运行 `npx expo login` 登录，再重启开发服务器。若要改用 ngrok 隧道，请运行 `npx expo start --tunnel ngrok`。
+
+在 SDK 57 或更早版本中，`--tunnel` 使用 ngrok。
+
+隧道比局域网直接连接更慢，重新加载也会更加耗时。如果经常需要隧道，可以在电脑上改用 [Android Emulator](/workflow/android-studio-emulator/) 或 [iOS Simulator](/workflow/ios-simulator/)。

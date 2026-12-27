@@ -10,8 +10,6 @@ Google Play 要求所有拥有商店页面的应用在 Play Console 中填写 [�
 
 > **info** 你对声明的准确性负责。本指南仅涵盖 `expo-updates` 和 Expo Update 处理的数据。提交任一表单前，请结合应用其他部分的数据处理方式填写。
 
-<a id="what-expo-updates-sends-off-the-device" />
-
 ## expo-updates 从设备发送的数据
 
 应用检查更新或下载资源时，`expo-updates` 会向 Expo Update 发送 HTTPS 请求。请求包含以下请求头：
@@ -31,21 +29,15 @@ Google Play 要求所有拥有商店页面的应用在 Play Console 中填写 [�
 
 库本身不会附加姓名、电子邮件地址或账户 ID 等个人信息。只有代码将其写入额外参数、请求头或错误消息时，请求才会携带此类数据。库无需读取设备的位置、联系人或文件。
 
-<a id="what-expo-stores" />
-
 ## Expo 存储的数据
 
-Expo Update 会将客户端 ID 和 IP 地址与每条请求记录一起存储，并在请求携带失败更新 ID 时一并保存。它使用这些记录为部署仪表盘统计每次更新的安装次数和安装失败次数，并衡量用量。它也使用客户端 ID 决定分批发布期间哪些安装会收到更新。启动错误文本仅保留在原始请求日志中，Expo 会在三天后删除这些日志。Expo 不会从请求推算位置。此数据也不会与其他应用的数据合并、用于广告，或与数据经纪商共享。Expo 根据其数据处理协议，以服务提供商身份代表你处理这些数据。关于 Expo 各项服务收集的数据，参阅 [隐私说明](https://expo.dev/privacy-explained)。
+Expo Update 会在每条请求记录中保存客户端 ID 和 IP 地址，并记录请求中包含的失败更新 ID。它使用这些记录来统计各项更新的安装量和安装失败数，在 Expo 控制台的无线更新页面展示，并衡量用量。分阶段推送时，也会根据客户端 ID 选择要接收更新的安装实例。启动错误的文本只保留在原始请求日志中，Expo 会在三天后删除这些日志。Expo 不会从请求推断地理位置，不会把数据与其他应用的数据合并，也不会用于广告或提供给数据经纪人。Expo 作为你的服务提供商，依据其数据处理协议代你处理这些数据。Expo 各服务所收集的数据参见[隐私说明](https://expo.dev/privacy-explained)。
 
 以下答案假设你将 Expo Update 用作更新服务器。如果 [自行托管更新](/eas-update/standalone-service/)，相同的请求头会发送给你的服务器，此时应申报你的服务器存储的内容。
-
-<a id="google-play-data-safety-form" />
 
 ## Google Play 数据安全表单
 
 表单有三个部分会受到 Expo Update 用法的影响。
-
-<a id="data-collection-and-security" />
 
 ### 数据收集与安全
 
@@ -62,8 +54,6 @@ Expo Update 会将客户端 ID 和 IP 地址与每条请求记录一起存储，
 - **设备 ID 或其他 ID**：客户端 ID。Google 将安装标识符归入这一类别。
 - **应用信息和性能 > 崩溃日志**：失败的更新 ID 和启动错误文本。Google 的定义涵盖任何与崩溃直接相关的信息。
 
-<a id="data-usage-and-handling" />
-
 ### 数据用途和处理
 
 表单会询问每种所选数据如何收集和使用。可按下表填写：
@@ -79,8 +69,6 @@ Expo 作为你的服务提供商，只会代表你并按你的指示处理数据
 
 该数据属于 **必需**，因为 `expo-updates` 在每个更新请求中都发送客户端 ID，错误恢复也会在每个发布构建中运行。只有在每个地区的所有用户均可选择退出时，Google 才允许选择 **可选**。
 
-<a id="app-store-privacy-details" />
-
 ## App Store 隐私详情
 
 App Store Connect 的 **应用隐私** 部分会询问你或第三方合作伙伴是否从应用收集数据，以及收集哪些数据类型。对每种类型，它会询问用途、是否与用户身份关联，以及是否用于跟踪。
@@ -93,8 +81,6 @@ Apple 对“收集”的定义涵盖离开设备且存储时间超过处理请�
 
 - **标识符 > 设备 ID**：客户端 ID。Apple 将其他设备级 ID 归入这一类别。
 - **诊断 > 崩溃数据**：失败更新 ID 和启动错误文本。
-
-<a id="data-usage" />
 
 ### 数据用途
 
@@ -110,13 +96,9 @@ Apple 对“收集”的定义涵盖离开设备且存储时间超过处理请�
 
 该数据 **不用于跟踪**。Apple 将跟踪定义为出于广告目的将应用数据与其他公司的数据关联，或将数据共享给数据经纪商。Expo 不执行这两种操作。
 
-<a id="privacy-manifest" />
-
 ### 隐私清单
 
-Xcode 可以根据应用及其库的 [隐私清单](/guides/apple-privacy/) 为归档生成隐私报告。报告的结构与 App Store 隐私详情相同。`expo-updates` 未随库提供隐私清单，因此报告不会列出上述数据。请根据本页将其添加到你的答案中。
-
-<a id="apps-that-also-use-expo-observe" />
+Xcode 可以根据应用及其库的[隐私清单](/guides/apple-privacy/)为归档生成隐私报告。报告的结构与 App Store 隐私详情类似。`expo-updates` 自带的隐私清单声明了上述设备 ID 和崩溃数据，因此两项都会列在报告中。
 
 ## 同时使用 Expo Observe 的应用
 

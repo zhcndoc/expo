@@ -1,0 +1,93 @@
+---
+title: 预算
+description: 限制智能体可使用的构建次数、模拟器分钟数、沙盒分钟数及并发沙盒数。
+---
+
+import { BookOpen02Icon } from '@expo/styleguide-icons/outline/BookOpen02Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
+
+资源预算用于限制智能体可用的 Expo 资源。
+
+<a id="configure-a-budget" />
+
+## 配置预算
+
+在 `type: agent` 作业中添加明确的上限：
+
+```yaml .eas/workflows/agent-budget-example.yml
+name: Agent budget example
+
+jobs:
+  inspect:
+    type: agent
+    params:
+      agent_kind: claude-code
+      max_duration_minutes: 10
+      limits:
+        builds: 0
+        simulator_minutes: 0
+        sandbox_minutes: 10
+        concurrent_sandboxes: 1
+      prompt: |
+        ...
+```
+
+<a id="resource-limits" />
+
+## 资源限制
+
+每个上限只适用于一项资源。设为 `0` 会禁用该资源，设为 `null` 则没有上限。省略字段时使用下表中的默认值：
+
+| 工作流字段 | 限制内容 | 默认值 |
+| ---------------------- | ---------------------------------------------- | -------- |
+| `builds` | 按预算可启动的构建数量 | 10 |
+| `simulator_minutes` | 各会话共享的模拟器总分钟数 | 无上限 |
+| `sandbox_minutes` | 各沙盒共享的沙盒总分钟数 | 无上限 |
+| `concurrent_sandboxes` | 同时启动或运行的沙盒 | 3 |
+
+已对单个模拟器或沙盒设定了最长时长，因此不默认限制总分钟数。详见[运行时间与资源时长](#runtime-and-resource-duration)。
+
+`concurrent_sandboxes` 只统计同时启动或运行的沙盒。若该值为 `1`，在沙盒分钟数充足时，智能体可先停止一个沙盒，再创建另一个。
+
+<a id="runtime-and-resource-duration" />
+
+## 运行时间与资源时长
+
+`max_duration_minutes` 限制智能体的运行时间。上限为账户的作业运行时限减去 5 分钟的准备时间，付费方案为 1 小时 55 分钟。省略时允许智能体运行到此上限。
+
+各沙盒和模拟器还有各自的最长时长，独立于总分钟数预算：
+
+| 资源 | 付费方案的最长时长 |
+| ----------------- | ------------------------------- |
+| 智能体运行时间 | 1 小时 55 分钟 |
+| 沙盒时长 | 2 小时 |
+| 模拟器会话 | 1 小时 55 分钟 |
+
+免费方案的智能体运行时间上限为 40 分钟，沙盒上限为 45 分钟。[Expo Simulators](/eas/simulators/reference/usage-and-billing/#access) 仅在付费方案中提供。
+
+<a id="budgets-and-costs" />
+
+## 预算与费用
+
+测试期间，智能体虚拟机（VM）分钟数和沙盒分钟数免费。Expo 将从 2027 年起按 Expo Workflows 的分钟单价计费。
+
+Expo Build 和 Expo Simulators 仍按各自的规则计费。已连接的提供商的订阅和使用条款单独适用。资源预算只限制所列的用量，无法作为金额上限或限制模型提供商的用量。
+
+<a id="related-guides" />
+
+## 相关指南
+
+<BoxLink
+  title="智能体作业参考"
+  description="查看智能体作业的语法、参数和输出。"
+  href="/preview/agent-sessions/agent-job-reference/"
+  Icon={BookOpen02Icon}
+/>
+
+<BoxLink
+  title="权限与安全"
+  description="了解角色、受限令牌和隔离的计算环境如何限制智能体的行为。"
+  href="/preview/agent-sessions/permissions-and-security/"
+  Icon={BookOpen02Icon}
+/>

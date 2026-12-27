@@ -1,0 +1,608 @@
+---
+title: '教程：使用 Expo Modules API 2.0 创建原生模块'
+sidebar_title: 创建原生模块
+description: 通过 Expo Modules API 2.0 创建能持久化设置的原生模块。
+---
+
+import { CpuChip01Icon } from '@expo/styleguide-icons/outline/CpuChip01Icon';
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { BoxLink } from '~/ui/components/BoxLink';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+
+本教程将构建一个用于保存用户应用主题偏好的模块，支持深色、浅色和跟随系统。在 Android 上，模块使用 [`SharedPreferences`](https://developer.android.com/reference/android/content/SharedPreferences)，在 iOS 上则使用 [`UserDefaults`](https://developer.apple.com/documentation/foundation/userdefaults)。
+
+操作步骤与[模块定义领域特定语言（DSL）的原生模块教程](/modules/native-module-tutorial/)相同，TypeScript 代码也相同，仅原生代码有差别。
+
+> **warning** Expo Modules API 2.0 处于测试阶段，在 **SDK 59 及以上版本**中可用。API 仍有可能变化。
+
+---
+
+<Step label="1">
+
+## 初始化一个新模块
+
+创建名为 `expo-settings` 的新模块。如果改用其他名称，请根据你选择的名称调整教程中的路径和代码。
+
+<Terminal
+  cmd={{
+    npm: ['$ npx create-expo-module expo-settings'],
+    yarn: ['$ yarn create expo-module expo-settings'],
+    pnpm: ['$ pnpm create expo-module expo-settings'],
+    bun: ['$ bun create expo-module expo-settings'],
+  }}
+/>
+
+> **info** 这个库不需要发布，因此出现提示时，按 <kbd>Return</kbd> 接受所有默认值。采用默认值时，模块不包含功能示例。
+
+</Step>
+
+<Step label="2">
+
+<a id="set-up-the-module-for-expo-modules" />
+
+## 设置支持 Expo Modules API 2.0 的模块
+
+本教程没有涉及 Web，请删除 Web 模块：
+
+<Terminal cmd={['$ cd expo-settings', '$ rm src/ExpoSettingsModule.web.ts']} />
+
+为 Android 启用 Expo Modules API 2.0，在 **android/build.gradle** 中添加 `expoModule` 块：
+
+```groovy android/build.gradle
+expoModule {
+  v2 true
+}
+```
+
+使用 Expo Modules API 2.0 的模块无需列表即可由自动链接发现，因此请从 **expo-module.config.json** 移除 `modules` 列表。详见[快速开始](/modules/v2/get-started/#remove-the-module-list-from-the-module-config)。
+
+```json expo-module.config.json
+{
+  "platforms": ["apple", "android"]
+}
+```
+
+将 **android/src/main/java/expo/modules/settings/ExpoSettingsModule.kt** 和 **ios/ExpoSettingsModule.swift** 的内容替换成一个最简模块：
+
+<CodeBlocksTable tabs={['ExpoSettingsModule.kt', 'ExpoSettingsModule.swift']}>
+
+```kotlin
+package expo.modules.settings
+
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+
+@ExpoModule("ExpoSettings")
+class ExpoSettingsModule : Module() {
+  @JS
+  fun getTheme(): String = "system"
+}
+```
+
+```swift
+import ExpoModulesCore
+
+@ExpoModule("ExpoSettings")
+public class ExpoSettingsModule: Module {
+  @JS
+  func getTheme() -> String {
+    "system"
+  }
+}
+```
+
+</CodeBlocksTable>
+
+接下来替换 TypeScript 文件与示例应用的内容：
+
+```ts src/ExpoSettings.types.ts
+export type ExpoSettingsModuleEvents = {};
+```
+
+```ts src/ExpoSettingsModule.ts
+import { NativeModule, requireNativeModule } from 'expo';
+
+import { ExpoSettingsModuleEvents } from './ExpoSettings.types';
+
+declare class ExpoSettingsModule extends NativeModule<ExpoSettingsModuleEvents> {
+  getTheme: () => string;
+}
+
+export default requireNativeModule<ExpoSettingsModule>('ExpoSettings');
+```
+
+```ts src/index.ts
+import ExpoSettingsModule from './ExpoSettingsModule';
+
+export function getTheme(): string {
+  return ExpoSettingsModule.getTheme();
+}
+```
+
+```tsx example/App.tsx
+import * as Settings from 'expo-settings';
+import { Text, View } from 'react-native';
+
+export default function App() {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Text>Theme: {Settings.getTheme()}</Text>
+    </View>
+  );
+}
+```
+
+</Step>
+
+<Step label="3">
+
+## 运行示例项目
+
+在模块根目录启动 TypeScript 编译器：
+
+<Terminal
+  cmd={{
+    npm: ['$ npm run build'],
+    yarn: ['$ yarn run build'],
+    pnpm: ['$ pnpm run build'],
+    bun: ['$ bun run build'],
+  }}
+/>
+
+打开另一个终端窗口，运行示例应用：
+
+<Terminal
+  cmd={{
+    npm: [
+      '$ cd example',
+      '# 在 Android 上运行示例应用',
+      '$ npx expo run:android',
+      '# 在 iOS 上运行示例应用',
+      '$ npx expo run:ios',
+    ],
+    yarn: [
+      '$ cd example',
+      '# 在 Android 上运行示例应用',
+      '$ yarn expo run:android',
+      '# 在 iOS 上运行示例应用',
+      '$ yarn expo run:ios',
+    ],
+    pnpm: [
+      '$ cd example',
+      '# 在 Android 上运行示例应用',
+      '$ pnpm expo run:android',
+      '# 在 iOS 上运行示例应用',
+      '$ pnpm expo run:ios',
+    ],
+    bun: [
+      '$ cd example',
+      '# 在 Android 上运行示例应用',
+      '$ bun expo run:android',
+      '# 在 iOS 上运行示例应用',
+      '$ bun expo run:ios',
+    ],
+  }}
+/>
+
+应用会显示 Theme: system。该值来自对原生 `getTheme()` 函数的同步调用。
+
+</Step>
+
+<Step label="4">
+
+<a id="get-set-and-persist-the-theme" />
+
+## 获取、设置与持久化主题
+
+模块从 `"theme"` 键下读取代表主题的字符串。没有此键时，返回 `"system"`。要更新主题，`setTheme` 会将字符串存入同一个键。
+
+在 Android 上，`androidContext` 提供应用的 Android 上下文，模块可借此获取 `SharedPreferences`。
+
+<CodeBlocksTable tabs={['ExpoSettingsModule.kt', 'ExpoSettingsModule.swift']}>
+
+```kotlin
+package expo.modules.settings
+
+import android.content.Context
+import android.content.SharedPreferences
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.react.androidContext
+
+@ExpoModule("ExpoSettings")
+class ExpoSettingsModule : Module() {
+  private val preferences: SharedPreferences
+    get() = androidContext.getSharedPreferences(
+      androidContext.packageName + ".settings",
+      Context.MODE_PRIVATE
+    )
+
+  @JS
+  fun setTheme(theme: String) {
+    preferences.edit().putString("theme", theme).commit()
+  }
+
+  @JS
+  fun getTheme(): String = preferences.getString("theme", "system") ?: "system"
+}
+```
+
+```swift
+import ExpoModulesCore
+
+@ExpoModule("ExpoSettings")
+public class ExpoSettingsModule: Module {
+  @JS
+  func setTheme(theme: String) {
+    UserDefaults.standard.set(theme, forKey: "theme")
+  }
+
+  @JS
+  func getTheme() -> String {
+    UserDefaults.standard.string(forKey: "theme") ?? "system"
+  }
+}
+```
+
+</CodeBlocksTable>
+
+将函数添加到 TypeScript 模块并导出：
+
+```ts src/ExpoSettingsModule.ts
+import { NativeModule, requireNativeModule } from 'expo';
+
+import { ExpoSettingsModuleEvents } from './ExpoSettings.types';
+
+declare class ExpoSettingsModule extends NativeModule<ExpoSettingsModuleEvents> {
+  setTheme: (theme: string) => void;
+  getTheme: () => string;
+}
+
+export default requireNativeModule<ExpoSettingsModule>('ExpoSettings');
+```
+
+```ts src/index.ts
+import ExpoSettingsModule from './ExpoSettingsModule';
+
+export function getTheme(): string {
+  return ExpoSettingsModule.getTheme();
+}
+
+export function setTheme(theme: string): void {
+  return ExpoSettingsModule.setTheme(theme);
+}
+```
+
+在示例应用中使用新函数：
+
+```tsx example/App.tsx
+import * as Settings from 'expo-settings';
+import { Button, Text, View } from 'react-native';
+
+export default function App() {
+  const theme = Settings.getTheme();
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
+
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Text>Theme: {theme}</Text>
+      <Button title={`Set theme to ${nextTheme}`} onPress={() => Settings.setTheme(nextTheme)} />
+    </View>
+  );
+}
+```
+
+重新构建并运行应用。按下按钮时，应用尚未获知主题变化，因此文本不会更新。重新加载应用后会显示新主题。下一步会让模块通知应用主题已经改变。
+
+</Step>
+
+<Step label="5">
+
+<a id="send-an-event-when-the-theme-changes" />
+
+## 主题改变时发送事件
+
+主题每次改变时，模块都会发送载荷为 `{ theme: string }` 的事件。记录用来描述载荷，`@Event` 用来声明事件。未指定名称时，事件的 JavaScript 名称为去掉 `on` 前缀后的属性名，即 `changeTheme`。TypeScript 代码监听 `onChangeTheme`，所以原生代码会把该名称传给 `@Event`：
+
+<CodeBlocksTable tabs={['ExpoSettingsModule.kt', 'ExpoSettingsModule.swift']}>
+
+```kotlin
+package expo.modules.settings
+
+import android.content.Context
+import android.content.SharedPreferences
+import io.github.expo.modules.v2.Event
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.react.androidContext
+
+@Record
+data class ThemeChangeEvent(val theme: String)
+
+@ExpoModule("ExpoSettings")
+class ExpoSettingsModule : Module() {
+  @Event(name = "onChangeTheme")
+  private val onChangeTheme = event<ThemeChangeEvent>()
+
+  private val preferences: SharedPreferences
+    get() = androidContext.getSharedPreferences(
+      androidContext.packageName + ".settings",
+      Context.MODE_PRIVATE
+    )
+
+  @JS
+  fun setTheme(theme: String) {
+    preferences.edit().putString("theme", theme).commit()
+    onChangeTheme(ThemeChangeEvent(theme))
+  }
+
+  @JS
+  fun getTheme(): String = preferences.getString("theme", "system") ?: "system"
+}
+```
+
+```swift
+import ExpoModulesCore
+
+@Record
+struct ThemeChangeEvent {
+  var theme: String
+}
+
+@ExpoModule("ExpoSettings")
+public class ExpoSettingsModule: Module {
+  @Event("onChangeTheme")
+  var onChangeTheme: (ThemeChangeEvent) -> Void
+
+  @JS
+  func setTheme(theme: String) {
+    UserDefaults.standard.set(theme, forKey: "theme")
+    onChangeTheme(ThemeChangeEvent(theme: theme))
+  }
+
+  @JS
+  func getTheme() -> String {
+    UserDefaults.standard.string(forKey: "theme") ?? "system"
+  }
+}
+```
+
+</CodeBlocksTable>
+
+在 TypeScript 中描述事件，并导出用于添加监听器的函数：
+
+```ts src/ExpoSettings.types.ts
+export type ThemeChangeEvent = {
+  theme: string;
+};
+
+export type ExpoSettingsModuleEvents = {
+  onChangeTheme: (params: ThemeChangeEvent) => void;
+};
+```
+
+```ts src/index.ts
+import { EventSubscription } from 'expo-modules-core';
+
+import ExpoSettingsModule from './ExpoSettingsModule';
+import { ThemeChangeEvent } from './ExpoSettings.types';
+
+export function addThemeListener(listener: (event: ThemeChangeEvent) => void): EventSubscription {
+  return ExpoSettingsModule.addListener('onChangeTheme', listener);
+}
+
+export function getTheme(): string {
+  return ExpoSettingsModule.getTheme();
+}
+
+export function setTheme(theme: string): void {
+  return ExpoSettingsModule.setTheme(theme);
+}
+```
+
+更新示例应用以监听事件：
+
+```tsx example/App.tsx
+import * as Settings from 'expo-settings';
+import { useEffect, useState } from 'react';
+import { Button, Text, View } from 'react-native';
+
+export default function App() {
+  const [theme, setTheme] = useState<string>(Settings.getTheme());
+
+  useEffect(() => {
+    const subscription = Settings.addThemeListener(({ theme: newTheme }) => {
+      setTheme(newTheme);
+    });
+
+    return () => subscription.remove();
+  }, [setTheme]);
+
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
+
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Text>Theme: {theme}</Text>
+      <Button title={`Set theme to ${nextTheme}`} onPress={() => Settings.setTheme(nextTheme)} />
+    </View>
+  );
+}
+```
+
+重新构建并运行应用。现在按下按钮，文本会随之改变。
+
+</Step>
+
+<Step label="6">
+
+<a id="accept-only-valid-themes-with-an-enum" />
+
+## 用枚举限制合法主题
+
+`setTheme` 接受任意字符串。添加枚举可将有效值限制为 `light`、`dark` 和 `system`。JavaScript 传入其他字符串时，调用会抛出错误。
+
+<CodeBlocksTable tabs={['ExpoSettingsModule.kt', 'ExpoSettingsModule.swift']}>
+
+```kotlin
+package expo.modules.settings
+
+import android.content.Context
+import android.content.SharedPreferences
+import io.github.expo.modules.v2.Enumerable
+import io.github.expo.modules.v2.Event
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.react.androidContext
+
+enum class Theme(val value: String) : Enumerable {
+  LIGHT("light"),
+  DARK("dark"),
+  SYSTEM("system")
+}
+
+@Record
+data class ThemeChangeEvent(val theme: Theme)
+
+@ExpoModule("ExpoSettings")
+class ExpoSettingsModule : Module() {
+  @Event(name = "onChangeTheme")
+  private val onChangeTheme = event<ThemeChangeEvent>()
+
+  private val preferences: SharedPreferences
+    get() = androidContext.getSharedPreferences(
+      androidContext.packageName + ".settings",
+      Context.MODE_PRIVATE
+    )
+
+  @JS
+  fun setTheme(theme: Theme) {
+    preferences.edit().putString("theme", theme.value).commit()
+    onChangeTheme(ThemeChangeEvent(theme))
+  }
+
+  @JS
+  fun getTheme(): Theme {
+    val value = preferences.getString("theme", null)
+    return Theme.entries.find { it.value == value } ?: Theme.SYSTEM
+  }
+}
+```
+
+```swift
+import ExpoModulesCore
+
+enum Theme: String, Enumerable {
+  case light
+  case dark
+  case system
+}
+
+@Record
+struct ThemeChangeEvent {
+  var theme: Theme
+}
+
+@ExpoModule("ExpoSettings")
+public class ExpoSettingsModule: Module {
+  @Event("onChangeTheme")
+  var onChangeTheme: (ThemeChangeEvent) -> Void
+
+  @JS
+  func setTheme(theme: Theme) {
+    UserDefaults.standard.set(theme.rawValue, forKey: "theme")
+    onChangeTheme(ThemeChangeEvent(theme: theme))
+  }
+
+  @JS
+  func getTheme() -> Theme {
+    UserDefaults.standard.string(forKey: "theme").flatMap(Theme.init(rawValue:)) ?? .system
+  }
+}
+```
+
+</CodeBlocksTable>
+
+在 TypeScript 中使用相同的值：
+
+```ts src/ExpoSettings.types.ts
+export type Theme = 'light' | 'dark' | 'system';
+
+export type ThemeChangeEvent = {
+  theme: Theme;
+};
+
+export type ExpoSettingsModuleEvents = {
+  onChangeTheme: (params: ThemeChangeEvent) => void;
+};
+```
+
+```ts src/ExpoSettingsModule.ts
+import { NativeModule, requireNativeModule } from 'expo';
+
+import { ExpoSettingsModuleEvents, Theme } from './ExpoSettings.types';
+
+declare class ExpoSettingsModule extends NativeModule<ExpoSettingsModuleEvents> {
+  setTheme: (theme: Theme) => void;
+  getTheme: () => Theme;
+}
+
+export default requireNativeModule<ExpoSettingsModule>('ExpoSettings');
+```
+
+```ts src/index.ts
+import { EventSubscription } from 'expo-modules-core';
+
+import ExpoSettingsModule from './ExpoSettingsModule';
+import { Theme, ThemeChangeEvent } from './ExpoSettings.types';
+
+export function addThemeListener(listener: (event: ThemeChangeEvent) => void): EventSubscription {
+  return ExpoSettingsModule.addListener('onChangeTheme', listener);
+}
+
+export function getTheme(): Theme {
+  return ExpoSettingsModule.getTheme();
+}
+
+export function setTheme(theme: Theme): void {
+  return ExpoSettingsModule.setTheme(theme);
+}
+```
+
+重新构建并运行应用。如果在示例应用中将 `Settings.setTheme(nextTheme)` 改为 `Settings.setTheme('not-a-real-theme')`，TypeScript 会报错。忽略错误并按下按钮时，原生调用会抛出错误，因为 `not-a-real-theme` 不是 `Theme` 枚举的有效值。
+
+</Step>
+
+你已用 Expo Modules API 2.0 创建了同时支持 Android 和 iOS 的模块。
+
+<a id="next-steps" />
+
+## 后续步骤
+
+<BoxLink
+  title="模块参考"
+  description="了解模块的函数、属性和常量。"
+  href="/modules/v2/reference/modules/"
+  Icon={CpuChip01Icon}
+/>
+
+<BoxLink
+  title="事件参考"
+  description="了解如何从模块向 JavaScript 发送事件。"
+  href="/modules/v2/reference/events/"
+  Icon={CpuChip01Icon}
+/>
+
+<BoxLink
+  title="功能支持"
+  description="了解 Kotlin 和 Swift 各自支持的 Expo Modules API 2.0 功能。"
+  href="/modules/v2/feature-support/"
+  Icon={CpuChip01Icon}
+/>

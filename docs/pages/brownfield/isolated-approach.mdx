@@ -22,7 +22,7 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
 > **信息** 如果你想了解另一种将 React Native 直接集成到原生项目中的方案，请参阅 [集成式方案指南](/brownfield/integrated-approach/)。
 
 <Prerequisites>
-  <Requirement title="Node.js（LTS）">
+  <Requirement title="Node.js (LTS)">
     安装 [Node.js](https://nodejs.org/en/) 以运行 JavaScript 代码和 Expo CLI。
   </Requirement>
   <Requirement title="Yarn">
@@ -153,10 +153,13 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
 
 此命令会构建 XCFramework 产物：分别为设备和模拟器架构编译 framework 目标，将其打包为 XCFramework，并复制 Hermes 引擎 framework。
 
-构建完成后，输出会放在 **./artifacts** 目录中，其中包含：
+构建结束后，输出会放到 **./artifacts** 目录。宿主应用必须嵌入目录下的每个 XCFramework，包括：
 
 - **\{TargetName\}.xcframework** - Expo 项目对应的原生库
 - **hermesvm.xcframework** - Hermes JavaScript 引擎
+- 项目实际链接的其他框架，例如 **React.xcframework**、**ReactNativeDependencies.xcframework** 和 **ExpoModulesJSI.xcframework**
+
+构建结束时，`build:ios` 会打印需要嵌入的 XCFramework 列表。
 
 有关构建选项的更多详情，请参阅 [`expo-brownfield` API 参考](/versions/latest/sdk/brownfield/)，例如仅构建 debug 或 release、指定自定义输出目录等。
 
@@ -183,6 +186,29 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
     ['artifacts/MyAppPackage/xcframeworks/React.xcframework', ''],
     ['artifacts/MyAppPackage/xcframeworks/ReactNativeDependencies.xcframework', ''],
   ]}
+/>
+
+如果项目使用 Swift Package Manager 或预编译模块，目录名还会包含构建配置，例如 **artifacts/MyAppPackage-debug** 或 **artifacts/MyAppPackage-release**。每次构建都会清空产物目录，包括另一配置的软件包。如需保留两个包，请为两次构建指定不同的 `--artifacts` 目录：
+
+<Terminal
+  cmd={{
+    npm: [
+      '$ npx expo-brownfield build:ios --debug --package MyAppPackage --artifacts ./artifacts-debug',
+      '$ npx expo-brownfield build:ios --release --package MyAppPackage --artifacts ./artifacts-release',
+    ],
+    yarn: [
+      '$ yarn dlx expo-brownfield build:ios --debug --package MyAppPackage --artifacts ./artifacts-debug',
+      '$ yarn dlx expo-brownfield build:ios --release --package MyAppPackage --artifacts ./artifacts-release',
+    ],
+    pnpm: [
+      '$ pnpm dlx expo-brownfield build:ios --debug --package MyAppPackage --artifacts ./artifacts-debug',
+      '$ pnpm dlx expo-brownfield build:ios --release --package MyAppPackage --artifacts ./artifacts-release',
+    ],
+    bun: [
+      '$ bunx expo-brownfield build:ios --debug --package MyAppPackage --artifacts ./artifacts-debug',
+      '$ bunx expo-brownfield build:ios --release --package MyAppPackage --artifacts ./artifacts-release',
+    ],
+  }}
 />
 
 </Tab>
@@ -289,14 +315,14 @@ startActivity(Intent(this, ExpoActivity::class.java))
 <Tabs>
 <Tab label="XCFrameworks（默认）">
 
-将两个 XCFramework 文件（\{TargetName\}**.xcframework** 和 **hermesvm.xcframework**）拖入 Xcode 项目导航器。在弹出的对话框中：
+将 **artifacts** 目录下每个 XCFramework 文件，例如 \{TargetName\}**.xcframework** 和 **hermesvm.xcframework**，拖入 Xcode 的项目导航器。`build:ios` 命令会打印完整列表。在弹出的对话框中：
 
 - 勾选 **复制项目所需的项目**
 - 将它们添加到 app target
 
 {/* vale off */}
 
-然后，在 target 的 **常规**选项卡中，找到 **框架、库和嵌入内容**，并确保这两个 framework 都设置为 **嵌入并签名**。
+然后在目标的 **General** 选项卡中，找到 **Frameworks, Libraries, and Embedded Content**，确认各个框架均设为 **Embed & Sign**。
 
 {/* vale on */}
 

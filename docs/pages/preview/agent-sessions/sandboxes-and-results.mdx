@@ -1,0 +1,124 @@
+---
+title: 沙盒与结果
+description: 了解智能体在哪里执行任务，以及如何保存与获取它产生的证据。
+---
+
+<a id="where-the-work-runs" />
+
+## 任务的运行环境
+
+| 资源 | 用途 |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 托管的智能体虚拟机（VM） | 运行 Claude Code 或 Codex，并调用模型上下文协议（MCP）工具。启动时不会检出项目。 |
+| 代码沙盒 | 运行项目命令、安装依赖并创建文件。传入 `projectArchive` 可在启动时准备源代码。 |
+| 远程模拟器 | 运行 Android 或 iOS 应用供设备交互。它具有独立的会话 ID，需要单独启动和停止。 |
+
+这些资源彼此隔离。仍要谨慎对待仓库内容、工具输出和生成的文件。详见[权限与安全](/preview/agent-sessions/permissions-and-security/)。
+
+<a id="choose-a-result-format" />
+
+## 选择结果格式
+
+- **沙盒产物：** 智能体通过 `sandbox_artifact_create` 从沙盒上传的文件。产物有对应 ID，可以在沙盒停止后获取。
+- **工作流文档：** [`type: doc` 作业](/eas/workflows/pre-packaged-jobs/#doc)在工作流日志中展示的 Markdown。可用来概述结果，相关证据仍应作为独立的产物保存。
+- **补丁文件：** 智能体通过 `git diff` 保存的差异文件，并作为产物上传。智能体没有推送仓库的权限，由人工将补丁应用到分支。
+
+运行中沙盒里的文件须先由智能体上传，才可按这些结果格式使用。
+
+<a id="save-a-file-before-stopping-the-sandbox" />
+
+## 停止沙盒前保存文件
+
+1. 调用 `sandbox_artifact_create`，传入沙盒 ID、文件路径和本次智能体运行中的唯一名称。
+2. 检查上传 `status`：
+   - `uploaded`：Expo 已保存该文件。
+   - `uploading`：仍在上传。
+   - `failed`：请排查错误，然后用不同的名称重试。
+3. 上传进行中时，调用 `sandbox_artifact_get` 直到 `size` 和 `downloadUrl` 都有值。
+4. 请在上传完成后再停止沙盒。
+
+沙盒最多可有 20 个产物，每项最大 4.995 GiB。导出目录时，请先在沙盒中创建归档，再上传该文件。归档只应包含支持结果所需的文件。
+
+<a id="retrieve-results" />
+
+## 获取结果
+
+通过 `sandbox_artifact_list` 传入沙盒 ID 查看产物，再通过 `sandbox_artifact_get` 传入产物 ID 获取下载 URL。沙盒停止后，两项操作依然可用。
+
+下载 URL 会在 15 分钟后过期，每次调用都会返回新 URL。Expo 会在上传 90 天后删除产物文件。请在报告中保留产物 ID，以便重新获取下载链接。任何持有有效签名 URL 的人，都可以在其过期前使用该链接。
+
+分享前请检查文件。下载的产物应视作不可信输入，尤其是在项目代码或提示词来源不可信时。
+
+<a id="download-an-artifact-in-a-later-job" />
+
+### 在后续作业中下载产物
+
+在后续作业中，可用 `eas/download_sandbox_artifact` 函数下载产物。函数通过两种方式查找产物：
+
+- 使用智能体作业的 `agent_run_id` 输出和智能体为产物指定的名称。如果提示词已经指定名称，便可在工作流运行前使用这种方式。
+- 使用产物 ID。如果已从报告或 `sandbox_artifact_list` 等来源获得 ID，请采用此方式。
+
+```yaml
+jobs:
+  my_job:
+    steps:
+      - uses: eas/download_sandbox_artifact
+        with:
+          agent_run_id: string # Required if artifact_id is not provided. The agent_run_id output of an agent job.
+          name: string # Required if artifact_id is not provided. The name of the artifact in the agent run.
+          artifact_id: string # Required if agent_run_id and name are not provided. The ID of the artifact.
+```
+
+函数具有以下输入：
+
+| 输入 | 类型 | 说明 |
+| -------------- | ------ | ------------------------------------------------------------------------------------------------- |
+| `agent_run_id` | string | 智能体作业的 `agent_run_id` 输出。未提供 `artifact_id` 时必填。 |
+| `name` | string | 智能体运行中的产物名称。未提供 `artifact_id` 时必填。 |
+| `artifact_id` | string | 产物 ID。未提供 `agent_run_id` 和 `name` 时必填。请只选其中一种查找方式。 |
+
+函数具有以下输出：
+
+| 输出 | 类型 | 说明 |
+| --------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `artifact_id` | string | 下载的产物 ID。 |
+| `artifact_path` | string | 下载文件的路径，位于临时目录中。 |
+
+此示例中，智能体审核拉取请求，并上传一个名为 `report` 的报告。下一个作业会下载并输出报告：
+
+```yaml .eas/workflows/download-agent-report.yml
+on:
+  pull_request: {}
+
+jobs:
+  review:
+    type: agent
+    params:
+      agent_kind: claude-code
+      prompt: |
+        You work on the Expo project @${{ account.name }}/${{ app.slug }} (app ID ${{ app.id }}).
+        Review pull request ${{ github.event.pull_request.number }} at commit ${{ github.sha }}.
+        Write your findings to report.md.
+        Upload report.md with sandbox_artifact_create and the name "report".
+
+  read_report:
+    needs: [review]
+    steps:
+      # @info #
+      - uses: eas/download_sandbox_artifact
+        id: download_report
+        with:
+          agent_run_id: ${{ needs.review.outputs.agent_run_id }}
+          name: report
+      # @end #
+      - name: Print the report
+        run: cat "${{ steps.download_report.outputs.artifact_path }}"
+```
+
+如果智能体运行没有对应名称的产物，或上传尚未完成，步骤会失败。下载的文件属于不可信输入，后续作业可能可以访问项目密文。请在执行或发布文件之前先检查它。
+
+<a id="turn-evidence-into-a-report" />
+
+## 根据证据生成报告
+
+添加作业以验证预期证据并设置工作流输出。再添加 `type: doc` 作业来显示这些输出。请在另一项作业中根据测试结果决定是否通过，如此即使测试失败也能生成报告。智能体作业之后运行 `type: doc` 作业的示例，参见[在 Android 和 iOS 上测试拉取请求的改动](/preview/agent-sessions/examples/test-pull-request-changes/)。

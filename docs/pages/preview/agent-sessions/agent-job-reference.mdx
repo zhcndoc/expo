@@ -1,0 +1,121 @@
+---
+title: 智能体作业参考
+description: agent 类型工作流作业的语法、参数和输出。
+---
+
+使用智能体作业在工作流中运行 Claude Code 或 Codex。请提供提示词，设置运行时间限制，并限制智能体可使用的 Expo 资源。
+
+在项目所属的 Expo 账户中连接与 `agent_kind` 对应的提供商。详见[快速开始](/preview/agent-sessions/get-started/)。
+
+<a id="syntax" />
+
+## 语法
+
+```yaml
+jobs:
+  agent_job:
+    type: agent
+    params:
+      agent_kind: claude-code | codex # required
+      prompt: string # required
+      model: string # optional - default: the agent's default model
+      effort: string # optional - default: the agent's default level
+      max_duration_minutes: number # optional - default: the account maximum
+      limits:
+        builds: number | null # optional - default: 10
+        simulator_minutes: number | null # optional - default: no limit
+        sandbox_minutes: number | null # optional - default: no limit
+        concurrent_sandboxes: number | null # optional - default: 3
+      mcp_servers: # optional - default: no external servers
+        my_server:
+          url: string # required
+          headers: # optional - default: no headers
+            Header-Name: string
+          allowed_tools: string[] # optional - default: every tool of the server
+```
+
+<a id="parameters" />
+
+## 参数
+
+你可以将以下参数传入 `params` 列表：
+
+| 参数 | 类型 | 说明 |
+| ---------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agent_kind` | string | **必填。** 要运行的智能体，可为 `claude-code` 或 `codex`。 |
+| `prompt` | string | **必填。** 提供给智能体的指令，长度为 1 至 32768 个字符。 |
+| `model` | string | 选填。智能体使用的模型。Expo 会原样传入该值。默认为智能体的默认模型。 |
+| `effort` | string | 选填。智能体使用的推理强度，例如 `high`。Expo 会原样传入该值。默认为智能体的默认强度。 |
+| `max_duration_minutes` | number | 选填。智能体的最长运行时间，以分钟计。不得超过账户的作业运行时限减去 5 分钟的准备时间，付费方案为 115 分钟。默认为此上限。 |
+| `limits` | object | 选填。智能体作业的资源上限。详见[资源上限](#resource-limits)。 |
+| `mcp_servers` | object | 选填。智能体可用的外部模型上下文协议（MCP）服务器，以服务器名称为键。详见[外部 MCP 服务器](#external-mcp-servers)。 |
+
+Expo 已停止支持 `max_duration_seconds`。使用该参数的工作流无法通过验证。
+
+<a id="resource-limits" />
+
+## 资源限制
+
+`params.limits` 下的各字段均为选填的非负整数或 `null`。将上限设为 `0` 会禁用对应资源，设为 `null` 则没有上限。详见[预算](/preview/agent-sessions/budgets/)。
+
+| 字段 | 类型 | 描述 |
+| ---------------------- | -------------- | -------------------------------------------------------------------------- |
+| `builds` | number \| null | 选填。智能体能启动的构建总数，默认为 `10`。 |
+| `simulator_minutes` | number \| null | 选填。模拟器使用总分钟数，默认无上限。 |
+| `sandbox_minutes` | number \| null | 选填。沙盒使用总分钟数，默认无上限。 |
+| `concurrent_sandboxes` | number \| null | 选填。同时启动或运行的沙盒数量，默认为 `3`。 |
+
+<a id="external-mcp-servers" />
+
+## 外部 MCP 服务器
+
+`params.mcp_servers` 中的各个键都是服务器名称。名称只能包含字母、数字、下划线和连字符。请勿使用 `expo`，Expo 会为每个智能体作业自动添加 [Expo MCP 服务器](/mcp/)。
+
+| 字段 | 类型 | 描述 |
+| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `url` | string | **必填。** 服务器的 Streamable HTTP 端点。URL 必须使用 `https://` 和域名。 |
+| `headers` | object | 选填。智能体向服务器发送请求时附带的 HTTP 标头。默认不附带。 |
+| `allowed_tools` | string[] | 选填。智能体可以调用的工具名称，以服务器上的名称为准。名称最长 128 个字符，且只能使用字母、数字、英文句点、下划线和连字符。空列表表示不允许使用工具。默认允许调用该服务器的所有工具。 |
+
+如果智能体无法连接其中一台服务器，作业会失败。详见 [MCP 工具](/preview/agent-sessions/mcp-tools/#external-mcp-servers)。
+
+<a id="permissions" />
+
+## 权限
+
+智能体作业使用具有 Runner 角色且受范围限制的 Expo 凭据。要使用其他角色，请在作业或工作流中设置 [`permissions.account.role`](/eas/workflows/syntax/#jobsjob_idpermissions)。工作流文件内无需添加 `EXPO_TOKEN` 或提供商令牌。详见[权限与安全](/preview/agent-sessions/permissions-and-security/)。
+
+智能体启动时不会检出项目，也没有项目的环境变量。任务需要项目文件时，请在提示词中说明如何在沙盒内准备项目。
+
+<a id="outputs" />
+
+## 输出
+
+可以在后续作业中引用以下输出：
+
+| 输出 | 类型 | 说明 |
+| -------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent_run_id` | string | 智能体运行的 ID，可用于[在后续作业中下载产物](/preview/agent-sessions/sandboxes-and-results/#download-an-artifact-in-a-later-job)。 |
+
+<a id="example" />
+
+## 示例
+
+```yaml .eas/workflows/agent-tools.yml
+name: Inspect agent tools
+
+jobs:
+  inspect_tools:
+    type: agent
+    params:
+      agent_kind: claude-code
+      max_duration_minutes: 5
+      limits:
+        builds: 0
+        simulator_minutes: 0
+        sandbox_minutes: 0
+        concurrent_sandboxes: 0
+      prompt: |
+        List the Expo sandbox tools available to you and summarize what each does.
+        Do not create sandboxes, start builds, or use simulators.
+```

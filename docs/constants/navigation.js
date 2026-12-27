@@ -322,6 +322,7 @@ export const general = [
       makePage('router/web/api-routes.mdx'),
       makePage('router/web/data-loaders.mdx'),
       makePage('router/web/middleware.mdx'),
+      makePage('router/web/server-runtime.mdx'),
       makePage('router/web/server-headers.mdx'),
       makePage('router/web/static-rendering.mdx'),
       makePage('router/web/server-rendering.mdx'),
@@ -380,6 +381,30 @@ export const general = [
     ],
     { expanded: false }
   ),
+  makeSection(
+    'Expo Modules API 2.0',
+    [
+      makePage('modules/v2/overview.mdx'),
+      makePage('modules/v2/get-started.mdx'),
+      makePage('modules/v2/feature-support.mdx'),
+      makeSection('教程', [makePage('modules/v2/tutorials/native-module.mdx')]),
+      makeSection('参考', [
+        makePage('modules/v2/reference/modules.mdx'),
+        makePage('modules/v2/reference/types.mdx'),
+        makePage('modules/v2/reference/shared-objects.mdx'),
+        makePage('modules/v2/reference/records.mdx'),
+        makePage('modules/v2/reference/unions.mdx'),
+        makePage('modules/v2/reference/binary-data.mdx'),
+        makePage('modules/v2/reference/events.mdx'),
+        makePage('modules/v2/reference/errors.mdx'),
+        makePage('modules/v2/reference/lifecycle.mdx'),
+        makePage('modules/v2/reference/concurrency.mdx'),
+        makePage('modules/v2/reference/cli.mdx'),
+      ]),
+      makeSection('迁移', [makePage('modules/v2/migrate/from-v1.mdx')]),
+    ],
+    { expanded: false, isBeta: true }
+  ),
   makeSection('推送通知', [
     makePage('push-notifications/overview.mdx'),
     makePage('push-notifications/what-you-need-to-know.mdx'),
@@ -424,10 +449,7 @@ export const general = [
     makeGroup('功能开关', [makePage('guides/using-feature-flags.mdx')]),
     makeGroup('应用内购买', [makePage('guides/in-app-purchases.mdx')]),
     makeGroup('推送通知', [makePage('guides/using-push-notifications-services.mdx')]),
-    makeGroup('测试', [
-      makePage('guides/using-e2e.mdx'),
-      makePage('guides/using-testerarmy.mdx'),
-    ]),
+    makeGroup('测试', [makePage('guides/using-e2e.mdx'), makePage('guides/using-momentic.mdx')]),
     makeGroup('工具', [makePage('guides/using-eslint.mdx'), makePage('guides/typescript.mdx')]),
     makeGroup('TV 应用', [makePage('guides/building-for-tv.mdx')]),
     makeGroup('音频与视频', [makePage('guides/using-livekit.mdx')]),
@@ -463,6 +485,7 @@ export const general = [
         makePage('troubleshooting/windows-long-paths.mdx'),
         makePage('troubleshooting/expo-go-version-mismatch.mdx'),
         makePage('troubleshooting/expo-go-sign-in-required.mdx'),
+        makePage('troubleshooting/development-server-connection.mdx'),
         makePage('troubleshooting/react-native-version-mismatch.mdx'),
         makePage('troubleshooting/proxies.mdx'),
       ]),
@@ -656,12 +679,14 @@ export const eas = [
     makePage('eas/observe/events.mdx'),
     makePage('eas/observe/traces.mdx'),
     makePage('eas/observe/errors.mdx'),
+    makePage('eas/observe/feedback.mdx'),
     makePage('eas/observe/configuration.mdx'),
     makeGroup('Integrations', [
       makePage('eas/observe/integrations/expo-router.mdx'),
       makePage('eas/observe/integrations/react-navigation.mdx'),
       makePage('eas/observe/integrations/expo-image.mdx'),
       makePage('eas/observe/integrations/react-native-reanimated.mdx'),
+      makePage('eas/observe/integrations/expo-updates.mdx'),
       makePage('eas/observe/integrations/third-party.mdx'),
     ]),
     makeGroup('Reference', [
@@ -847,7 +872,33 @@ export const learn = [
   makeSection('更多', [makePage('additional-resources/index.mdx')]),
 ];
 
-const preview = [makeSection('预览', [makePage('preview/introduction.mdx')])];
+const preview = [
+  makeSection('预览', [
+    makePage('preview/introduction.mdx'),
+    makeGroup(
+      '智能体会话',
+      [
+        makePage('preview/agent-sessions/introduction.mdx'),
+        makePage('preview/agent-sessions/get-started.mdx'),
+        makePage('preview/agent-sessions/agent-job-reference.mdx'),
+        makePage('preview/agent-sessions/budgets.mdx'),
+        makePage('preview/agent-sessions/permissions-and-security.mdx'),
+        makePage('preview/agent-sessions/mcp-tools.mdx'),
+        makePage('preview/agent-sessions/sandboxes-and-results.mdx'),
+        makeGroup(
+          '示例',
+          [
+            makePage('preview/agent-sessions/examples/test-pull-request-changes.mdx'),
+            makePage('preview/agent-sessions/examples/observe-error-to-fix.mdx'),
+            makePage('preview/agent-sessions/examples/reproduce-and-verify-an-issue.mdx'),
+          ],
+          { expanded: false }
+        ),
+      ],
+      { expanded: true }
+    ),
+  ]),
+];
 
 const archive = [
   makeSection('More', [

@@ -10,8 +10,6 @@ Google Play 要求所有拥有商店页面的应用在 Play Console 中填写 [�
 
 > **info** 你对声明的准确性负责。本指南仅涵盖 `expo-observe` 和 Expo Observe 处理的数据。提交任一表单前，请结合应用其他部分的数据处理方式填写。
 
-<a id="what-expo-observe-sends-off-the-device" />
-
 ## expo-observe 从设备发送的数据
 
 `expo-observe` 通过 HTTPS 使用 OpenTelemetry Protocol 将指标、事件和日志发送至 Expo Observe。每条记录都携带同一组资源属性：
@@ -36,11 +34,10 @@ Google Play 要求所有拥有商店页面的应用在 Play Console 中填写 [�
 | [Expo Router](/eas/observe/integrations/expo-router/) 和 [React Navigation](/eas/observe/integrations/react-navigation/) 的导航集成 | 路由名称、路由参数及各路由的耗时。可用 `filteredParams` 移除敏感参数。 | 手动启用 |
 | [网络跟踪记录](/eas/observe/configuration/#network-traces) | 请求方法、URL、状态码、请求和响应大小及主机。库会隐藏凭据和固定列表内的签名参数，其他查询值按原样发送。 | 关闭 |
 | [用户定义事件](/eas/observe/events/)、全局属性及 [自定义 span](/eas/observe/traces/) | 代码传入的事件名称、属性值和 span 耗时 | 手动启用 |
+| [反馈](/eas/observe/feedback/) | 反馈 ID、消息、评分及其范围，以及代码传给 `reportFeedback` 的属性 | 选择启用 |
 | [Expo Image](/eas/observe/integrations/expo-image/) 和 [Reanimated](/eas/observe/integrations/react-native-reanimated/) 等包集成 | 相关包报告的事件和错误，例如脱敏后的超大图像 URL 及 Reanimated 错误消息 | 手动启用 |
 
 库无需读取设备的位置、联系人或文件。只有代码将姓名、电子邮件地址或账户 ID 添加到事件、属性或错误消息时，才会发送这些值。启用导航集成或网络跟踪记录后，路由参数和请求 URL 也可能包含这些值。请避免将个人身份信息写入这些值。
-
-<a id="what-expo-stores" />
 
 ## Expo 存储的数据
 
@@ -52,13 +49,9 @@ Expo 会保存每次发送的 IP 地址及据此推定的国家。Expo 不会将
 
 以下答案假设你向 Expo Observe 发送数据。如果使用 [自定义端点](/eas/observe/configuration/#custom-endpoint)，相同的记录会发送至你的端点，此时应申报相应后端存储的数据。
 
-<a id="google-play-data-safety-form" />
-
 ## Google Play 数据安全表单
 
 表单有三个部分会受到 Expo Observe 用法的影响。
-
-<a id="data-collection-and-security" />
 
 ### 数据收集与安全
 
@@ -77,8 +70,7 @@ Expo 会保存每次发送的 IP 地址及据此推定的国家。Expo 不会将
 - **位置 > 大致位置**：Google 的定义包含根据 IP 地址推断的位置。始终收集。
 - **应用信息和性能 > 崩溃日志**：JavaScript 错误及原生崩溃。始终收集。即使关闭了 JavaScript 错误处理，库也会报告原生崩溃、`Observe.reportError()` 调用和 `ObserveErrorBoundary` 错误。
 - **应用活动 > 应用互动**：路由名称和用户定义事件。在使用导航集成或记录事件时收集。
-
-<a id="data-usage-and-handling" />
+- **App activity > Other user-generated content**：反馈消息及评分，在调用 `reportFeedback` 时收集。
 
 ### 数据用途和处理
 
@@ -117,8 +109,7 @@ Apple 对“收集”的定义涵盖离开设备且存储时间超过处理请�
 - **位置 > 粗略位置**：根据 IP 地址推断的国家。始终收集。
 - **诊断 > 崩溃数据**：JavaScript 错误和原生崩溃。始终收集。即使关闭了 JavaScript 错误处理，库也会报告原生崩溃、`Observe.reportError()` 调用和 `ObserveErrorBoundary` 错误。
 - **使用数据 > 产品交互**：路由名称及用户定义事件。在使用导航集成或记录事件时收集。
-
-<a id="data-usage" />
+- **User Content > Other User Content**：反馈消息及评分，在调用 `reportFeedback` 时收集。
 
 ### 数据用途
 
@@ -132,20 +123,21 @@ Apple 对“收集”的定义涵盖离开设备且存储时间超过处理请�
 | 设备 ID | 应用功能、分析 | <NoIcon /> | <NoIcon /> |
 | 粗略位置 | 分析 | <NoIcon /> | <NoIcon /> |
 | 产品交互 | 分析 | <NoIcon /> | <NoIcon /> |
+| 其他用户内容 | 分析 | <NoIcon /> | <NoIcon /> |
 
 Apple 的 **应用功能** 用途包含减少应用崩溃、改善可伸缩性和性能。**分析** 包含衡量受众规模和评估产品功能。
 
 该数据 **不与用户身份关联**，因为客户端 ID 是随机生成的，独立于账户或硬件标识符。Expo 也不会将其与其他数据集关联。你或合作伙伴将数据与用户身份关联后，Apple 会将其视为关联数据。如果代码将用户 ID 或其他账户详情添加到全局属性或事件，请申报为关联数据。如果应用按照 [客户端 ID 指南](/eas/observe/reference/client-id/) 的说明将客户端 ID 和用户账户一起发送到你的后端，也应如此申报。
 
-该数据 **不用于跟踪**。Apple 将跟踪定义为出于广告目的将应用数据与其他公司的数据关联，或将数据共享给数据经纪商。Expo 不执行这两种操作。
+对于其他用户内容，请按实际使用反馈的理由填写用途，例如 **Analytics**。如果发送反馈时也发送用户 ID 或其他账户信息，请声明它与用户身份相关联。
 
-<a id="privacy-manifest" />
+该数据 **不用于跟踪**。Apple 将跟踪定义为出于广告目的将应用数据与其他公司的数据关联，或将数据共享给数据经纪商。Expo 不执行这两种操作。
 
 ### 隐私清单
 
-`expo-observe` 随库提供 [隐私清单](/guides/apple-privacy/)，按上述用途声明崩溃数据、性能数据、其他诊断数据、设备 ID 和产品交互。清单将各类型声明为不与用户身份关联且不用于跟踪。为归档生成隐私报告时，Xcode 会将清单纳入报告。报告的结构与 App Store 隐私详情相同。粗略位置需要根据本页另行申报。
+`expo-observe` 随附一份[隐私清单](/guides/apple-privacy/)，按上述用途声明 Crash Data、Performance Data、Other Diagnostic Data、Device ID 和 Product Interaction。清单声明各项内容均不关联用户，也不用于跟踪。Xcode 在为归档生成隐私报告时会纳入这份清单，报告的结构与 App Store 隐私详情类似。清单没有声明 Coarse Location 或 Other User Content，请按本页说明填写相关条目。
 
-<a id="apps-that-also-use-expo-update" />
+如果使用 `Observe.reportFeedback`，也请在应用的隐私清单中添加 Other User Content 条目。详见[隐私清单条目](/eas/observe/feedback/#privacy-manifest-entry)。开发构建缺少此条目时会发出警告。
 
 ## 同时使用 Expo Update 的应用
 

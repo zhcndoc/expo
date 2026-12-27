@@ -1,0 +1,97 @@
+---
+title: BackHandler
+description: 用于处理 Android 系统返回操作的 Jetpack Compose 组件。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+
+`BackHandler` 包装 AndroidX 的 [`BackHandler`](https://developer.android.com/reference/kotlin/androidx/activity/compose/BackHandler.composable)。用户按下系统返回按钮或完成返回手势时，组件会调用 `onBack`。它不会显示界面。
+
+<a id="installation" />
+
+## 安装
+
+<APIInstallSection />
+
+<a id="usage" />
+
+## 用法
+
+<a id="handle-back-inside-a-bottom-sheet" />
+
+### 在底部面板中处理返回操作
+
+[`ModalBottomSheet`](./bottomsheet) 会在一个独立窗口中打开，因此面板打开时，React Native 的 [`BackHandler`](https://reactnative.dev/docs/backhandler) 监听器不会收到返回事件。请将 `BackHandler` 放在面板内来处理该窗口中的返回操作。与 React Native 的 `BackHandler` 不同，Compose 组件通过 `enabled` 决定是否处理返回操作。
+
+本示例中，打开面板并选择 **Notifications**。第一个返回操作会回到 **Settings** 并禁用处理器。再执行一次返回操作可关闭面板。
+
+```tsx BackHandlerExample.tsx
+import {
+  BackHandler,
+  Button,
+  Column,
+  Host,
+  ModalBottomSheet,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import { useState } from 'react';
+
+export default function BackHandlerExample() {
+  const [page, setPage] = useState<
+    'settings' | 'notifications' | null
+  >(null);
+
+  return (
+    <Host style={{ flex: 1 }}>
+      <Button onClick={() => setPage('settings')}>
+        <Text>Open settings</Text>
+      </Button>
+      {page !== null && (
+        <ModalBottomSheet
+          skipPartiallyExpanded
+          onDismissRequest={() => setPage(null)}>
+          <BackHandler
+            enabled={page === 'notifications'}
+            onBack={() => setPage('settings')}
+          />
+          {page === 'settings' ? (
+            <Column>
+              <Text>Settings</Text>
+              <Button onClick={() => setPage('notifications')}>
+                <Text>Notifications</Text>
+              </Button>
+            </Column>
+          ) : (
+            <Text>Notification settings</Text>
+          )}
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+如果同一个窗口有多个已启用的处理器，Compose 会调用最后加入组合的那个处理器。请保留所有处理器的挂载，只改变 `enabled` 以维持这一顺序。
+
+<a id="handle-back-outside-a-bottom-sheet" />
+
+### 在底部面板外处理返回操作
+
+`enabled` 默认为 `true`。不需要拦截返回操作时，请将其设为 `false`。
+
+在 Android 16（API 级别 36）及以上版本中，如果应用目标为 API 级别 36 或以上，`ReactActivity` 会在 `onCreate` 中注册返回回调。在同一 Activity 中随后加入组合的已启用 `BackHandler` 会先运行。React Native 的 `BackHandler` 监听器（包括 Expo Router 的监听器）不会收到这次返回事件。
+
+## API
+
+```tsx
+import { BackHandler } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/backhandler"
+  apiName="BackHandler"
+/>

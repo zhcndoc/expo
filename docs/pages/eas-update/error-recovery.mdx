@@ -25,6 +25,8 @@ import { Tab, Tabs } from '~/ui/components/Tabs';
 
 如果你想了解更多它是如何工作的，请继续阅读。
 
+<a id="explaining-the-error-recovery-flow" />
+
 ## 解释错误恢复流程
 
 错误恢复流程的设计目标是尽可能轻量。它并不是一个完整的安全网，不能保护终端用户免受错误结果的影响；在很多情况下，用户仍然会看到崩溃。
@@ -111,8 +113,21 @@ AndroidRuntime: 	at java.lang.Thread.run(Thread.java:923)
 
 尽管看起来异常是从 expo-updates 抛出的，但这个堆栈跟踪通常表明 **错误起源于 JavaScript**。
 
-不幸的是，Apple 的崩溃报告不包含异常消息，而该消息会详细说明底层错误及其在 JavaScript 中的位置。要查看该消息并帮助你缩小问题范围，你可能需要在连接着 Xcode 调试器或 macOS Console 应用的情况下，本地复现崩溃。
+Apple 的崩溃报告不会在回溯中显示异常消息。可在以下两处查看原始 JavaScript 错误：
+
+- 异常名称。致命错误来自 JavaScript 时，名称采用 `RCTFatalException: <the JavaScript error>` 的格式。将崩溃报告符号化后读取异常名称。
+- [`Updates.readLogEntriesAsync()`](/versions/latest/sdk/updates/#updatesreadlogentriesasyncmaxage) 返回 `expo-updates` 捕获并序列化的错误。默认 `maxAge` 为一小时，可传入更大的毫秒数以读取较早的崩溃记录。最多可读取一天前的记录。
+
+如果两处均查不到，请在本地连接 Xcode 调试器或打开 macOS 的 Console 应用，然后复现崩溃。
 
 </Tab>
 
 </Tabs>
+
+<a id="after-an-update-is-marked-as-failed" />
+
+## 更新被标记为失败后
+
+`expo-updates` 将更新标记为失败后，不会在该设备上再次启动此更新。重启应用不会清除此标记。[`Updates.checkForUpdateAsync()`](/versions/latest/sdk/updates/#updatescheckforupdateasync) 会报告更新不可用，原因为 `updatePreviouslyFailed`。可通过发布新更新或重新安装应用来恢复该设备。
+
+更新无法启动的一个常见原因是构建时已提供配置，发布时缺少配置。例如，Metro 会将 `EXPO_PUBLIC_*` 环境变量内联到打包产物中，因此运行 `eas update` 和 `eas build` 时都须设置这些变量。详见[在 Expo Update 中使用环境变量](/eas/environment-variables/usage/#using-environment-variables-with-expo-update)。

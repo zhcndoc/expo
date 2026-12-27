@@ -1,7 +1,7 @@
 ---
 title: EAS CLI 如何上传项目
 sidebar_title: 项目上传流程
-description: 了解 EAS CLI 会向 Expo Build 上传哪些文件，以及版本控制工作流如何影响上传的文件。
+description: 了解 EAS CLI 会上传到 Expo Build 的文件、版本控制工作流如何影响它们，以及如何排查上传失败。
 ---
 
 import { YesIcon, NoIcon } from '~/ui/components/DocIcons';
@@ -22,8 +22,6 @@ EAS CLI 支持三种版本控制系统（VCS）工作流：
 | 默认 | 无需设置 | <NoIcon /> | 将工作目录复制到 Git 浅克隆后的结果 |
 | 完整 Git | 在 **eas.json** 中将 `cli.requireCommit` 设为 `true` | <YesIcon /> | 最近一次提交的 Git 浅克隆 |
 | 无 VCS | 将 `EAS_NO_VCS` 环境变量设为 `1` | <NoIcon /> | 项目目录的副本，不含 Git 数据 |
-
-<a id="default-workflow" />
 
 ### 默认工作流
 
@@ -80,10 +78,77 @@ EAS CLI 创建项目归档时遵循以下规则：
 
 要查看 EAS CLI 为项目上传的文件，请按照 [检查 EAS CLI 上传的文件](/build-reference/easignore/#check-which-files-eas-cli-uploads) 中的步骤操作。
 
-<a id="how-long-expo-keeps-the-project-archive" />
-
 ## Expo 保留项目归档的时长
 
 Expo Build 仅使用项目归档来运行构建。构建完成后，Expo 会删除项目归档。此后无法下载或恢复归档，Expo 也不会保留源代码的副本。请自行备份项目，例如将其保存在具有远程仓库的 Git 仓库中。
 
 构建详情页面的 **项目归档内容** 部分列出项目归档中的文件。此列表属于构建元数据，仅存储文件信息。
+
+<a id="troubleshooting-upload-errors" />
+
+## 排查上传错误
+
+在 Expo Build 开始作业前，EAS CLI 先向 Expo 请求已签名的上传 URL，随后通过 `PUT` 请求从你的电脑或 CI 运行器直接将项目归档和元数据上传到 `storage.googleapis.com`。云构建也可以在创建构建前上传项目指纹数据。
+
+如果上传失败，EAS CLI 28.2.0 及更早版本会给出类似输出：
+
+<Terminal
+  cmd={[
+    'Failed to upload metadata to EAS Build',
+    '',
+    'Reason: Request failed: 403 (Forbidden)',
+    '',
+    'Failed to upload the project tarball to EAS Build',
+    '',
+    'Reason: Request failed: 403 (Forbidden)',
+  ]}
+/>
+
+如果元数据或指纹上传失败，EAS CLI 会发出警告并继续。如果项目归档上传失败，EAS CLI 会在 Expo 创建对应平台的构建前停止。
+
+<a id="collect-diagnostic-details" />
+
+### 收集诊断信息
+
+上传收到 HTTP 错误时，EAS CLI 28.3.0 及更高版本会在可用时附加 Google Cloud Storage（GCS）错误详情，并打印一行 `GCS request details`。该行先显示上传 ID（若有），随后显示协调世界时（UTC）的失败时刻，以及移除了查询字符串的请求 URL。
+
+<Terminal
+  cmd={[
+    "Reason: Request failed: 403 (Forbidden) - AccessDenied: Access denied. (We're sorry, but this service is not available in your location)",
+    'GCS request details: upload ID <upload-id>, time 2026-12-10T21:04:05Z, URL https://storage.googleapis.com/<bucket>/<object-path>',
+  ]}
+/>
+
+联系 [Expo 支持](https://expo.dev/contact)时，请在私密工单中提供所有 `GCS request details` 行，以便支持团队定位请求。在公开问题中分享日志前，请先用占位符替换上传 ID 和对象路径。如果一行没有上传 ID，说明响应缺少 `x-guploader-uploadid` 响应头，例如代理或防火墙代替 Google Cloud Storage 返回了响应。如果还没收到响应，连接就已经失败，EAS CLI 会打印网络错误。
+
+若使用 EAS CLI 28.3.0 或更高版本，运行命令时设置 `EXPO_DEBUG=1` 可查看更详细的上传日志：
+
+<Terminal cmd={['$ EXPO_DEBUG=1 eas build --platform android']} />
+
+上传调试日志会显示是否设置了 `https_proxy` 和 `HTTPS_PROXY`，并移除签名 URL 的查询字符串。发生 HTTP 错误时还会显示状态和部分响应标头。连接失败时会记录网络错误详情。
+
+若要检查网络能否访问 `storage.googleapis.com`，可以在任何版本的 EAS CLI 中运行：
+
+<Terminal
+  cmd={[
+    '$ curl -s https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/LAST_CHANGE',
+  ]}
+/>
+
+连接成功时会输出修订版本号。所在地区受限时会返回包含 `not available in your location` 的 XML 错误。`GET` 请求成功后，代理或防火墙仍可能阻止 `PUT` 请求。
+
+<a id="find-the-cause-of-an-http-403" />
+
+### 查找 HTTP 403 错误的原因
+
+- **地区或 IP 限制**：在 EAS CLI 28.3.0 及更高版本中，检查是否出现 `AccessDenied` 和 `We're sorry, but this service is not available in your location`。如果地区受限，或 Google 误判了 IP 地址的位置，Google Cloud Storage 就会返回此错误。如果你所在的地区不受限，请检查 VPN 是否经受影响的地区转发流量。如果你认为 Google 误判了 IP 地址的位置，请[向 Google 提交 IP 地理位置更正请求](https://support.google.com/websearch/contact/ip)。
+- **企业代理、VPN 或防火墙**：检查传输层安全协议（TLS）流量的防火墙或代理可能会阻止发往 `PUT` 的 `storage.googleapis.com` 请求。EAS CLI 28.3.0 及更高版本中，如果服务器的错误响应类型为 `text/html`，EAS CLI 会报告 `Received an HTML response`。代理也可能删除或修改 `x-goog-content-length-range` 等签名标头，导致 `SignatureDoesNotMatch`。请允许发往 `api.expo.dev/graphql` 的 HTTPS `POST` 请求以及发往 `storage.googleapis.com` 的 `PUT` 请求，并保留 `x-goog-*` 标头。EAS CLI 读取小写的 `https_proxy` 环境变量。设置 `https_proxy` 可让请求通过代理。配置示例请参阅[为命令行应用配置代理](/troubleshooting/proxies/#command-line-application-proxy-configuration)。
+
+<a id="build-without-uploading-from-a-restricted-corporate" />
+
+### 在企业网络限制上传时构建
+
+如果企业代理或防火墙阻止电脑上传归档，可以通过以下方式构建：
+
+- **运行本地构建**：用 `eas build --local` [在本地运行 Expo Build](/build-reference/local-builds/)，直接从本地目录构建，无需上传到云存储。
+- **从 Git 引用运行工作流**：在 Expo Workflows 中，运行 `eas workflow:run <workflow-file> --ref <branch-or-commit>` 可跳过本地上传。选择一个能在本地解析为关联 GitHub 仓库中某次提交的引用。该提交须包含工作流文件。

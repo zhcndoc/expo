@@ -11,13 +11,11 @@ import { FAQ } from '~/ui/components/FAQ';
 
 本页介绍该模型。有关具体值和限制，参阅 [Expo Simulators 安全性、权限和数据保留](/eas/simulators/reference/security-and-data/)。
 
-<a id="trust-boundaries" />
-
 ## 信任边界
 
 | 边界 | 控制访问的机制 | 可以访问的人员 |
 | ------------------------ | ------------------------------------------- | ------------------------------------------------------- |
-| 创建和停止会话 | Expo 账户角色 | Developer 或更高角色 |
+| 创建和停止会话 | Expo 账户角色 | Runner 或更高角色 |
 | 读取会话 | Expo 账户角色 | 任何可查看项目的角色，包括 View Only |
 | 控制设备 | 连接详情中的控制工具令牌 | 会话运行期间，任何持有令牌的人 |
 | 打开私有预览 | Expo 账户角色 | 任何可查看项目的角色，包括 View Only |
@@ -26,20 +24,16 @@ import { FAQ } from '~/ui/components/FAQ';
 | 访问 Metro 服务器 | 公开隧道 URL | 隧道运行期间获得 URL 的任何人 |
 | 访问本地网络 | `--egress-allow` 列表 | 仅可访问列表中的目的地 |
 
-<a id="account-permissions" />
-
 ## 账户权限
 
 Expo Simulators 会检查你在项目所属账户中的角色：
 
-- 创建、停止或删除会话需要 Developer 或更高角色。
+- 创建或停止会话需要 Runner 或更高角色。删除会话需要 Developer 或更高角色。
 - 读取会话需要项目查看权限。
 
 读取运行中的会话会返回连接详情，因此可查看项目的人可以获取运行中会话的控制工具令牌。
 
-对于 CI 和服务，请使用拥有 Developer 角色的 [机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)。将其令牌存入机密存储服务。
-
-<a id="controller-tokens" />
+对于 Expo Workflows 之外的服务和 CI 系统，请使用 Runner 或更高角色的[机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)，并把令牌存入密文存储。Expo Workflows 作业已经含有 `EXPO_TOKEN`。详见[配置身份验证](/eas/simulators/how-to/run-in-ci/#set-up-authentication)。
 
 ## 控制工具令牌
 
@@ -66,25 +60,17 @@ EAS CLI 将 URL 和令牌写入 **.env.eas-simulator**。避免将该文件写�
 
 打开公开链接后，页面会从地址栏移除令牌。只向需要操作设备的人员分享公开链接。
 
-<a id="artifact-download-urls" />
-
 ## 产物下载 URL
 
 每个产物都有一个包含随机密钥的下载 URL。任何持有该 URL 的人都可下载文件，无需登录 Expo。该 URL 会重定向到一小时后过期的签名存储 URL。账户被停用时，Expo Simulators 会阻止下载。
-
-<a id="metro-tunnels" />
 
 ## Metro 隧道
 
 若要实时编辑，可通过公开隧道启动 Metro。随机生成的隧道 URL 很难猜到，访问时无需身份验证。隧道运行期间，任何持有该 URL 的人员都可以获取 JavaScript bundle。会话结束时请停止 Metro。
 
-<a id="network-traffic" />
-
 ## 网络流量
 
 默认情况下，远程设备的所有网络流量均从 Expo 基础设施发出。启用本地出站访问后，设备流量会从你的计算机发出，包括 Android 上的所有 TCP 流量和 iOS 上遵从系统代理的流量。本地出站访问客户端拒绝连接网络中的本地地址、私有地址、链路本地地址及组播地址。若需让模拟器访问计算机或网络中的服务器，请通过 `--egress-allow` 逐个列出精确的 `host:port` 目的地。参阅 [Expo Simulators 中的网络流量与本地出站访问](/eas/simulators/how-it-works/network-inspection/)。
-
-<a id="what-expo-simulators-does-when-a-user-is-deleted" />
 
 ## 删除用户后的行为
 

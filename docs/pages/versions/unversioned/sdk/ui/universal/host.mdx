@@ -11,7 +11,7 @@ import { APIInstallSection } from '~/components/plugins/InstallSection';
 import { ComponentExample } from '~/ui/components/ComponentExample';
 import { PlatformSpotlight, PlatformTabsGroup } from '~/ui/components/PlatformTabs';
 
-一个用于通用 `@expo/ui` 内容的容器。在 Android 和 iOS 上，它会重新导出平台原生的 [`Host` for Jetpack Compose](../jetpack-compose/host)/[`Host` for SwiftUI](../swift-ui/host)，因此 Jetpack Compose/SwiftUI 子组件的渲染效果与它们在平台特定包中的表现完全一致。在 web 上，它会回退为 React Native 的 [`View`](https://reactnative.dev/docs/view)。将 `Host` 作为任何通用子树的根节点，这样同一组件树就能在所有三个平台上工作。
+用于容纳通用 `@expo/ui` 内容。在 Android 和 iOS 上，它重新导出平台原生的 [Jetpack Compose `Host`](../jetpack-compose/host) 或 [SwiftUI `Host`](../swift-ui/host)，因此 Jetpack Compose 与 SwiftUI 子组件的渲染方式与在平台专属包中相同。在 Web 上，它回退到 React Native 的 [`View`](https://reactnative.dev/docs/view)。通用组件会在需要时自动创建 `Host`，显式添加 `Host` 则可以把更大范围的组件树放入同一个原生容器。
 
 <PlatformTabsGroup>
 
@@ -70,6 +70,80 @@ export default function HostExample() {
 ```
 
 </ComponentExample>
+
+<a id="using-components-without-host" />
+
+### 不使用 `Host` 的组件用法
+
+在 Android 和 iOS 上，没有父 `Host` 的通用组件会自行创建 `Host`。`Host` 的尺寸由组件决定：
+
+- `Switch`、`Checkbox` 和 `Picker`：采用组件自身的尺寸。
+- `Button`、`Icon` 和 `Spacer`：采用组件自身的尺寸。在 `style` 设定 `width` 或 `height` 可指定对应方向的尺寸。
+- `Text`、`TextInput`、`Slider`、`ListItem`、`Collapsible`、`FieldGroup.Section`、`Column` 和 `Row`：宽度占满父容器，高度采用组件自身的高度。在 `style` 设置 `width` 或 `height` 可指定对应方向的尺寸。
+- 横向 `ScrollView`：宽度占满父容器，高度采用内容的高度。
+- `List`、纵向 `ScrollView` 和 `FieldGroup`：使用可用空间。可在 `style` 中通过 `height` 指定高度。
+
+例如，单独使用的 `Button` 无需显式设置 `Host`：
+
+<ComponentExample
+  title="StandaloneButtonExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/universal-host-standalone-button-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-host-standalone-button-android-dark.webp',
+    alt: 'A single filled Material 3 button with a short text label',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/universal-host-standalone-button-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-host-standalone-button-ios-dark.webp',
+    alt: 'A single blue button with a short text label',
+  }}>
+
+```tsx
+import { Button } from '@expo/ui';
+
+export default function StandaloneButtonExample() {
+  return <Button label="Press me" onPress={() => alert('Pressed')} />;
+}
+```
+
+</ComponentExample>
+
+当渲染多个相邻的通用组件时，建议将它们包裹在同一个 `Host` 中。这样可以避免为每个独立组件分别创建原生容器视图。
+
+<ComponentExample
+  title="GroupedButtonsExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/universal-host-grouped-buttons-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-host-grouped-buttons-android-dark.webp',
+    alt: 'Three Material 3 buttons labeled First, Second, and Third stacked in a column',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/universal-host-grouped-buttons-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-host-grouped-buttons-ios-dark.webp',
+    alt: 'Three buttons labeled First, Second, and Third stacked in a column',
+  }}>
+
+```tsx
+import { Host, Column, Button } from '@expo/ui';
+
+export default function GroupedButtonsExample() {
+  return (
+    <Host matchContents>
+      <Column spacing={8}>
+        <Button label="First" onPress={() => {}} />
+        <Button label="Second" onPress={() => {}} />
+        <Button label="Third" onPress={() => {}} />
+      </Column>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+如果 `Host` 包裹了 `View` 或 `ScrollView` 等 React Native 视图，其中的通用组件不会自行创建 `Host`，仍能检测到外层的 `Host`。此用法参见[将组件放在 React Native 视图内](#placing-components-inside-react-native-views)。放在 [`RNHostView`](rnhostview) 里面的通用组件会创建自己的 `Host`。在 iOS 上，直接把通用组件传给 `ListItem` 的 `leading` 或 `trailing` 属性时，组件会使用所在行的 `Host`。如果将通用组件放在 `leading` 或 `trailing` 的 React Native 视图内，请用 `Host` 包裹该组件。
+
+<a id="placing-components-inside-react-native-views" />
 
 ### 在 React Native 视图中放置组件
 
@@ -152,6 +226,53 @@ export default function MatchContentsExample() {
 ```
 
 </ComponentExample>
+
+<a id="fit-contents" />
+
+### 适应内容
+
+内容需要采用理想尺寸，同时不能超出父容器时，请用 `fitContents`。例如与其他视图并排的按钮。`Host` 采用内容的理想尺寸，上限为父容器中的可用空间。空间较小时，内容会缩小，文字标签可能换行或截断。空间增加后，`Host` 会恢复理想尺寸。在 Android 和 iOS 上，此属性会转发给平台原生的 `Host`，见 [Jetpack Compose](../jetpack-compose/host) 或 [SwiftUI](../swift-ui/host)。在 Web 上，`Host` 使用 CSS 的 `fit-content` 尺寸。
+
+`matchContents` 总会给 `Host` 内容的理想尺寸。因此，与 `fitContents` 的行为不同，内容可能超出过窄的父容器。
+
+可以传入布尔值，或用对象分别设置各轴。对每个适应内容的轴，`fitContents` 会为 `Host` 设置 `flexShrink: 1`，并设置值为 `'100%'` 的 `maxWidth` 或 `maxHeight`。`style` 中的值优先。同一轴上，`fitContents` 优先于 `matchContents`。请在挂载时设置一次 `fitContents`。
+
+<ComponentExample
+  title="FitContentsExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/universal-host-fit-contents-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-host-fit-contents-android-dark.webp',
+    alt: 'A filled Material 3 button labeled Save changes in a row with the text Last saved 2 minutes ago',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/universal-host-fit-contents-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-host-fit-contents-ios-dark.webp',
+    alt: 'A blue button labeled Save changes in a row with the text Last saved 2 minutes ago',
+  }}>
+
+```tsx
+import { Button, Host } from '@expo/ui';
+import { Text, View, useColorScheme } from 'react-native';
+
+export default function FitContentsExample() {
+  const colorScheme = useColorScheme();
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Host fitContents>
+        <Button label="Save changes" onPress={() => {}} />
+      </Host>
+      <Text style={{ color: colorScheme === 'dark' ? '#FFFFFF' : '#000000' }}>
+        Last saved 2 minutes ago
+      </Text>
+    </View>
+  );
+}
+```
+
+</ComponentExample>
+
+> **info** 在列布局中，使用 `fitContents` 的容器将采用内容的尺寸，不会拉伸到父容器宽度。要让控件占满宽度，请省略 `fitContents`，并在 `Host` 上设置 `style={{ width: '100%' }}`。
 
 ### 布局方向
 
@@ -341,6 +462,8 @@ export default function HostColorSchemeExample() {
 ```
 
 </ComponentExample>
+
+<a id="seeding-the-color-theme" />
 
 ### 初始化颜色主题
 

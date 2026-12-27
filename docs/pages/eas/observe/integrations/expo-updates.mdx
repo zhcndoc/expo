@@ -1,0 +1,113 @@
+---
+title: expo-updates 集成
+sidebar_title: expo-updates
+description: 启用面向 Expo Observe 的 expo-updates 集成，可报告生产应用中的 expo-updates 错误与警告。
+---
+
+import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { Terminal } from '~/ui/components/Snippet';
+
+[`expo-updates`](/versions/latest/sdk/updates/) 内置了可选择启用的 [`expo-observe`](/versions/latest/sdk/observe/) 集成，用于将 `expo-updates` 记录的错误报告给 Expo Observe。例如下载或启动更新失败、资源加载失败，以及由错误恢复功能处理的 JS 错误。`expo-updates` 原本只在设备本地日志中写入这些错误。启用集成后，可查看生产环境设备上的相关错误。集成以 `updates.error` 报告每条错误，也可将各条警告记录为 `updates.warning` 事件。
+
+<a id="prerequisites" />
+
+## 前置条件
+
+<Prerequisites>
+  <Requirement title="Expo SDK 59 或更高版本">
+    Expo SDK 59 及以上版本的 `expo-observe` 支持此集成。
+  </Requirement>
+  <Requirement title="已使用 Expo Observe 的应用">
+    按照[快速开始](/eas/observe/get-started/)安装 `expo-observe` 并首次构建。
+  </Requirement>
+  <Requirement title="应用已安装 expo-updates">
+    按照 [EAS Update 快速开始](/eas-update/getting-started/)安装 `expo-updates`。集成代码位于 Expo SDK 59 及以上版本的 `expo-updates` 中。如果没有安装 `expo-updates` 或版本过旧，集成将不可用，`expo-observe` 会记录未注册 `expo-updates` 集成的警告。
+  </Requirement>
+</Prerequisites>
+
+## 启用集成
+
+在应用挂载前，在模块作用域调用一次 `Observe.configure()`，并启用 `expo-updates` 集成：
+
+```tsx src/app/_layout.tsx
+import { Observe } from 'expo-observe';
+
+Observe.configure({
+  integrations: { 'expo-updates': true },
+});
+```
+
+之后无需额外设置。集成启用后会自动报告 `expo-updates` 错误。
+
+<a id="configuration" />
+
+## 配置
+
+若要报告警告或跳过日志条目，请传入配置对象替代 `true`：
+
+```tsx src/app/_layout.tsx
+import { Observe } from 'expo-observe';
+
+Observe.configure({
+  integrations: {
+    'expo-updates': {
+      reportWarnings: true,
+      ignoredCodes: ['UpdateServerUnreachable'],
+      ignoredKeys: ['remote.assetDownloadFailed'],
+    },
+  },
+});
+```
+
+- `reportWarnings`：是否也将 `expo-updates` 警告以 `updates.warning` 事件报告给 Expo Observe。默认为 `false`。
+- `ignoredCodes`：集成不报告的日志条目的代码。例如，`expo-updates` 记录网络错误时使用 `UpdateServerUnreachable` 代码。默认为 `[]`。
+- `ignoredKeys`：集成不报告的日志消息的键。每个键对应 `expo-updates` 中的一条消息，比代码更精确。`updates.warning` 事件的 `key` 属性中包含消息的键。默认为 `[]`。
+
+要关闭报告，请再次调用 `Observe.configure()`，且不启用 `expo-updates` 集成。
+
+<a id="how-it-works" />
+
+## 工作原理
+
+`expo-updates` 在记录警告及更高级别的日志时，会将每一条传给集成。集成是 `expo-updates` 中由 `expo-observe` 运行的原生代码，因此 `expo-updates` 在你的 JavaScript 代码运行前写入的条目也会传给它：
+
+- 应用启动时，会在你的代码运行前按上次调用 `Observe.configure()` 时的配置启动集成。启用后首次启动应用时，集成会在 `Observe.configure()` 运行时启动。
+- 之后调用 `Observe.configure()` 更改配置时，集成会开始使用新配置。
+
+集成会将错误日志报告为名为 `updates.error` 的非致命错误。消息以日志代码开头，例如 `UpdateFailedToLoad: Failed to launch update: ...`。错误的 `expo.error.code` 属性也包含该代码。错误会和其他错误一起出现在 **Errors** 页。详见[错误报告](/eas/observe/errors/)。
+
+`expo-updates` 的[错误恢复](/eas-update/error-recovery/)处理 JavaScript 错误时，集成会将其报告为 `updates.error_recovery`。错误恢复可能会在出错后立即结束应用，因此集成会立刻把错误写入磁盘。Expo Observe 会在下次启动时记录。如果恢复失败且应用崩溃，Expo Observe 会报告崩溃。集成不会报告 `expo-updates` 在崩溃前写入的最后一条日志。
+
+同一个致命 JavaScript 错误可能在 **Errors** 页出现两次，分别是 Expo Observe 记录的致命 JS 错误和 `updates.error_recovery` 错误。如果 JS 错误在导入 `expo-observe` 前发生，或在 [`errorHandlingEnabled`](/eas/observe/errors/#unhandled-errors) 为 `false` 时发生，则只会有 `updates.error_recovery` 错误记录。要跳过此条记录，请将 `errorRecovery.jsException` 加入 `ignoredKeys`。
+
+`reportWarnings` 为 `true` 时，集成将警告日志记录为严重级别为 `warn` 的 `updates.warning` 事件。
+
+**事件属性：**
+
+| 属性           | 类型      | 描述                                                                                  |
+| ---------- | -------- | ------------------------------------------------------------------------------- |
+| `message` | `string` | 警告消息，最多保留前 500 个字符。 |
+| `code` | `string` | 日志条目的代码，例如 `UpdateServerUnreachable`。 |
+| `key` | `string` | 日志消息的键，例如 `remote.assetDownloadFailed`。 |
+| `updateId` | `string` | 此条目所属的更新 ID。仅出现在与更新相关的条目中。 |
+| `assetId` | `string` | 此条目所属的资源 ID。仅出现在与资源相关的条目中。 |
+
+<a id="view-errors-and-events" />
+
+## 查看错误与事件
+
+在控制台打开项目，前往 [**Observe > Errors**](https://expo.dev/accounts/[account]/projects/[project]/observe/errors) 查看 `updates.error` 和 `updates.error_recovery` 错误。前往 [**Observe > Events**](https://expo.dev/accounts/[account]/projects/[project]/observe/events) 并选择 `updates.warning` 事件，可查看单条警告以及对应的属性和会话。
+
+从命令行查看：
+
+<Terminal
+  cmd={[
+    '# Show errors, including expo-updates errors',
+    '$ eas observe:errors',
+    '',
+    '# Show expo-updates warning events',
+    '$ eas observe:events updates.warning',
+  ]}
+/>
+
+有关所有事件共有的命名、严重级别和属性详情，请参阅[用户定义的事件](/eas/observe/events/)。

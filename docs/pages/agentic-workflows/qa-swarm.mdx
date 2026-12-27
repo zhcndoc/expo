@@ -2,6 +2,7 @@
 title: 使用多个 AI 智能体并发测试应用
 sidebar_title: 多智能体 QA
 description: 添加智能体工作流，让多个编码智能体同时在各自的云端模拟器上各测试一条流程，返回一份包含证据的报告。
+hasVideoLink: true
 ---
 
 import { Star06Icon } from '@expo/styleguide-icons/outline/Star06Icon';
@@ -10,12 +11,17 @@ import { AgentPrompt } from '~/ui/components/AgentPrompt';
 import { BoxLink } from '~/ui/components/BoxLink';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 import { QaSwarmDiagram } from '~/scenes/eas/agentic-workflows/AgenticWorkflowDiagram';
 
 QA Swarm 是一种自动化工作流，多个编码智能体同时测试应用。每个智能体使用自己的云端模拟器并执行一条简短的测试流程。完整测试的耗时由最慢的流程决定。每项测试结论都附带截图和证据站点。
 
-<a id="how-qa-swarm-works" />
+<VideoBoxLink
+  videoId="z2_-A6EgLsA"
+  title="QA Swarm：用多个 AI 智能体测试应用"
+  description="了解智能体如何并行测试不同流程，并报告 Android 与 iOS 上通过的检查。"
+/>
 
 ## QA Swarm 的运行方式
 
@@ -52,13 +58,9 @@ Add the QA Swarm workflow to my Expo project. Use https://docs.expo.dev/agentic-
 
 按照 [为智能体工作流设置项目](/agentic-workflows/setup/) 的步骤完成一次项目设置。QA Swarm 仅在向 PR 发布报告时需要 GitHub 令牌。参阅 [智能体可以做什么](/agentic-workflows/setup/#what-the-agent-can-do)，了解适用于智能体的限制。
 
-<a id="add-the-qa-swarm-workflow" />
-
 ## 添加 QA Swarm 工作流
 
 <Step label="1">
-
-<a id="add-the-flows" />
 
 ### 添加流程
 
@@ -99,8 +101,6 @@ Pass condition: each main screen opens and shows content without an error.
 
 <Step label="2">
 
-<a id="add-the-lane-prompt" />
-
 ### 添加分支提示
 
 每条分支会将自身的流程和 **agent-output/device.md** 添加到此提示末尾：
@@ -119,8 +119,6 @@ Write FAIL when a step fails or when you are not sure. Do not change the files o
 </Step>
 
 <Step label="3">
-
-<a id="add-the-lane-script" />
 
 ### 添加分支脚本
 
@@ -148,13 +146,13 @@ source .eas/agents/start-session.sh "$PLATFORM" "$BUILD_ID" "QA Swarm: $PLATFORM
   cat agent-output/device.md
 } > agent-output/prompt.md
 
-env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+env -u EXPO_TOKEN -u GITHUB_TOKEN \
   timeout 15m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
 
 [ -s agent-output/evidence/verdict.md ] || echo 'FAIL: The agent did not write a verdict.' > agent-output/evidence/verdict.md
 VERDICT=$(head -n 1 agent-output/evidence/verdict.md)
 
-SITE_URL=$(env -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY \
+SITE_URL=$(env -u GITHUB_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY \
   -u CODEX_API_KEY -u CURSOR_API_KEY -u XAI_API_KEY \
   npx --yes eas-simulator-evidence@0.2.4 run agent-output/evidence --stop \
   --subject "QA Swarm: $PLATFORM $FLOW" --verdict-file agent-output/evidence/verdict.md \
@@ -173,7 +171,7 @@ esac
 
 1. 查找对应平台的流程文件。
 2. 使用构建产物启动会话。然后编写提示，并以 `device` 模式运行智能体。
-3. 使用 [eas-simulator-evidence](https://github.com/jacobhammerle/eas-simulator-evidence) 停止会话并构建证据站点。站点包含测试结论、截图、操作时间线、性能图表和会话录屏。该工具会将站点部署到 [Expo Hosting](/eas/hosting/introduction/)，并使用设备控制工具提供的机器人令牌 `EXPO_TOKEN` 停止会话和部署站点。脚本会从环境中移除其他令牌和智能体密钥。请在使用前查看 0.2.4 版代码，因为此工具使用机器人令牌运行。
+3. 工作流用 [eas-simulator-evidence](https://github.com/jacobhammerle/eas-simulator-evidence) 停止会话并生成证据站点，收录判定结果、截图、操作时间线、性能图表和录屏。工具通过 [Expo Hosting](/eas/hosting/introduction/) 部署此站点，停止会话和部署时使用作业的 `EXPO_TOKEN`。工作流设置了 [`permissions`](/eas/workflows/syntax/#permissions)，因此令牌具有开发者[角色](/accounts/account-types/#manage-access)，这是部署到 Expo Hosting 所需的角色。脚本会从自己的环境中移除其他令牌和智能体密钥。使用 0.2.4 版前请先审查代码，因为此工具可以执行令牌角色允许的操作。
 4. 最后输出测试结论。分支作业仅在结论为 `PASS` 时通过。
 
 > **warning** Expo Hosting 上的证据站点是公开的。任何知道链接的人都能查看截图和录屏。要让证据保持私有，请从命令中移除 `--deploy-alias`，再将工具生成的文件夹上传到私有托管服务。
@@ -196,6 +194,10 @@ on:
         description: The number of a pull request to post the report on
         type: string
         default: ''
+
+permissions:
+  account:
+    role: developer
 
 jobs:
   fingerprint:
@@ -370,8 +372,6 @@ jobs:
 
 <Step label="5">
 
-<a id="push-the-workflow" />
-
 ### 推送工作流
 
 <Terminal
@@ -383,8 +383,6 @@ jobs:
 />
 
 </Step>
-
-<a id="run-qa-swarm" />
 
 ## 运行 QA Swarm
 
@@ -400,8 +398,6 @@ jobs:
 
 每次运行都会为各平台执行一次构建或重新打包，为每条分支使用一个最长 30 分钟的 Expo Simulators 会话，并消耗各分支智能体的模型 token。
 
-<a id="read-the-result" />
-
 ## 查看结果
 
 所有分支完成后，expo.dev 上的工作流运行页面会显示 **QA Swarm 报告**：
@@ -412,8 +408,6 @@ jobs:
 结论为 `PASS` 以外的值时，分支作业会失败，工作流运行页面会显示失败的分支。各分支作业的产物也会包含截图和智能体日志。
 
 > **warning** 智能体的结论可能有误。即使应用功能正常，流程中的说明或缺失的信息也可能导致 `FAIL`。请先查看证据站点，再报告缺陷。要处理误报的 `FAIL`，请将缺失的信息添加到流程，或添加到所有流程共用的 **.eas/agents/app-facts.md**。
-
-<a id="post-the-report-on-a-pull-request" />
 
 ## 在拉取请求中发布报告
 
@@ -451,8 +445,6 @@ pr_comment:
 ```
 
 将作业放在 `jobs` 下，与 `report` 同级。
-
-<a id="next-steps" />
 
 ## 下一步
 

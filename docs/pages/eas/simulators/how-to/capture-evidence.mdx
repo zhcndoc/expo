@@ -1,27 +1,26 @@
 ---
 title: 从远程模拟器获取截图、录屏和日志
 sidebar_title: 收集证据
-description: 通过 Expo Simulators 会话截屏、录制视频、查看会话活动并下载会话产物，以验证改动正常工作。
+description: 保存 Expo Simulators 会话中的截屏和录制文件，并查看应用日志、网络请求和崩溃报告。
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
 import { FAQ } from '~/ui/components/FAQ';
 import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
 
 证据记录应用在远程设备上的行为。用 **截图** 记录静态状态，用 **录屏** 记录动态效果。通过 **会话活动** 查看人员或智能体的操作列表。Expo Simulators 也会保留录屏和截图等 **会话产物**，你可以通过 EAS CLI 或 expo.dev 上的会话页面下载。
-
-<a id="choose-the-evidence" />
 
 ## 选择证据
 
 | 问题 | 证据 |
-| -------------------------------------------------- | ---------------------------------------------------- |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | 页面显示是否正确？ | 截图 |
 | 动画、手势或转场是否正常？ | 屏幕录制 |
 | 智能体执行了哪些操作，顺序是什么？ | `eas simulator:events` 返回的会话活动 |
 | 应用输出了什么？ | 通过 `eas simulator:logs` 或控制工具获取的应用日志 |
-
-<a id="take-a-screenshot" />
+| 哪些 HTTP 请求已完成？ | [跟踪请求](/eas/simulators/how-it-works/network-inspection/#follow-requests-in-your-terminal) |
+| iOS 应用为何崩溃？ | [调查 iOS 崩溃](#investigate-an-ios-crash) |
 
 ## 截图
 
@@ -44,8 +43,6 @@ import { Terminal } from '~/ui/components/Snippet';
 
 截图会下载到运行命令的计算机上。请先确认屏幕显示的是正确的构建产物，再截图。发布构建显示的是构建时的代码。参阅 [在 Expo Simulators 上安装哪种构建产物](/eas/simulators/how-it-works/builds-and-bundles/)。若要确认截图来自远程设备，参阅 [确认智能体控制的是远程设备](/eas/simulators/how-it-works/agent-targeting/#confirm-that-the-agent-controls-the-remote-device)。
 
-<a id="control-the-screenshot-size" />
-
 ### 控制截图尺寸
 
 在 iOS 模拟器上，agent-device 截图默认使用 1 倍逻辑点，例如 iPhone 17 上的 402 × 874。如需全分辨率图片，请传入 `--pixel-density 3`（iPhone 17 上为 1206 × 2622）。智能体读取全分辨率图片时会消耗更多 token。从 agent-device 0.20.6 起，可传入值为 0.01 到 1 的 `--scale` 缩小图片：
@@ -55,8 +52,6 @@ import { Terminal } from '~/ui/components/Snippet';
 />
 
 需要与其他图片逐像素比较时，请使用全分辨率。
-
-<a id="record-the-screen" />
 
 ## 录制屏幕
 
@@ -91,8 +86,6 @@ agent-device 会将录屏写入传给 `record start` 的路径，并在旁边写
 
 `downloadUrl` 保持固定。每次访问它都会重定向到新的签名 URL，有效期为一小时。签名 URL 过期后，再次访问同一 `downloadUrl`。会话停止后仍可获得产物。
 
-<a id="read-session-activity" />
-
 ## 读取会话活动
 
 使用 agent-device、Argent 或 Appium 的会话会记录每条控制操作。显示迄今为止的活动：
@@ -105,8 +98,6 @@ agent-device 会将录屏写入传给 `record start` 的路径，并在旁边写
 
 使用 `--json` 为脚本或智能体获取原始事件记录。`--json` 和 `--follow` 互斥。会话活动仅显示控制工具操作。应用日志通过日志功能查看。
 
-<a id="read-app-logs" />
-
 ## 读取应用日志
 
 对于 iOS 会话，可以通过 EAS CLI 读取已安装应用的日志。请先开始跟踪日志，再复现问题：
@@ -115,26 +106,82 @@ agent-device 会将录屏写入传给 `record start` 的路径，并在旁边写
 
 会话停止后，使用 `--id <session-id> --output <path>` 下载已保存的应用日志。保存的日志仅覆盖会话的前 30 分钟。参阅 [`simulator:logs`](/eas/simulators/reference/cli/#simulatorlogs)。
 
+对于 Android 会话，可以在停止后用同一命令下载记录的日志。默认情况下，Android 会话只记录模拟器进程的输出。要记录设备上应用的日志，请用 `--log-source device-logcat` 启动会话。这些日志来自整台设备，可能包含未脱敏的凭据和个人数据。
+
 agent-device 也有 `logs` 命令，用于收集由它打开的应用的日志。默认关闭日志记录。建议只在单次复现期间记录日志。要查看语法，请阅读与所用版本匹配的帮助：
 
 <Terminal cmd={['$ eas simulator:exec npx agent-device@latest help debugging']} />
 
-<a id="find-artifacts-on-expodev" />
+<a id="investigate-an-ios-crash" />
+
+## 调查 iOS 崩溃
+
+如果还要跟踪 HTTP 请求，请使用 `--network-capture` 启动会话。
+
+<Step label="1">
+
+<a id="start-the-crash-watcher" />
+
+### 启动崩溃监视
+
+列出报告时会启动崩溃监视，因此请在复现崩溃前运行此命令。
+
+<Terminal cmd={['$ eas simulator:crashes --id <session-id>']} />
+
+</Step>
+
+<Step label="2">
+
+<a id="follow-logs-before-you-reproduce-the-crash" />
+
+### 复现崩溃前跟踪日志
+
+在另一个终端跟踪同一会话的应用和系统日志。
+
+<Terminal cmd={['$ eas simulator:logs --id <session-id> --follow --scope all --timestamp']} />
+
+如果问题涉及 HTTP 请求，请在第三个终端中[跟踪请求](/eas/simulators/how-it-works/network-inspection/#follow-requests-in-your-terminal)。
+
+</Step>
+
+<Step label="3">
+
+<a id="reproduce-the-crash-and-open-its-report" />
+
+### 复现崩溃并打开报告
+
+再次运行列出崩溃的命令。报告可能需要几秒才会出现。使用列表中的报告 ID 查看详情。
+
+<Terminal cmd={['$ eas simulator:crashes --id <session-id> --report-id <report-id>']} />
+
+</Step>
+
+<a id="download-a-saved-crash-report" />
+
+### 下载已保存的崩溃报告
+
+会话停止后，可以下载原生 **.ips** 文件。
+
+<Terminal cmd={['$ eas simulator:crashes --id <session-id> --output ./crash.ips']} />
+
+如果会话包含多份报告，请根据提示选择。在非交互模式下，命令会输出编号列表并以错误退出。请用 `--artifact <index>` 和列表中从 1 开始的编号再次运行。详见 [`simulator:crashes`](/eas/simulators/reference/cli/#simulatorcrashes)。
 
 ## 在 expo.dev 上查找产物
 
 expo.dev 上的会话页面会显示 Expo Simulators 为会话保存的证据：
 
 | 部分 | 内容 |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| -------------------- | --------------------------------------------------------------------------------------- |
 | 预览或录屏 | 会话运行时显示 **打开预览** 按钮，结束后显示录屏播放器。 |
 | 会话活动 | 已记录的控制工具操作。 |
-| 产物 | 文件按截图、屏幕录制、跟踪记录、性能指标、原生性能分析、React 性能分析、会话事件和其他文件分组。 |
+| 产物 | 已保存的文件，例如截屏、录制文件、日志、网络捕获和崩溃报告。 |
 | 日志 | 运行会话的作业日志。此部分默认折叠。 |
 
 Android 会话也会生成会话屏幕录制产物。expo.dev 上的会话页面显示 **打开预览** 按钮，点击后会在新标签页中打开浏览器预览。
 
-会话页面上的作业日志自会话创建起保留 30 天。Expo Simulators 会保留截图、录屏等会话产物，直到你删除会话。拥有 Developer 或更高角色时，可从 expo.dev 上已结束会话的页面删除会话。请下载要保留的文件。参阅 [Expo Simulators 安全性、权限和数据保留](/eas/simulators/reference/security-and-data/)。
+会话停止时有些文件可能仍在上传。如果缺少应保存的文件，请稍后用 `eas simulator:get --id <session-id>` 再次检查。
+
+会话页上的作业日志自会话创建起保留 30 天。Expo Simulators 会话产物（如截屏和录制文件）自上传起保留 30 天。Developer 或更高角色的成员可在 expo.dev 页面删除已结束的会话。请下载要保留的文件。详见 [Expo Simulators 的安全、权限与数据保留](/eas/simulators/reference/security-and-data/)。
 
 ## 常见问题
 

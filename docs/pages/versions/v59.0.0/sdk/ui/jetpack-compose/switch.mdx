@@ -1,0 +1,205 @@
+---
+title: 开关
+description: 一个用于切换控制的 Jetpack Compose 开关组件。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { ComponentExample } from '~/ui/components/ComponentExample';
+import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
+
+> **info** 如需跨平台使用，请查看通用的 [`Switch`](../universal/switch) — 它会根据平台渲染相应的原生组件。
+
+Expo UI 的开关与官方 Jetpack Compose [Switch](https://developer.android.com/develop/ui/compose/components/switch) API 保持一致。
+
+<ContentSpotlight
+  variant="component"
+  aspect="landscape"
+  src="/static/images/expo-ui/switch/android-light.webp"
+  darkSrc="/static/images/expo-ui/switch/android-dark.webp"
+  alt="两个 Material 3 开关，分别显示开启和关闭状态"
+/>
+
+## 安装
+
+<APIInstallSection />
+
+## 用法
+
+### 切换开关
+
+<ComponentExample
+  title="ToggleSwitchExample.tsx"
+  src="/static/images/expo-ui/examples/switch-toggle-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/switch-toggle-android-dark.webp"
+  alt="未选中状态的 Material 3 开关">
+
+```tsx
+import { useState } from 'react';
+import { Host, Switch } from '@expo/ui/jetpack-compose';
+
+export default function ToggleSwitchExample() {
+  const [checked, setChecked] = useState(false);
+
+  return (
+    <Host matchContents>
+      <Switch value={checked} onCheckedChange={setChecked} />
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### 自定义颜色
+
+<ComponentExample
+  title="CustomColorsExample.tsx"
+  src="/static/images/expo-ui/examples/switch-colors-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/switch-colors-android-dark.webp"
+  alt="已选中的开关，浅紫色轨道上有一个紫色拇指">
+
+```tsx
+import { useState } from 'react';
+import { Host, Switch } from '@expo/ui/jetpack-compose';
+
+export default function CustomColorsExample() {
+  const [checked, setChecked] = useState(false);
+
+  return (
+    <Host matchContents>
+      <Switch
+        value={checked}
+        onCheckedChange={setChecked}
+        colors={{
+          checkedThumbColor: '#6200EE',
+          checkedTrackColor: '#EDE9FE',
+          uncheckedThumbColor: '#9CA3AF',
+          uncheckedTrackColor: '#F3F4F6',
+          uncheckedBorderColor: '#D1D5DB',
+        }}
+      />
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### 自定义拇指内容
+
+使用 `Switch.ThumbContent` 在拇指内部渲染自定义元素。`Switch.DefaultIconSize` 提供 M3 默认图标大小，以便你的内容能够完美适配。
+
+<ComponentExample
+  title="ThumbContentExample.tsx"
+  src="/static/images/expo-ui/examples/switch-thumb-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/switch-thumb-android-dark.webp"
+  alt="已选中的开关，其紫色拇指内含一个白色圆形，看起来像一个圆环">
+
+```tsx
+import { useState } from 'react';
+import { Host, Switch, Box } from '@expo/ui/jetpack-compose';
+import {
+  size,
+  clip,
+  background,
+  Shapes,
+} from '@expo/ui/jetpack-compose/modifiers';
+
+export default function ThumbContentExample() {
+  const [checked, setChecked] = useState(false);
+
+  return (
+    <Host matchContents>
+      <Switch
+        value={checked}
+        onCheckedChange={setChecked}
+        colors={{
+          checkedThumbColor: '#7C3AED',
+          checkedTrackColor: '#EDE9FE',
+          checkedIconColor: '#7C3AED',
+          uncheckedThumbColor: '#9CA3AF',
+          uncheckedTrackColor: '#F3F4F6',
+          uncheckedBorderColor: '#D1D5DB',
+          uncheckedIconColor: '#9CA3AF',
+        }}>
+        <Switch.ThumbContent>
+          <Box
+            modifiers={[
+              size(Switch.DefaultIconSize, Switch.DefaultIconSize),
+              clip(Shapes.Circle),
+              background(checked ? '#FFFFFF' : '#E5E7EB'),
+            ]}
+          />
+        </Switch.ThumbContent>
+      </Switch>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### 带标签的开关
+
+要让整行可点击，并让屏幕阅读器将开关和标签一起朗读，请对 `Row` 应用 `toggleable` 修饰符。在 `toggleable` 中处理变化，并省略传给 `Switch` 的 `onCheckedChange`。
+
+省略 `onCheckedChange` 时，开关会失去 48 dp 的最小触摸区域。使用 `defaultMinSize` 将其保留。
+
+<ComponentExample
+  title="LabeledSwitchExample.tsx"
+  src="/static/images/expo-ui/examples/switch-labeled-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/switch-labeled-android-dark.webp"
+  alt="占满宽度的一行，左侧为 Wi-Fi 标签，右侧为关闭的开关">
+
+```tsx
+import { useState } from 'react';
+import { Host, Row, Switch, Text } from '@expo/ui/jetpack-compose';
+import {
+  defaultMinSize,
+  toggleable,
+  weight,
+} from '@expo/ui/jetpack-compose/modifiers';
+
+export default function LabeledSwitchExample() {
+  const [checked, setChecked] = useState(false);
+
+  return (
+    <Host
+      matchContents={{ vertical: true }}
+      style={{ width: '100%' }}>
+      <Row
+        verticalAlignment="center"
+        modifiers={[
+          toggleable(checked, () => setChecked(!checked), {
+            role: 'switch',
+          }),
+        ]}>
+        <Text modifiers={[weight(1)]}>Wi-Fi</Text>
+        <Switch
+          value={checked}
+          modifiers={[
+            defaultMinSize({ minWidth: 48, minHeight: 48 }),
+          ]}
+        />
+      </Row>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+## API
+
+```tsx
+import { Switch } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/switch"
+  apiName="Switch"
+/>

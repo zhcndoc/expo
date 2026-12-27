@@ -1,0 +1,591 @@
+---
+title: 服务器运行时
+description: 了解如何在服务器端代码中使用 expo-server 的运行时 API，以及如何在第三方服务上托管 Expo Router 服务器。
+---
+
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+import { Tab, Tabs } from '~/ui/components/Tabs';
+
+[`expo-server`](/versions/latest/sdk/server/) 库为 Expo Router 中的服务器端代码提供运行时 API，包括 [API 路由](/router/web/api-routes/)、[服务器中间件](/router/web/middleware/)与[数据加载器](/router/web/data-loaders/)。它还提供可在第三方服务上运行导出服务器的适配器。
+
+<a id="runtime-api" />
+
+## 运行时 API
+
+> **important** 在生产环境使用服务器运行时 API，需要[已部署的服务器](/router/web/api-routes/#deployment)。
+
+使用 `expo-server` 可读取请求元数据、调度任务与处理错误。
+
+<Terminal
+  cmd={{
+    npm: ['$ npx expo install expo-server'],
+    yarn: ['$ yarn expo install expo-server'],
+    pnpm: ['$ pnpm expo install expo-server'],
+    bun: ['$ bun expo install expo-server'],
+  }}
+/>
+
+<a id="error-handling" />
+
+### 错误处理
+
+你可以通过抛出 [`StatusError`](/versions/latest/sdk/server/#statuserror) 来中止请求，并改为返回一个错误 `Response`。这是一个特殊的 `Error` 实例，它会被替换为一个 HTTP 响应，从而取代错误本身。
+
+```ts src/app/blog/[post]+api.ts
+import { StatusError } from 'expo-server';
+
+export async function GET(request: Request, { post }: Record<string, string>) {
+  if (!post) {
+    throw new StatusError(404, 'No post found');
+  }
+  // ...
+}
+```
+
+在编写自己的服务器工具和辅助函数时，`StatusError` 是处理异常的一种更方便的方式，因为抛出它们会中断任何 API 函数并提前返回错误。
+
+`StatusError` 接受状态码和错误消息，这些内容也可以选择以 JSON 或 `Error` 对象形式传入，并且始终会返回一个带有 JSON 响应体的 `Response`，其中 `error` 键被设置为它们的错误消息。
+
+这可能会有一定限制，并不适用于所有情况。有时，改为 `throw` 一个 `Response` 对象可能更有益，这同样会中断你的逻辑，但会直接用 API 路由的解析结果 `Response` 替换，而不会使用 `StatusError` 包装。例如，这可用于创建重定向响应。
+
+```ts src/app/blog/[post]+api.ts
+import { StatusError } from 'expo-server';
+
+export async function GET(request: Request, { post }: Record<string, string>) {
+  if (!post) {
+    throw Response.redirect('https://expo.dev', 302);
+  }
+  // ...
+}
+```
+
+### 请求元数据
+
+请求通常会在其 headers 中携带大多数你所需的元数据。不过，`expo-server` 提供了一些辅助函数，可以更轻松地获取常见值。
+
+`expo-server` 中的辅助函数返回的值都限定于当前 `Request`。你只能在服务端代码中、且仅在请求进行期间调用这些函数。
+
+你可能需要访问的一个常见值是请求的 origin URL。origin URL 通常通过请求的 `Origin` header 传递，表示用户用于访问你的 API 路由的 URL。这可能与服务器在请求被代理时所看到的内部部署 URL 不同。你可以使用 `expo-server` 的 [`origin()`](/versions/latest/sdk/server/#origin) 辅助方法来访问此值。
+
+```ts src/app/help+api.ts
+import { origin } from 'expo-server';
+
+export async function GET(request: Request) {
+  const target = new URL('/help', origin() ?? request.url);
+  return Response.redirect('https://expo.dev', 302);
+}
+```
+
+你部署服务器代码的大多数运行时都有“环境”的概念，用来区分生产或预发布部署。你可以使用 `expo-server` 的 [`environment()`](/versions/latest/sdk/server/#environment) 辅助方法来获取环境名称。该值会因你运行服务器代码的方式不同而不同。
+
+```ts src/app/env+api.ts
+import { environment } from 'expo-server';
+
+export async function GET(request: Request) {
+  const env = environment();
+  if (env === 'staging') {
+    return Response.json({ isStaging: true });
+  } else if (!env) {
+    return Response.json({ isProduction: true });
+  } else {
+    return Response.json({ env });
+  }
+}
+```
+
+### 任务调度
+
+在请求处理器中，你可能需要并行执行一些异步任务，以配合你的服务器逻辑。
+
+```ts src/app/tasks+api.ts
+export async function GET(request: Request) {
+  // This will delay the response:
+  await pingAnalytics(...);
+
+  const data = await fetchExampleData(...);
+  return Response.json({ data });
+}
+```
+
+在上面的示例中，一个 `await` 的函数调用会延迟 API 路由其余部分的执行。如果我们不想延迟 `Response`，那么 `await` 这个调用就不合适。不过，如果不使用 `await` 调用函数，也无法保证该任务会让无服务器函数持续运行。
+
+相反，你可以使用 `expo-server` 的 [`runTask()`](/versions/latest/sdk/server/#runtaskfn) 辅助函数来运行并发任务。这相当于你在 service worker 代码或其他无服务器运行时中看到的 [`waitUntil()`](https://developer.mozilla.org/en-US/docs/Web/API/ExtendableEvent/waitUntil) 方法。
+
+```ts src/app/tasks+api.ts
+import { runTask } from 'expo-server';
+
+export async function GET(request: Request) {
+  // This will NOT delay the response:
+  runTask(async () => {
+    await pingAnalytics(...);
+  });
+
+  const data = await fetchExampleData(...);
+  return Response.json({ data });
+}
+```
+
+使用 `runTask` 时，你可以在 `await` 和不 `await` 异步函数之间取得平衡。它们会并发运行，不会延迟 API 路由的响应或执行，但也会确保运行时知道这些任务的存在，并且不会过早退出。
+
+不过，有时你可能希望把任务延后到 API 路由返回 `Response` 之后再执行。在这种情况下，如果 API 已经拒绝该任务，你可能会希望不要执行它。另外，你也可能希望只在某个时间敏感任务完成后再运行一个函数，以防并发代码延迟你 API 路由中计算密集型任务的执行。
+
+你可以使用 `expo-server` 的 [`deferTask()`](/versions/latest/sdk/server/#defertaskfn) 辅助函数来安排任务在 API 路由解析出 `Response` 之后再运行。
+
+```ts src/app/tasks+api.ts
+import { deferTask } from 'expo-server';
+
+export async function GET(request: Request) {
+  // This will run after this entire function resolves:
+  deferTask(async () => {
+    await pingAnalytics(...);
+  });
+
+  const data = await fetchExampleData(...);
+  return Response.json({ data });
+}
+```
+
+### 响应头
+
+将服务器逻辑拆分到不同的辅助函数和文件时，可能需要在创建 `Response` 之前先修改 `Response` 的标头。
+
+例如，你可能需要在[服务器中间件](/router/web/middleware/)中，在 API 路由代码运行之前向 `Response` 添加元数据。
+
+```ts src/app/+middleware.ts
+import { setResponseHeaders } from 'expo-server';
+
+export default function middleware(request: Request) {
+  // Rate limiters typically add a `Retry-After` header
+  setResponseHeaders({ 'Retry-After': '3600' });
+}
+```
+
+在上面的示例中，`Retry-After` header 会被添加到未来某个 API 路由可能创建的 `Response` 中。这同样也可以扩展用于认证和 cookies。
+
+```ts src/app/+middleware.ts
+import { setResponseHeaders } from 'expo-server';
+
+export default function middleware(request: Request) {
+  // Append cookie to future response
+  setResponseHeaders(headers => {
+    headers.append('Set-Cookie', 'token=123; Secure');
+  });
+}
+```
+
+<a id="hosting-on-third-party-services" />
+
+## 托管到第三方服务
+
+每个云托管提供商都需要一个自定义适配器来支持 Expo 服务器运行时。以下第三方提供商得到了 Expo 团队非官方或实验性的支持。
+
+在部署到这些提供商之前，最好先熟悉 [`npx expo export`](/more/expo-cli#exporting) 命令的基础知识：
+
+- **dist** 是 Expo CLI 的默认导出目录。
+- **public** 目录中的文件在导出时会被复制到 **dist**。
+- `expo-server` 包是用于导出的 Expo web 和 API 路由制品的服务端运行时。
+- `expo-server` 无法从 **.env** 文件加载环境变量。如果托管提供商未加载变量，请在服务器端代码中加载它们。
+- Metro 不包含在服务器中。
+
+`expo-server` 库包含针对各种提供商和运行时的适配器。在继续阅读以下任何部分之前，请先安装 `expo-server` 库。
+
+<Terminal
+  cmd={{
+    npm: ['$ npx expo install expo-server'],
+    yarn: ['$ yarn expo install expo-server'],
+    pnpm: ['$ pnpm expo install expo-server'],
+    bun: ['$ bun expo install expo-server'],
+  }}
+/>
+
+### Bun
+
+<Step label="1">
+
+导出用于生产环境的网站：
+
+<Terminal cmd={['$ bunx expo export -p web']} />
+
+</Step>
+
+<Step label="2">
+
+编写一个服务器入口文件，用于提供静态文件并将请求委派给服务器路由：
+
+```ts server.ts
+import { createRequestHandler } from 'expo-server/adapter/bun';
+
+const CLIENT_BUILD_DIR = `${process.cwd()}/dist/client`;
+const SERVER_BUILD_DIR = `${process.cwd()}/dist/server`;
+const handleRequest = createRequestHandler({ build: SERVER_BUILD_DIR });
+
+const port = process.env.PORT || 3000;
+
+Bun.serve({
+  port: process.env.PORT || 3000,
+  async fetch(req) {
+    const url = new URL(req.url);
+    console.log('Request URL:', url.pathname);
+
+    const staticPath = url.pathname === '/' ? '/index.html' : url.pathname;
+    const file = Bun.file(CLIENT_BUILD_DIR + staticPath);
+
+    if (await file.exists()) return new Response(await file.arrayBuffer());
+
+    return handleRequest(req);
+  },
+  websocket,
+});
+
+console.log(`Bun server running at http://localhost:${port}`);
+```
+
+</Step>
+
+<Step label="3">
+
+使用 `bun` 启动服务器：
+
+<Terminal cmd={['$ bun run server.ts']} />
+
+</Step>
+
+### Express
+
+<Step label="1">
+
+安装所需依赖：
+
+<Terminal
+  cmd={{
+    npm: ['$ npm install --save-dev express compression morgan'],
+    yarn: ['$ yarn add --dev express compression morgan'],
+    pnpm: ['$ pnpm add --save-dev express compression morgan'],
+    bun: ['$ bun add --dev express compression morgan'],
+  }}
+/>
+
+</Step>
+
+<Step label="2">
+
+导出用于生产环境的网站：
+
+<Terminal
+  cmd={{
+    npm: ['$ npx expo export -p web'],
+    yarn: ['$ yarn expo export -p web'],
+    pnpm: ['$ pnpm expo export -p web'],
+    bun: ['$ bun expo export -p web'],
+  }}
+/>
+
+</Step>
+
+<Step label="3">
+
+编写一个服务器入口文件，用于提供静态文件并将请求委派给服务器路由：
+
+```ts server.ts
+#!/usr/bin/env node
+
+const path = require('path');
+const { createRequestHandler } = require('expo-server/adapter/express');
+
+const express = require('express');
+const compression = require('compression');
+const morgan = require('morgan');
+
+const CLIENT_BUILD_DIR = path.join(process.cwd(), 'dist/client');
+const SERVER_BUILD_DIR = path.join(process.cwd(), 'dist/server');
+
+const app = express();
+
+app.use(compression());
+
+// http://expressjs.com/en/advanced/best-practice-security.html#at-a-minimum-disable-x-powered-by-header
+app.disable('x-powered-by');
+
+process.env.NODE_ENV = 'production';
+
+app.use(
+  express.static(CLIENT_BUILD_DIR, {
+    maxAge: '1h',
+    extensions: ['html'],
+  })
+);
+
+app.use(morgan('tiny'));
+
+app.all(
+  '/{*all}',
+  createRequestHandler({
+    build: SERVER_BUILD_DIR,
+  })
+);
+const port = process.env.PORT || 3000;
+
+app.listen(port, () => {
+  console.log(`Express server listening on port ${port}`);
+});
+```
+
+</Step>
+
+<Step label="4">
+
+使用 `node` 命令启动服务器：
+
+<Terminal cmd={['$ node server.ts']} />
+
+</Step>
+
+### Netlify
+
+> **重要** 第三方适配器可能会发生破坏性变更。我们没有对它们进行持续测试。
+
+<Step label="1">
+
+创建一个服务器入口文件。所有请求都将通过该中间件进行委派。文件的具体位置很重要。
+
+```ts netlify/functions/server.ts
+import path from 'node:path';
+import { createRequestHandler } from 'expo-server/adapter/netlify';
+
+export default createRequestHandler({
+  /* @info Points to the root `dist/` (output) directory */
+  build: path.join(__dirname, '../../dist/server'),
+  /* @end */
+});
+```
+
+</Step>
+
+<Step label="2">
+
+在项目根目录创建一个 Netlify 配置文件，将所有请求重定向到服务器函数。
+
+```yaml netlify.toml
+[build]
+  command = "expo export -p web"
+  functions = "netlify/functions"
+  publish = "dist/client"
+
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/server"
+  status = 404
+
+[functions]
+  # Include everything to ensure dynamic routes can be used.
+  included_files = ["dist/server/**/*"]
+
+[[headers]]
+  for = "/dist/server/_expo/functions/*"
+  [headers.values]
+    # Set to 60 seconds as an example.
+    "Cache-Control" = "public, max-age=60, s-maxage=60"
+```
+
+</Step>
+
+<Step label="3">
+
+在创建好配置文件后，你可以使用 Expo CLI 构建网站和函数：
+
+<Terminal
+  cmd={{
+    npm: ['$ npx expo export -p web'],
+    yarn: ['$ yarn expo export -p web'],
+    pnpm: ['$ pnpm expo export -p web'],
+    bun: ['$ bun expo export -p web'],
+  }}
+/>
+
+</Step>
+
+<Step label="4">
+
+使用 [Netlify CLI](https://docs.netlify.com/cli/get-started/) 部署到 Netlify。
+
+<Terminal
+  cmd={{
+    npm: [
+      '# 如果需要，请全局安装 Netlify CLI。',
+      '$ npm install --global netlify-cli',
+      '# 部署网站。',
+      '$ netlify deploy',
+    ],
+    yarn: [
+      '# 如果需要，请全局安装 Netlify CLI。',
+      '$ yarn global add netlify-cli',
+      '# 部署网站。',
+      '$ netlify deploy',
+    ],
+    pnpm: [
+      '# 如果需要，请全局安装 Netlify CLI。',
+      '$ pnpm add --global netlify-cli',
+      '# 部署网站。',
+      '$ netlify deploy',
+    ],
+    bun: [
+      '# 如果需要，请全局安装 Netlify CLI。',
+      '$ bun add --global netlify-cli',
+      '# 部署网站。',
+      '$ netlify deploy',
+    ],
+  }}
+/>
+
+你现在可以通过 Netlify CLI 提供的 URL 访问你的网站。运行 `netlify deploy --prod` 将发布到生产 URL。
+
+</Step>
+
+<Step label="5">
+
+如果你正在使用任何环境变量或 **.env** 文件，请将它们添加到 Netlify。你可以通过进入 **站点设置** 并将它们添加到 **构建与部署** 部分来完成。
+
+</Step>
+
+### Vercel
+
+> **重要** 第三方适配器可能会发生破坏性变更。我们没有对它们进行持续测试。
+
+<Step label="1">
+
+创建一个服务器入口文件。所有请求都将通过该中间件进行委派。文件的具体位置很重要。
+
+```ts api/index.ts
+const { createRequestHandler } = require('expo-server/adapter/vercel');
+
+module.exports = createRequestHandler({
+  /* @info Points to the root `dist/` (output) directory */
+  build: require('path').join(__dirname, '../dist/server'),
+  /* @end */
+});
+```
+
+</Step>
+
+<Step label="2">
+
+在项目根目录创建一个 Vercel 配置文件（**vercel.json**），将所有请求重定向到服务器函数。
+
+<Tabs>
+<Tab label="vercel.json v3">
+
+```json vercel.json
+{
+  "buildCommand": "expo export -p web",
+  "outputDirectory": "dist/client",
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "dist/server/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ]
+}
+```
+
+更新版本的 **vercel.json** 不再使用 `routes` 和 `builds` 配置选项，并且会自动从 **dist/client** 输出目录提供你的公共资源。
+
+</Tab>
+<Tab label="vercel.json v2">
+
+```json vercel.json
+{
+  "version": 2,
+  "outputDirectory": "dist",
+  "builds": [
+    {
+      "src": "package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "dist/client"
+      }
+    },
+    {
+      "src": "api/index.ts",
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": ["dist/server/**"]
+      }
+    }
+  ],
+  "routes": [
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.ts"
+    }
+  ]
+}
+```
+
+**旧版** 的 **vercel.json** 需要一个 `@vercel/static-build` 运行时来从 **dist/client** 输出目录提供你的资源。
+
+</Tab>
+</Tabs>
+
+</Step>
+
+<Step label="3">
+
+> **注意：** 此步骤仅适用于 **旧版** 的 **vercel.json** 用户。如果你使用的是 v3，可以跳过此步骤。
+
+在创建好配置文件后，在你的 **package.json** 文件中添加一个 `vercel-build` 脚本，并将其设置为 `expo export -p web`。
+
+</Step>
+
+<Step label="4">
+
+使用 [Vercel CLI](https://vercel.com/docs/cli) 部署到 Vercel。
+
+<Terminal
+  cmd={{
+    npm: [
+      '# 如果需要，请全局安装 Vercel CLI。',
+      '$ npm install --global vercel',
+      '# 构建网站。',
+      '$ vercel build',
+      '# 部署网站。',
+      '$ vercel deploy --prebuilt',
+    ],
+    yarn: [
+      '# 如果需要，请全局安装 Vercel CLI。',
+      '$ yarn global add vercel',
+      '# 构建网站。',
+      '$ vercel build',
+      '# 部署网站。',
+      '$ vercel deploy --prebuilt',
+    ],
+    pnpm: [
+      '# 如果需要，请全局安装 Vercel CLI。',
+      '$ pnpm add --global vercel',
+      '# 构建网站。',
+      '$ vercel build',
+      '# 部署网站。',
+      '$ vercel deploy --prebuilt',
+    ],
+    bun: [
+      '# 如果需要，请全局安装 Vercel CLI。',
+      '$ bun add --global vercel',
+      '# 构建网站。',
+      '$ vercel build',
+      '# 部署网站。',
+      '$ vercel deploy --prebuilt',
+    ],
+  }}
+/>
+
+你现在可以通过 Vercel CLI 提供的 URL 访问你的网站。
+
+</Step>

@@ -96,8 +96,6 @@ SDK 58 更改了 Expo Router 构建导航状态以及与导航器集成的方式
 
 参阅 [静态渲染：元标签](/router/web/static-rendering/#meta-tags) 了解当前的元数据 API。
 
-<a id="update-custom-root-html-components" />
-
 ### 更新自定义根 HTML 组件
 
 如果应用使用 `web.output: "static"` 或 `"server"` 且包含 **src/app/+html.tsx**，请确认该文件调用了 `expo-router/html` 中的 `useServerDocumentContext()`。将 `htmlAttributes` 和 `bodyAttributes` 分别展开到对应元素上，将 `headNodes` 渲染在 `<head>` 中，并将 `bodyNodes` 渲染在 `<body>` 中的 `children` 之后。
@@ -122,6 +120,8 @@ SDK 58 更改了 Expo Router 构建导航状态以及与导航器集成的方式
 
 将这些标志设置为 `false` 时，对应功能仍会启用。要保留带 API 路由的预渲染 HTML，请遵循 [检查服务端渲染行为](#review-server-rendering-behavior) 中的说明。
 
+<a id="review-async-route-defaults" />
+
 ### 检查异步路由默认设置
 
 在 SDK 58 中，Web 上的异步路由在开发和生产环境中均默认启用。原生平台的默认设置不变，原生生产构建仍会同步加载路由。
@@ -139,8 +139,6 @@ SDK 58 更改了 Expo Router 构建导航状态以及与导航器集成的方式
 这会恢复同步路由加载，并支持在 Web 上使用自定义加载回退界面。现有的显式 `asyncRoutes` 设置仍优先于默认设置。有关配置选项和限制，请参阅[异步路由](/router/web/async-routes/)。
 
 升级或更改 `asyncRoutes` 后，请使用 `expo start --clear` 或 `expo export --clear` 清除 Metro 缓存。
-
-<a id="move-navigation-hooks-out-of-the-root-html" />
 
 ### 将导航 Hook 移出根 HTML
 
@@ -177,6 +175,8 @@ SDK 58 更改了 Expo Router 构建导航状态以及与导航器集成的方式
 
 参阅 [使用 Expo Router 进行测试](/router/reference/testing/) 了解测试辅助函数，参阅 [使用 Jest 进行单元测试](/develop/unit-testing/) 了解设置步骤。
 
+<a id="prefer-userouter-in-components" />
+
 ### 在组件中优先使用 `useRouter`
 
 从组件进行基于 href 的导航时，优先使用 `useRouter()` 返回的路由器，而不是 `useNavigation().navigate()` 或模块级的 `router`。该 Hook 会绑定到渲染此组件的 Expo Router 根节点。
@@ -184,6 +184,8 @@ SDK 58 更改了 Expo Router 构建导航状态以及与导航器集成的方式
 模块级的 `router` 仍可使用，但在首次渲染路由器之前会抛出错误，并且无法区分多个路由器根节点。当需要导航器专属 API（例如事件、选项或操作分发）时，请继续使用 `useNavigation`。
 
 `useRouter()` 包含常见的导航方法，例如 `push`、`navigate`、`replace`、`back`、`dismiss`、`dismissTo`、`dismissAll`、`canGoBack`、`canDismiss`、`setParams` 和 `prefetch`。如果缺少所需的导航方法，请[提交问题](https://github.com/expo/expo/issues)。
+
+<a id="navigate-with-complete-hrefs" />
 
 ### 使用完整 href 进行导航
 
@@ -253,7 +255,7 @@ export default function LegacyRoute() {
 }
 ```
 
-若要进行访问控制，请使用带有 `redirectTo` 的受保护路由：
+要控制访问权限，请使用受保护的路由：
 
 ```tsx app/_layout.tsx
 import { Stack } from 'expo-router';
@@ -265,7 +267,7 @@ export default function RootLayout() {
 
   return (
     <Stack>
-      <Stack.Protected guard={isSignedIn} redirectTo="/sign-in">
+      <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="account" />
       </Stack.Protected>
       <Stack.Screen name="sign-in" />
@@ -303,11 +305,15 @@ export default function TabLayout() {
 }
 ```
 
+对于 JavaScript 标签页，请用 `href: null` 声明页面，以保留在标签页布局中但隐藏其按钮。SDK 58 中仍可通过链接、编程方式导航及深度链接打开这些页面。详见[隐藏标签页](/router/advanced/tabs/#hiding-a-tab)。
+
 ### 更新受保护路由
 
 大多数使用受保护路由的应用无需更改。在 SDK 58 中，受保护路由仍会注册在其导航器中。守卫条件未通过的路由会渲染重定向，而不是从路由树中移除。
 
-仅当你想控制重定向目标时，才在导航器的 `Protected` 组件上设置 `redirectTo`。如果未设置，Expo Router 会使用导航器中可访问的锚点或初始路由，然后使用第一个可访问路由。
+没有 `redirectTo` 时，如果导航器已挂载，导航到受保护路由不会执行。Expo Router 为受保护的页面选择后备路由时，只要导航器的锚点可访问，就优先使用锚点，否则会选择其他可访问路由。
+
+> **warning** 如果应用曾在 SDK 57 中按 `Screen` 声明顺序选择后备路由，在 SDK 58 中可能会打开不同页面。要指定目标，请将 `Protected` 组件的 `redirectTo` 设为同一导航器内可访问的路由名称。
 
 有关守卫模式，请参阅[受保护路由](/router/advanced/protected/)。
 
@@ -478,6 +484,8 @@ export default function TabLayout() {
 
 ## 高级迁移
 
+<a id="update-navigationdispatch" />
+
 ### 更新 `navigation.dispatch`
 
 `navigation.dispatch` 和导航辅助操作现在会排队，直到当前 React 提交完成。只有当集成必须立即应用操作时，才使用 `navigation.dispatchSync(action)`。
@@ -536,6 +544,8 @@ useEffect(() => {
 
 现在，在导航器外部调用 `useNavigation` 会抛出错误。如果你手动渲染 `ExpoRoot`，这也包括由其 `wrapper` 属性渲染的组件。请将 Hook 移至导航树内部渲染的路由或布局中。
 
+<a id="read-navigation-state" />
+
 ### 读取导航状态
 
 导航状态属于实现细节。需要 URL 或路由信息时，优先使用 `usePathname`、`useSegments` 和 `useGlobalSearchParams`。
@@ -590,6 +600,8 @@ for (const routeName of state.routeNames) {
 
 持久化状态的每个嵌套层级都必须保留有效的键和路由名称。
 
+<a id="update-custom-routers" />
+
 ### 更新自定义路由器
 
 在 SDK 58 中，请使用 `extendRouter` 或 `extendRouterActions` 扩展 `StackRouter` 或 `TabRouter` 来创建自定义路由器。Expo Router 会构建完整的初始状态，而包装器会保留基础路由器的行为和状态不变量。
@@ -627,8 +639,6 @@ for (const routeName of state.routeNames) {
 />
 
 将 `affectedRouteKey` 设为该操作选择或更改的路由，可以是未聚焦的路由。当路由器无法处理某项操作时，返回 `RouterActionHandling.Unhandled`。返回 `null` 的做法已弃用。
-
-<a id="check-handled-actions-with-isactionhandled" />
 
 #### 用 `isActionHandled` 检查已处理的操作
 
@@ -704,6 +714,8 @@ const CustomStackRouter = extendRouter(StackRouter, ({ nextKey }) => ({
 
 `extendRouter` 会继承基础路由器的 `type`。如果扩展更改后的状态需要不同的类型，请在包装器的选项中传入该类型。状态类型为可选的扩展可以省略它。
 
+<a id="update-custom-navigators" />
+
 ### 更新自定义导航器
 
 对于新的自定义集成，请在应用中使用 `createStandardRouterNavigator`，或在可复用库中使用 `integrateWithRouter`。这些 API 使用 `standard-navigation` 契约，使导航器状态、描述符、操作和事件与 Expo Router 保持一致。
@@ -745,6 +757,8 @@ const CustomStackRouter = extendRouter(StackRouter, ({ nextKey }) => ({
 使用 `TabRouter` 的自定义导航器需要在内容组件中调用 `unstable_useReconcileTabHistory`，以在导航状态中保存返回历史。请参阅 [标签页返回历史](/router/advanced/custom-navigators/#tab-back-history)。
 
 有关标准导航器概念，请参阅[自定义导航器](/router/advanced/custom-navigators/)。
+
+<a id="review-removed-expo-routerreact-navigation-exports" />
 
 ### 检查已移除的 `expo-router/react-navigation` 导出
 

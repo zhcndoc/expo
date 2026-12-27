@@ -11,12 +11,17 @@ import { BoxLink } from '~/ui/components/BoxLink';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 import { Tab, Tabs } from '~/ui/components/Tabs';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 import { BugTriageDiagram } from '~/scenes/eas/agentic-workflows/AgenticWorkflowDiagram';
 
 Bug triage 是一种自动化工作流，编码智能体会尝试在远程 Android 或 iOS 模拟器上复现报告的问题。报告来自 GitHub 议题或 TestFlight 反馈。智能体发现缺陷后，由人员阅读报告并添加 `agent` 标签。[Issue to PR](/agentic-workflows/issue-to-pr/) 随后发起包含修复的拉取请求（PR），由 [Agentic CI](/agentic-workflows/agentic-ci/) 测试修复。
 
-<a id="how-bug-triage-works" />
+<VideoBoxLink
+  videoId="tjFAbLKUVKs"
+  title="从 TestFlight 反馈到拉取请求：在 Expo 中对缺陷分类"
+  description="了解 TestFlight 截屏如何触发缺陷分类，以及智能体如何在模拟器中复现缺陷并打开包含修复的拉取请求。"
+/>
 
 ## Bug triage 的运行方式
 
@@ -53,13 +58,9 @@ Add the Bug triage workflow to my Expo project. Use https://docs.expo.dev/agenti
 
 Bug triage 需要 [Agentic CI](/agentic-workflows/agentic-ci/) 和 [Issue to PR](/agentic-workflows/issue-to-pr/)，以便修复已复现的缺陷并测试修复。请先添加这两个工作流。
 
-<a id="add-the-bug-triage-workflow" />
-
 ## 添加 Bug triage 工作流
 
 <Step label="1">
-
-<a id="update-the-github-helper" />
 
 ### 更新 GitHub 辅助文件
 
@@ -172,8 +173,6 @@ switch (command) {
 
 <Step label="2">
 
-<a id="add-the-job-script" />
-
 ### 添加作业脚本
 
 ```sh .eas/agents/reproduce.sh
@@ -195,7 +194,7 @@ source .eas/agents/start-session.sh "$PLATFORM" "$BUILD_ID" "Issue #$ISSUE_NUMBE
   cat agent-output/device.md
 } > agent-output/prompt.md
 
-env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+env -u EXPO_TOKEN -u GITHUB_TOKEN \
   timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
 
 VERDICT=$(head -n 1 agent-output/evidence/verdict.md 2> /dev/null || true)
@@ -229,8 +228,6 @@ node .eas/agents/github.mjs comment "$ISSUE_NUMBER" /tmp/comment.md
 
 <Step label="3">
 
-<a id="add-the-prompt" />
-
 ### 添加提示
 
 作业脚本会将议题及其评论和 **agent-output/device.md** 添加到此提示末尾：
@@ -249,8 +246,6 @@ Write REPLICATED only when you saw the bug yourself. Do not change the files of 
 </Step>
 
 <Step label="4">
-
-<a id="add-the-testflight-report-formatter" />
 
 ### 添加 TestFlight 报告格式化脚本
 
@@ -327,6 +322,10 @@ on:
         type: string
         required: true
 
+permissions:
+  account:
+    role: developer
+
 jobs:
   fingerprint:
     type: fingerprint
@@ -397,6 +396,10 @@ on:
         type: string
         required: true
 
+permissions:
+  account:
+    role: developer
+
 jobs:
   intake:
     if: ${{ !inputs.issue_number }}
@@ -412,7 +415,7 @@ jobs:
         name: File the TestFlight report as a GitHub issue
         run: |
           set -euo pipefail
-          EXPO_TOKEN="$EXPO_TOKEN_SIMULATOR" npx --yes eas-cli@latest testflight:feedback "$FEEDBACK_URL" --json > /tmp/feedback.json
+          npx --yes eas-cli@latest testflight:feedback "$FEEDBACK_URL" --json > /tmp/feedback.json
           node .eas/agents/feedback-issue.mjs /tmp/feedback.json /tmp/issue.md > /tmp/issue-title.txt
           ISSUE_NUMBER=$(node .eas/agents/github.mjs create-issue "$(cat /tmp/issue-title.txt)" /tmp/issue.md bug testflight)
           set-output issue_number "$ISSUE_NUMBER"
@@ -485,8 +488,6 @@ jobs:
 
 <Step label="6">
 
-<a id="push-the-workflow" />
-
 ### 推送工作流
 
 <Terminal
@@ -500,8 +501,6 @@ jobs:
 如果只测试 Android，可以省略 **.eas/agents/feedback-issue.mjs**。
 
 </Step>
-
-<a id="reproduce-a-bug-from-a-github-issue" />
 
 ## 复现 GitHub 议题中的缺陷
 
@@ -520,8 +519,6 @@ jobs:
 />
 
 如果默认分支使用其他名称，请更改 `--ref`。
-
-<a id="reproduce-a-bug-from-testflight-feedback" />
 
 ## 复现 TestFlight 反馈中的缺陷
 
@@ -557,8 +554,6 @@ jobs:
 
 App Store Connect 会启动 iOS 工作流。`intake` 作业先创建议题，然后运行 `reproduce` 作业。每份 TestFlight 报告都会创建一个新议题，即使已有对应议题。
 
-<a id="read-the-result" />
-
 ## 查看结果
 
 智能体完成后，议题会收到 **Bug triage (Android)** 或 **Bug triage (iOS)** 评论：
@@ -571,8 +566,6 @@ App Store Connect 会启动 iOS 工作流。`intake` 作业先创建议题，然
 对于结论为 `REPLICATED` 的缺陷，请在添加 `agent` 标签前阅读报告。报告可能来自测试人员，负责修改的智能体会遵循议题中的文字。添加标签后，Issue to PR 会发起包含修复的 PR，Agentic CI 会测试修复。
 
 对于 `NOT-REPLICATED`，请在议题中补充缺失的步骤，然后再次运行工作流。
-
-<a id="next-steps" />
 
 ## 下一步
 

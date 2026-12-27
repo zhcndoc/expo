@@ -153,6 +153,34 @@ export default function MatchContentsExample() {
 
 </ComponentExample>
 
+<a id="fit-contents" />
+
+### 适应内容
+
+内容需要采用理想尺寸，同时不能超出父容器时，请用 `fitContents`。例如与其他视图并排的按钮。`Host` 采用内容的理想尺寸，上限为父容器中的可用空间。空间较小时，内容会缩小，文字标签可能换行或截断。空间增加后，`Host` 会恢复理想尺寸。在 Android 和 iOS 上，此属性会转发给平台原生的 `Host`，见 [Jetpack Compose](../jetpack-compose/host) 或 [SwiftUI](../swift-ui/host)。在 Web 上，`Host` 使用 CSS 的 `fit-content` 尺寸。
+
+`matchContents` 总会给 `Host` 内容的理想尺寸。因此，与 `fitContents` 的行为不同，内容可能超出过窄的父容器。
+
+可以传入布尔值，或用对象分别设置各轴。对每个适应内容的轴，`fitContents` 会为 `Host` 设置 `flexShrink: 1`，并设置值为 `'100%'` 的 `maxWidth` 或 `maxHeight`。`style` 中的值优先。同一轴上，`fitContents` 优先于 `matchContents`。请在挂载时设置一次 `fitContents`。
+
+```tsx FitContentsExample.tsx
+import { Button, Host } from '@expo/ui';
+import { Text, View } from 'react-native';
+
+export default function FitContentsExample() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Host fitContents>
+        <Button label="Save changes" onPress={() => {}} />
+      </Host>
+      <Text>Last saved 2 minutes ago</Text>
+    </View>
+  );
+}
+```
+
+> **info** 在列布局中，使用 `fitContents` 的容器将采用内容的尺寸，不会拉伸到父容器宽度。要让控件占满宽度，请省略 `fitContents`，并在 `Host` 上设置 `style={{ width: '100%' }}`。
+
 ### 布局方向
 
 使用 `layoutDirection` 将子树渲染为从左到右或从右到左。在 Android 和 iOS 上，该属性会转发给平台原生的 `Host`（具体的平台语义请参阅 [Jetpack Compose](../jetpack-compose/host)/[SwiftUI](../swift-ui/host)）。在 Web 上，它会在底层 `View` 上设置 `dir` 属性，使后代继承所选方向。

@@ -25,14 +25,14 @@ import { Step } from '~/ui/components/Step';
 
 <Terminal
   cmd={{
-    npm: ['$ npx create-expo-module expo-native-configuration'],
-    yarn: ['$ yarn create expo-module expo-native-configuration'],
-    pnpm: ['$ pnpm create expo-module expo-native-configuration'],
-    bun: ['$ bun create expo-module expo-native-configuration'],
+    npm: ['$ npx create-expo-module expo-native-configuration --modules-api v2'],
+    yarn: ['$ yarn create expo-module expo-native-configuration --modules-api v2'],
+    pnpm: ['$ pnpm create expo-module expo-native-configuration --modules-api v2'],
+    bun: ['$ bun create expo-module expo-native-configuration --modules-api v2'],
   }}
 />
 
-本指南使用 `expo-native-configuration`/`ExpoNativeConfiguration` 作为模块项目名称。不过，你可以选择任何你喜欢的名称。
+本教程使用 [Expo Modules API 2.0](/more/create-expo-module/#--modules-api) 模板，需要 Expo SDK 59 或更高版本。出现提示时采用默认值，功能选项留空。
 
 </Step>
 
@@ -40,41 +40,36 @@ import { Step } from '~/ui/components/Step';
 
 ## 设置工作区
 
-在这个示例中，你不需要 `create-expo-module` 包含的视图模块。使用以下命令清理默认模块：
+此示例不需要 `create-expo-module` 随附的类型文件和 Web 模块。请用下面的命令清理默认模块：
 
 <Terminal
-  cmdCopy="cd expo-native-configuration && rm ios/ExpoNativeConfigurationView.swift && rm android/src/main/java/expo/modules/nativeconfiguration/ExpoNativeConfigurationView.kt && rm src/ExpoNativeConfigurationView.tsx src/ExpoNativeConfiguration.types.ts && rm src/ExpoNativeConfigurationView.web.tsx src/ExpoNativeConfigurationModule.web.ts"
+  cmdCopy="cd expo-native-configuration && rm src/ExpoNativeConfiguration.types.ts src/ExpoNativeConfigurationModule.web.ts"
   cmd={[
     '$ cd expo-native-configuration',
-    '$ rm android/src/main/java/expo/modules/nativeconfiguration/ExpoNativeConfigurationView.kt',
-    '$ rm ios/ExpoNativeConfigurationView.swift',
-    '$ rm src/ExpoNativeConfigurationView.tsx src/ExpoNativeConfiguration.types.ts',
-    '$ rm src/ExpoNativeConfigurationView.web.tsx src/ExpoNativeConfigurationModule.web.ts',
+    '$ rm src/ExpoNativeConfiguration.types.ts src/ExpoNativeConfigurationModule.web.ts',
   ]}
 />
 
-找到以下文件并用提供的最小样板替换它们：
+找到以下文件并替换为给出的最简样板代码。原生模块使用 Expo Modules API 2.0。`@ExpoModule` 特性将类注册为模块，`@JS` 特性将函数暴露给 JavaScript。
 
 - **android/src/main/java/expo/modules/nativeconfiguration/ExpoNativeConfigurationModule.kt**
 - **ios/ExpoNativeConfigurationModule.swift**
 - **src/ExpoNativeConfigurationModule.ts**
 - **src/index.ts**
 - **example/App.tsx**
-- **package.json**
 
 ```kotlin android/src/main/java/expo/modules/nativeconfiguration/ExpoNativeConfigurationModule.kt
 package expo.modules.nativeconfiguration
 
-import expo.modules.kotlin.modules.Module
-import expo.modules.kotlin.modules.ModuleDefinition
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
 
+@ExpoModule("ExpoNativeConfiguration")
 class ExpoNativeConfigurationModule : Module() {
-  override fun definition() = ModuleDefinition {
-    Name("ExpoNativeConfiguration")
-
-    Function("getApiKey") {
-      return@Function "api-key"
-    }
+  @JS
+  fun getApiKey(): String {
+    return "api-key"
   }
 }
 ```
@@ -82,13 +77,11 @@ class ExpoNativeConfigurationModule : Module() {
 ```swift ios/ExpoNativeConfigurationModule.swift
 import ExpoModulesCore
 
+@ExpoModule("ExpoNativeConfiguration")
 public class ExpoNativeConfigurationModule: Module {
-  public func definition() -> ModuleDefinition {
-    Name("ExpoNativeConfiguration")
-
-    Function("getApiKey") { () -> String in
-      "api-key"
-    }
+  @JS
+  func getApiKey() -> String {
+    return "api-key"
   }
 }
 ```
@@ -97,17 +90,17 @@ public class ExpoNativeConfigurationModule: Module {
 import { NativeModule, requireNativeModule } from 'expo';
 
 declare class ExpoNativeConfigurationModule extends NativeModule {
-  getApiKey(): string;
+  getApiKey(): string | null;
 }
 
-// 此调用从 JSI 加载原生模块对象。
+// This call loads the native module object from the JSI.
 export default requireNativeModule<ExpoNativeConfigurationModule>('ExpoNativeConfiguration');
 ```
 
 ```ts src/index.ts
 import ExpoNativeConfigurationModule from './ExpoNativeConfigurationModule';
 
-export function getApiKey(): string {
+export function getApiKey(): string | null {
   return ExpoNativeConfigurationModule.getApiKey();
 }
 ```
@@ -119,20 +112,9 @@ import { Text, View } from 'react-native';
 export default function App() {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>API key: {ExpoNativeConfiguration.getApiKey()}</Text>
+      <Text>API key: {ExpoNativeConfiguration.getApiKey() ?? 'Missing API key'}</Text>
     </View>
   );
-}
-```
-
-{/* prettier-ignore */}
-```json package.json
-{
-  /* @hide ... */ /* @end */
-  "dependencies": {
-    "expo-native-configuration": "file:.."
-    /* @hide ... */ /* @end */
-  }
 }
 ```
 
@@ -170,55 +152,43 @@ export default function App() {
 <Terminal
   cmd={{
     npm: [
-      '# 进入示例项目',
+      '# Navigate to the example project',
       '$ cd example',
       '',
-      '# 重新安装依赖',
-      '$ rm -rf node_modules && npm install',
-      '',
-      '# 在 Android 上运行示例应用',
+      '# Run the example app on Android',
       '$ npx expo run:android',
       '',
-      '# 在 iOS 上运行示例应用',
+      '# Run the example app on iOS',
       '$ npx expo run:ios',
     ],
     yarn: [
-      '# 进入示例项目',
+      '# Navigate to the example project',
       '$ cd example',
       '',
-      '# 重新安装依赖',
-      '$ rm -rf node_modules && yarn install',
-      '',
-      '# 在 Android 上运行示例应用',
+      '# Run the example app on Android',
       '$ yarn expo run:android',
       '',
-      '# 在 iOS 上运行示例应用',
+      '# Run the example app on iOS',
       '$ yarn expo run:ios',
     ],
     pnpm: [
-      '# 进入示例项目',
+      '# Navigate to the example project',
       '$ cd example',
       '',
-      '# 重新安装依赖',
-      '$ rm -rf node_modules && pnpm install',
-      '',
-      '# 在 Android 上运行示例应用',
+      '# Run the example app on Android',
       '$ pnpm expo run:android',
       '',
-      '# 在 iOS 上运行示例应用',
+      '# Run the example app on iOS',
       '$ pnpm expo run:ios',
     ],
     bun: [
-      '# 进入示例项目',
+      '# Navigate to the example project',
       '$ cd example',
       '',
-      '# 重新安装依赖',
-      '$ rm -rf node_modules && bun install',
-      '',
-      '# 在 Android 上运行示例应用',
+      '# Run the example app on Android',
       '$ bun expo run:android',
       '',
-      '# 在 iOS 上运行示例应用',
+      '# Run the example app on iOS',
       '$ bun expo run:ios',
     ],
   }}
@@ -249,7 +219,7 @@ const withMyApiKey = config => {
 - 插件必须是同步的，并且其返回值必须可序列化，除了添加的任何 `mods` 之外。
 - 当 `expo/config` 的 `getConfig` 方法读取配置时，会调用 `plugins`。相反，`mods` 只会在 `npx expo prebuild` 的“同步”阶段被调用。
 
-> 虽然不是必需的，但建议使用 [`expo-module-scripts`](https://www.npmjs.com/package/expo-module-scripts) 来简化插件开发。它为 TypeScript 和 Jest 提供了推荐的默认配置。更多信息请参阅[配置插件指南](https://github.com/expo/expo/tree/main/packages/expo-module-scripts#-config-plugin)。
+生成的模块包含插件构建脚本。请配置 TypeScript，使其分别编译插件和模块，以便 Node.js 在 Prebuild 期间加载插件。
 
 先使用这个最小样板创建你的插件。创建一个用于用 TypeScript 编写插件的 **plugin** 目录，并在项目根目录添加一个 **app.plugin.js** 文件，它将作为插件入口点。
 
@@ -257,8 +227,11 @@ const withMyApiKey = config => {
 
 ```json plugin/tsconfig.json
 {
-  "extends": "expo-module-scripts/tsconfig.plugin",
   "compilerOptions": {
+    "module": "Node16",
+    "target": "ES2022",
+    "strict": true,
+    "skipLibCheck": true,
     "outDir": "build",
     "rootDir": "src"
   },
@@ -377,14 +350,14 @@ const withMyApiKey: ConfigPlugin<{ apiKey: string }> = (config, { apiKey }) => {
 export default withMyApiKey;
 ```
 
-插件准备好后，更新示例应用，将你的 API key 作为配置选项传递给插件。如下所示修改 **example/app.json** 中的 `plugins` 字段：
+此示例请使用公开 API 密钥。持有该应用副本的任何人都可读取 **AndroidManifest.xml** 与 **Info.plist** 中的值。请通过 **example/app.json** 将密钥传给插件。
 
 {/* prettier-ignore */}
 ```json example/app.json
 {
   "expo": {
     /* @hide ... */ /* @end */
-    "plugins": [["../app.plugin.js", { "apiKey": "custom_secret_api" }]]
+    "plugins": [["../app.plugin.js", { "apiKey": "example-api-key" }]]
   }
 }
 ```
@@ -404,19 +377,19 @@ export default withMyApiKey;
 ```kotlin android/src/main/java/expo/modules/nativeconfiguration/ExpoNativeConfigurationModule.kt
 package expo.modules.nativeconfiguration
 
-import expo.modules.kotlin.modules.Module
-import expo.modules.kotlin.modules.ModuleDefinition
 import android.content.pm.PackageManager
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.react.androidContext
 
-class ExpoNativeConfigurationModule() : Module() {
-  override fun definition() = ModuleDefinition {
-    Name("ExpoNativeConfiguration")
+@ExpoModule("ExpoNativeConfiguration")
+class ExpoNativeConfigurationModule : Module() {
+  @JS
+  fun getApiKey(): String? {
+    val applicationInfo = androidContext.packageManager.getApplicationInfo(androidContext.packageName, PackageManager.GET_META_DATA)
 
-    Function("getApiKey") {
-      val applicationInfo = appContext?.reactContext?.packageManager?.getApplicationInfo(appContext?.reactContext?.packageName.toString(), PackageManager.GET_META_DATA)
-
-      return@Function applicationInfo?.metaData?.getString("MY_CUSTOM_API_KEY")
-    }
+    return applicationInfo.metaData?.getString("MY_CUSTOM_API_KEY")
   }
 }
 ```
@@ -426,13 +399,11 @@ class ExpoNativeConfigurationModule() : Module() {
 ```swift ios/ExpoNativeConfigurationModule.swift
 import ExpoModulesCore
 
+@ExpoModule("ExpoNativeConfiguration")
 public class ExpoNativeConfigurationModule: Module {
-  public func definition() -> ModuleDefinition {
-    Name("ExpoNativeConfiguration")
-
-    Function("getApiKey") {
-     return Bundle.main.object(forInfoDictionaryKey: "MY_CUSTOM_API_KEY") as? String
-    }
+  @JS
+  func getApiKey() -> String? {
+    return Bundle.main.object(forInfoDictionaryKey: "MY_CUSTOM_API_KEY") as? String
   }
 }
 ```
@@ -443,7 +414,7 @@ public class ExpoNativeConfigurationModule: Module {
 
 ## 运行你的模块
 
-当你的原生模块读取了添加到原生文件中的字段后，你现在就可以运行示例应用，并使用 `ExamplePlugin.getApiKey()` 函数访问你的自定义 API key。
+重新构建示例应用。**example/App.tsx** 中对 `ExpoNativeConfiguration.getApiKey()` 的调用此时会返回 `"example-api-key"`。缺少密钥时，返回 `null`。
 
 <Terminal
   cmd={{
@@ -507,8 +478,8 @@ public class ExpoNativeConfigurationModule: Module {
 如果你想挑战一下自己，让这个插件更灵活，这个练习对你开放。修改插件，使其允许传入任意一组配置键和值，并添加从模块中读取任意键的功能。
 
 <BoxLink
-  title="Expo 模块 API 参考"
-  description="使用 Kotlin 和 Swift 创建原生模块的参考文档。"
+  title="Module DSL 参考"
+  description="查看 Expo Modules API 1.0 中用 Kotlin 和 Swift 定义模块的语法。"
   href="/modules/module-api/"
   Icon={CpuChip01Icon}
 />

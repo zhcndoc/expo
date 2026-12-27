@@ -42,7 +42,7 @@ import { PlatformSpotlight, PlatformTabsGroup } from '~/ui/components/PlatformTa
 ## 从 `@react-native-menu/menu` 迁移
 
 - 将导入从 `import { MenuView } from '@react-native-menu/menu'` 更新为 `import { MenuView } from '@expo/ui/community/menu'`。
-- Android 上的 `action.image` 与上游不同。`@react-native-menu/menu` 期望的是一个 **drawable 资源名** 字符串（例如 `'ic_menu_add'`），它会在 `android/app/src/main/res/drawable/` 下解析该资源。这个直接替换版本 **不会** 解析 drawable 资源名——请改为传入 `ImageSourcePropType`（例如 `require('@expo/material-symbols/edit.xml')`）。在 iOS 上，字符串值会被当作 SF Symbol 名称接受。使用 [`Icon.select`](../universal/icon) 同时为两个平台定义，以便未使用的一侧可以按平台被 tree-shake 掉。
+- Android 上的 `action.image` 与上游用法不同。`@react-native-menu/menu` 接受**可绘制资源名称**字符串（例如 `'ic_menu_add'`），并从 `android/app/src/main/res/drawable/` 中解析。此替代实现**不会**解析可绘制资源名称，请传入 `ImageSourcePropType`（例如 `require('@expo/material-symbols/edit.xml')`）。iOS 接受 SF Symbol 名称的字符串。用 [`Icon.select`](../universal/icon) 在各调用处同时定义两个平台的值，这样打包时会按平台移除未使用的一侧。要使用应用资源目录中的图像或符号集，请改为设置 `imageAssetName`（仅 iOS）。
 - `title` 仅在 iOS 上渲染为分组标题。Android 的 Material 菜单不提供标题插槽。
 - 在 Android 上，`MenuView` 会用自己的 `Pressable` 包裹触发器以打开菜单，因此你传入的 `children` 上附加的 `onPress`/`onLongPress` 处理函数不会触发——外层包装会抢占该手势。请把该处理函数移到你的 `onPressAction` 分支逻辑中，或者如果你需要在触发器上保留单击和长按的不同动作，请使用更底层的 [`DropdownMenu`](../jetpack-compose/dropdownmenu) 基础组件。
 - 命令式的 `ref.show()` API **仅限 Android**。SwiftUI 的 `Menu`/`ContextMenu` 没有程序化打开 API，所以在 iOS 上该调用不会生效（并会有一次性的开发警告）。
@@ -249,6 +249,31 @@ export default function ToggleMenuExample() {
 ```
 
 </ComponentExample>
+
+<a id="accessibility" />
+
+## 无障碍
+
+在 iOS 上，点击后打开菜单的按钮本身没有无障碍标签。可以设置 `accessibilityLabel`，并按需提供 `accessibilityHint`，让 VoiceOver 能识别它。
+
+```tsx
+import { MenuView } from '@expo/ui/community/menu';
+import { Text, View } from 'react-native';
+
+export default function LabeledMenuExample() {
+  return (
+    <MenuView
+      accessibilityLabel="More options"
+      accessibilityHint="Shows actions for this item"
+      actions={[{ id: 'rename', title: 'Rename' }]}
+      onPressAction={e => console.log(e.nativeEvent.event)}>
+      <View>
+        <Text>Options</Text>
+      </View>
+    </MenuView>
+  );
+}
+```
 
 ## API
 

@@ -17,7 +17,7 @@ import { Terminal } from '~/ui/components/Snippet';
 | 命令 | 会话选择方式 |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs` | 依次查找 `--id <session-id>`、**.env.eas-simulator** 中的 ID，以及 shell 环境中的 `EAS_SIMULATOR_SESSION_ID` |
-| `simulator:control` | ID 查找方式与 `simulator:get` 一致 |
+| `simulator:network-requests`、`simulator:crashes`、`simulator:control` | 按与 `simulator:get` 相同的方式查找 ID |
 | `simulator:exec` | 仅使用环境中的连接详情，无需传入 ID。 |
 | `simulator:egress` | 使用 **.env.eas-simulator**。指定 `--config-type env` 时，使用 shell 环境。 |
 | agent-device 等控制工具命令 | 使用 `simulator:exec` 加载的变量 |
@@ -45,9 +45,7 @@ import { Terminal } from '~/ui/components/Snippet';
   ]}
 />
 
-输出的导出语句省略 `EAS_SIMULATOR_SESSION_ID`。针对每个会话运行 `simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs` 和 `simulator:control` 时，请使用 `--id`。
-
-<a id="confirm-that-the-agent-controls-the-remote-device" />
+命令输出的环境变量配置中不含 `EAS_SIMULATOR_SESSION_ID`。运行接受会话 ID 的命令时，要为每个会话传入 `--id <session-id>`。详见[命令如何选择会话](#how-a-command-selects-its-session)。
 
 ## 确认智能体控制的是远程设备
 
@@ -58,22 +56,6 @@ import { Terminal } from '~/ui/components/Snippet';
 1. 运行 `eas simulator:get --json`，检查 ID 是否与启动命令输出的 ID 匹配。
 2. 确认状态是 `IN_PROGRESS`。
 3. 运行 `eas simulator:exec npx agent-device@latest open <app>`，检查 **Session state** 路径在 Android 上是否以 **/home/expo/** 开头，或在 iOS 上是否以 **/Users/expo/** 开头。如果路径位于自己的主目录，说明智能体控制的是本地设备。`agent-device session state-dir` 会输出本地路径，因此请通过前面的命令确认。
-
-<a id="control-more-than-one-simulator-in-one-session" />
-
-## 在一个会话中控制多台模拟器
-
-一个 iOS 会话可以启动多台 iOS 模拟器。会话开始时会启动一台设备，默认的 agent-device 会话已绑定到该设备，因此在默认会话中使用 `--device` 会返回 `INVALID_ARGS`。要启动和控制另一台设备，请使用单独命名的 agent-device 会话。启动设备时传入 `--session <name>` 和 `--device "<name>"`，随后向用于该设备的每条命令传入 `--session <name>`。agent-device 的 `--device` 标志只接受设备名称。要通过唯一设备标识符（UDID）选择设备，请使用 `--udid <UDID>`。
-
-<Terminal
-  cmd={[
-    '$ eas simulator:exec npx agent-device@latest devices --platform ios',
-    '$ eas simulator:exec npx agent-device@latest boot --platform ios --session ipad --device "iPad mini (A17 Pro)"',
-    '$ eas simulator:exec npx agent-device@latest open com.apple.Preferences --platform ios --session ipad --device "iPad mini (A17 Pro)"',
-  ]}
-/>
-
-<a id="agent-identifiers" />
 
 ## 智能体标识符
 

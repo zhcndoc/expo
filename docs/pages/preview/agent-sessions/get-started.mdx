@@ -1,0 +1,106 @@
+---
+title: Agent Sessions 快速开始
+sidebar_title: 快速开始
+description: 连接 Claude Code 或 Codex 订阅，然后在工作流运行中使用智能体。
+---
+
+import { BookOpen02Icon } from '@expo/styleguide-icons/outline/BookOpen02Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
+import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { Terminal } from '~/ui/components/Snippet';
+
+将 Claude Code 或 Codex 订阅连接到 Expo 账户，随后就可在工作流运行中使用智能体。
+
+<Prerequisites>
+  <Requirement title="关联 Expo 项目">
+    工作流对连接所属账户中的项目运行。如果项目没有项目 ID，请运行：
+
+    <Terminal cmd={['$ eas init']} />
+
+  </Requirement>
+  <Requirement title="安装 EAS CLI">
+    通过终端运行工作流需要 EAS CLI：
+
+    <Terminal cmd={['$ npm install -g eas-cli', '$ eas login']} />
+
+  </Requirement>
+  <Requirement title="准备 Claude Code 或 Codex 账户">
+    需要一个开通了可连接 Expo 的订阅的 Claude Code 或 Codex 账户。管理连接需要 Expo 账户的 Owner 或 Admin 角色。
+  </Requirement>
+</Prerequisites>
+
+<a id="connect-an-agent-provider" />
+
+## 连接智能体提供商
+
+打开账户的[连接设置](https://expo.dev/accounts/[account]/settings/connections)，连接 Claude Code 或 Codex。
+
+工作流使用项目所属 Expo 账户上的连接。请勿将提供商凭据写入工作流文件或提示词。
+
+<a id="add-an-agent-job" />
+
+## 添加智能体作业
+
+在项目中创建 **.eas/workflows/agent-smoke-test.yml**：
+
+```yaml .eas/workflows/agent-smoke-test.yml
+name: Agent smoke test
+
+jobs:
+  inspect:
+    type: agent
+    params:
+      agent_kind: claude-code
+      max_duration_minutes: 10
+      limits:
+        builds: 0
+        simulator_minutes: 0
+        sandbox_minutes: 5
+        concurrent_sandboxes: 1
+      prompt: |
+        Use the Expo MCP sandbox tools for this project.
+        Create one empty Linux sandbox with maxDurationMinutes set to 5.
+        Wait until it is running, then run node --version.
+        Write a short report.md with the command, output, and any errors.
+        Upload report.md with sandbox_artifact_create and report its ID.
+        Do not build, start a simulator, edit the app, push, or publish.
+        Stop the sandbox and verify it is stopped before finishing.
+```
+
+此作业允许智能体运行 10 分钟、沙盒运行最多 5 分钟，并禁止使用构建或模拟器。详见[预算](/preview/agent-sessions/budgets/)。
+
+<a id="run-the-workflow" />
+
+## 运行工作流
+
+在项目目录运行：
+
+<Terminal cmd={['$ eas workflow:run .eas/workflows/agent-smoke-test.yml']} />
+
+打开 CLI 返回的工作流 URL，查看智能体作业的进度和最终响应。
+
+<a id="next-steps" />
+
+## 后续步骤
+
+<BoxLink
+  title="在 Android 和 iOS 上测试拉取请求的改动"
+  description="为拉取请求创建构建，在远程模拟器中测试受影响的用户流程并报告结果。"
+  href="/preview/agent-sessions/examples/test-pull-request-changes/"
+  Icon={BookOpen02Icon}
+/>
+
+<BoxLink
+  title="根据 Expo Observe 错误提出修复方案"
+  description="调查每个新的错误分组，提交已测试的补丁供审核。"
+  href="/preview/agent-sessions/examples/observe-error-to-fix/"
+  Icon={BookOpen02Icon}
+/>
+
+<BoxLink
+  title="复现并独立验证问题"
+  description="由一个智能体复现问题，再由另一个智能体独立验证。"
+  href="/preview/agent-sessions/examples/reproduce-and-verify-an-issue/"
+  Icon={BookOpen02Icon}
+/>

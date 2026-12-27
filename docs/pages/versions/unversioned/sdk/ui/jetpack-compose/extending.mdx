@@ -39,54 +39,27 @@ import { CODE } from '~/ui/components/Text';
 
 <Step label="1">
 
-在你的项目中创建一个本地 Expo 模块：
+在项目中通过 `ComposeView` 功能示例创建本地 Expo 模块：
 
-<Terminal cmd={['$ npx create-expo-module@latest --local my-ui']} />
+<Terminal
+  cmd={[
+    '$ npx create-expo-module@latest --local my-ui --platform android --features ComposeView',
+  ]}
+/>
+
+`ComposeView` 功能会在模块的 **android/build.gradle** 中启用 Jetpack Compose，并依赖 `expo-ui` 和 Compose 库。Expo Modules API 2.0 暂不支持 Compose 视图。命令会用 Module DSL 生成 Android 原生代码，并发出警告。
 
 </Step>
 
 <Step label="2">
 
-更新模块的 **android/build.gradle**，启用 Jetpack Compose 并依赖 `expo-ui`。以下代码片段中的注释标记了你需要添加到默认脚手架中的行：
+接下来的步骤会替换示例视图，请先将其删除：
 
-```groovy modules/my-ui/android/build.gradle
-// Pull in the Kotlin Compose compiler plugin classpath.
-buildscript {
-  repositories {
-    mavenCentral()
-  }
-  dependencies {
-    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${kotlinVersion}")
-  }
-}
-
-apply plugin: 'com.android.library'
-apply plugin: 'expo-module-gradle-plugin'
-apply plugin: 'org.jetbrains.kotlin.plugin.compose' // 应用 Compose 编译器插件。
-
-// ... group / version
-
-android {
-  // ... namespace, defaultConfig
-
-  // 为此模块开启 Jetpack Compose。
-  buildFeatures {
-    compose true
-  }
-}
-
-// 依赖 `expo-ui` 以及你使用的 Compose 库。
-dependencies {
-  if (findProject(':expo-ui') != null) {
-    implementation project(':expo-ui')
-  } else {
-    implementation 'expo.modules.ui:expo.modules.ui:+'
-  }
-  implementation 'androidx.compose.foundation:foundation-android:1.10.6'
-  implementation 'androidx.compose.ui:ui-android:1.10.6'
-  implementation 'androidx.compose.material3:material3:1.5.0-alpha17'
-}
-```
+<Terminal
+  cmd={[
+    '$ rm modules/my-ui/android/src/main/java/expo/modules/myui/MyUiComposeView.kt modules/my-ui/src/MyUiComposeView.tsx',
+  ]}
+/>
 
 </Step>
 
@@ -202,7 +175,7 @@ export function MyCustomView({
 
 <Step label="6">
 
-从模块的入口点导出该组件：
+创建 **modules/my-ui/index.ts** 作为模块入口，再导出组件。
 
 ```ts modules/my-ui/index.ts
 export {
@@ -215,7 +188,7 @@ export {
 
 ### 使用自定义组件
 
-你的自定义组件现在可以使用所有内置 Expo UI 修饰符：
+用 `npx expo run:android` 重新构建 Android 应用，将新的原生视图纳入构建。之后就可以在此组件上使用 Expo UI 修饰符。
 
 ```tsx src/app/index.tsx
 import { Host, Text } from '@expo/ui/jetpack-compose';
@@ -362,6 +335,8 @@ export { customBorder } from './src/modifiers';
 </Step>
 
 ### 使用自定义修饰符
+
+注册原生修饰符后，请重新构建 Android 应用。
 
 你的自定义修饰符可用于任何 Expo UI 组件：
 

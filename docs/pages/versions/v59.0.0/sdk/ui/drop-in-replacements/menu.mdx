@@ -1,0 +1,286 @@
+---
+title: 菜单
+description: 与 @react-native-menu/menu 兼容的菜单。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'ios', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { ComponentExample } from '~/ui/components/ComponentExample';
+import { PlatformSpotlight, PlatformTabsGroup } from '~/ui/components/PlatformTabs';
+
+一个与 [`@react-native-menu/menu`](https://www.npmjs.com/package/@react-native-menu/menu) 的 API 兼容的 `MenuView` 组件。支持单击（默认）和长按（`shouldOpenOnLongPress`）两种触发方式。
+
+在内部，此组件封装了平台特定的 `@expo/ui` 基础组件：
+
+- **Android**: [Jetpack Compose 下拉菜单](../jetpack-compose/dropdownmenu)，锚定到内部的 `Pressable` 触发器。
+- **iOS**: [SwiftUI 菜单](../swift-ui/menu)用于点击触发，[SwiftUI 上下文菜单](../swift-ui/contextmenu)用于长按触发。
+
+如果你需要更底层的控制，请直接使用这些基础组件。
+
+<PlatformTabsGroup>
+
+<PlatformSpotlight
+  android={{
+    src: '/static/images/expo-ui/community-menu/android-light.webp',
+    darkSrc: '/static/images/expo-ui/community-menu/android-dark.webp',
+    alt: '一个打开的菜单，其中包含“编辑”行和“删除”行',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/community-menu/ios-light.webp',
+    darkSrc: '/static/images/expo-ui/community-menu/ios-dark.webp',
+    alt: '一个打开的菜单，其中包含“编辑”行和红色的“删除”行',
+  }}
+/>
+
+## 安装
+
+<APIInstallSection />
+
+## 从 `@react-native-menu/menu` 迁移
+
+- 将导入从 `import { MenuView } from '@react-native-menu/menu'` 更新为 `import { MenuView } from '@expo/ui/community/menu'`。
+- Android 上的 `action.image` 与上游用法不同。`@react-native-menu/menu` 接受**可绘制资源名称**字符串（例如 `'ic_menu_add'`），并从 `android/app/src/main/res/drawable/` 中解析。此替代实现**不会**解析可绘制资源名称，请传入 `ImageSourcePropType`（例如 `require('@expo/material-symbols/edit.xml')`）。iOS 接受 SF Symbol 名称的字符串。用 [`Icon.select`](../universal/icon) 在各调用处同时定义两个平台的值，这样打包时会按平台移除未使用的一侧。要使用应用资源目录中的图像或符号集，请改为设置 `imageAssetName`（仅 iOS）。
+- `title` 仅在 iOS 上渲染为分组标题。Android 的 Material 菜单不提供标题插槽。
+- 在 Android 上，`MenuView` 会用自己的 `Pressable` 包裹触发器以打开菜单，因此你传入的 `children` 上附加的 `onPress`/`onLongPress` 处理函数不会触发——外层包装会抢占该手势。请把该处理函数移到你的 `onPressAction` 分支逻辑中，或者如果你需要在触发器上保留单击和长按的不同动作，请使用更底层的 [`DropdownMenu`](../jetpack-compose/dropdownmenu) 基础组件。
+- 命令式的 `ref.show()` API **仅限 Android**。SwiftUI 的 `Menu`/`ContextMenu` 没有程序化打开 API，所以在 iOS 上该调用不会生效（并会有一次性的开发警告）。
+- 以下来自 `@react-native-menu/menu` 的属性不受支持：`themeVariant`、`hitSlop`、`isAnchoredToRight`、`subtitle`、`keepsMenuPresented`、`preferredElementSize`，以及 `state: 'mixed'`。
+
+## 基本用法
+
+将任意视图作为触发器。`MenuView` 会自动附加自身的点击或长按处理。
+
+<ComponentExample
+  title="MenuExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/community-menu-basic-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-menu-basic-android-dark.webp',
+    alt: 'An open menu with an Edit row and a Delete row',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/community-menu-basic-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-menu-basic-ios-dark.webp',
+    alt: 'An open menu with an Edit row and a red Delete row',
+  }}>
+
+```tsx
+import { Icon } from '@expo/ui';
+import { MenuView } from '@expo/ui/community/menu';
+import { Text, useColorScheme, View } from 'react-native';
+
+const editIcon = Icon.select({
+  ios: 'pencil',
+  android: import('@expo/material-symbols/edit.xml'),
+});
+
+const deleteIcon = Icon.select({
+  ios: 'trash',
+  android: import('@expo/material-symbols/delete.xml'),
+});
+
+export default function MenuExample() {
+  const colorScheme = useColorScheme();
+  return (
+    <MenuView
+      actions={[
+        { id: 'edit', title: '编辑', image: editIcon },
+        { id: 'delete', title: '删除', image: deleteIcon, attributes: { destructive: true } },
+      ]}
+      onPressAction={e => console.log(e.nativeEvent.event)}>
+      <View>
+        <Text style={{ color: colorScheme === 'dark' ? '#FFFFFF' : '#000000' }}>Open menu</Text>
+      </View>
+    </MenuView>
+  );
+}
+```
+
+</ComponentExample>
+
+## 长按（上下文菜单）
+
+设置 `shouldOpenOnLongPress` 将其渲染为上下文菜单。在 Android 上，长按触发器会打开同一个受控菜单。在 iOS 上，它使用 SwiftUI 的 `ContextMenu`，并将触发器显示为模糊预览。
+
+<ComponentExample
+  title="LongPressMenuExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/community-menu-long-press-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-menu-long-press-android-dark.webp',
+    alt: 'An open menu with Copy and Share rows',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/community-menu-long-press-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-menu-long-press-ios-dark.webp',
+    alt: 'An open context menu with Copy and Share rows',
+  }}>
+
+```tsx
+import { Icon } from '@expo/ui';
+import { MenuView } from '@expo/ui/community/menu';
+import { Text, useColorScheme, View } from 'react-native';
+
+const copyIcon = Icon.select({
+  ios: 'doc.on.doc',
+  android: import('@expo/material-symbols/content_copy.xml'),
+});
+
+const shareIcon = Icon.select({
+  ios: 'square.and.arrow.up',
+  android: import('@expo/material-symbols/share.xml'),
+});
+
+export default function LongPressMenuExample() {
+  const colorScheme = useColorScheme();
+  return (
+    <MenuView
+      shouldOpenOnLongPress
+      actions={[
+        { id: 'copy', title: '复制', image: copyIcon },
+        { id: 'share', title: '分享', image: shareIcon },
+      ]}
+      onPressAction={e => console.log(e.nativeEvent.event)}>
+      <View style={{ padding: 8 }}>
+        <Text style={{ color: colorScheme === 'dark' ? '#FFFFFF' : '#000000' }}>Long-press me</Text>
+      </View>
+    </MenuView>
+  );
+}
+```
+
+</ComponentExample>
+
+## 子菜单和内联分组
+
+`subactions` 默认将嵌套操作渲染为子菜单。在父项上设置 `displayInline: true` 可将子项渲染为内联分组，适合将操作分组。在 Android 上，子项会在菜单中显示为独立分组。在 iOS 上，父项的 `title` 会作为分组标题。
+
+<ComponentExample
+  title="SubmenuExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/community-menu-submenu-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-menu-submenu-android-dark.webp',
+    alt: 'An open menu with the Sort by submenu expanded',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/community-menu-submenu-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-menu-submenu-ios-dark.webp',
+    alt: 'An open menu with the Sort by submenu expanded',
+  }}>
+
+```tsx
+import { MenuView } from '@expo/ui/community/menu';
+import { Text, useColorScheme, View } from 'react-native';
+
+export default function SubmenuExample() {
+  const colorScheme = useColorScheme();
+  return (
+    <MenuView
+      actions={[
+        { id: 'rename', title: '重命名' },
+        {
+          id: 'sort', title: '排序方式',
+          subactions: [
+            { id: 'sort-name', title: '名称' },
+            { id: 'sort-date', title: '日期' },
+            { id: 'sort-size', title: '大小' },
+          ],
+        },
+        {
+          id: 'share-section',
+          title: '分享',
+          displayInline: true,
+          subactions: [
+            { id: 'share-airdrop', title: 'AirDrop' },
+            { id: 'share-message', title: '信息' },
+          ],
+        },
+      ]}
+      onPressAction={e => console.log(e.nativeEvent.event)}>
+      <View>
+        <Text style={{ color: colorScheme === 'dark' ? '#FFFFFF' : '#000000' }}>Open menu</Text>
+      </View>
+    </MenuView>
+  );
+}
+```
+
+</ComponentExample>
+
+## 带复选标记的切换项
+
+将 `state` 设置为 `'on'` 或 `'off'`，可将操作渲染为可切换项，并在开启时显示前置复选标记。选择该操作会触发 `onPressAction`，调用方负责更新状态。
+
+<ComponentExample
+  title="ToggleMenuExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/community-menu-toggle-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-menu-toggle-android-dark.webp',
+    alt: 'An open menu with a checkmark next to Pin to top',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/community-menu-toggle-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-menu-toggle-ios-dark.webp',
+    alt: 'An open menu with a checkmark next to Pin to top',
+  }}>
+
+```tsx
+import { MenuView } from '@expo/ui/community/menu';
+import { useState } from 'react';
+import { Text, useColorScheme, View } from 'react-native';
+
+export default function ToggleMenuExample() {
+  const colorScheme = useColorScheme();
+  const [pinned, setPinned] = useState(false);
+  return (
+    <MenuView
+      actions={[{ id: 'pin', title: '置顶', state: pinned ? 'on' : 'off' }]}
+      onPressAction={e => {
+        if (e.nativeEvent.event === 'pin') setPinned(p => !p);
+      }}>
+      <View>
+        <Text style={{ color: colorScheme === 'dark' ? '#FFFFFF' : '#000000' }}>
+          {pinned ? 'Pinned' : 'Not pinned'}
+        </Text>
+      </View>
+    </MenuView>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="accessibility" />
+
+## 无障碍
+
+在 iOS 上，点击后打开菜单的按钮本身没有无障碍标签。可以设置 `accessibilityLabel`，并按需提供 `accessibilityHint`，让 VoiceOver 能识别它。
+
+```tsx
+import { MenuView } from '@expo/ui/community/menu';
+import { Text, View } from 'react-native';
+
+export default function LabeledMenuExample() {
+  return (
+    <MenuView
+      accessibilityLabel="More options"
+      accessibilityHint="Shows actions for this item"
+      actions={[{ id: 'rename', title: 'Rename' }]}
+      onPressAction={e => console.log(e.nativeEvent.event)}>
+      <View>
+        <Text>Options</Text>
+      </View>
+    </MenuView>
+  );
+}
+```
+
+## API
+
+```tsx
+import { MenuView } from '@expo/ui/community/menu';
+```
+
+<APISection packageName="expo-ui/community/menu" apiName="MenuView" />
+
+</PlatformTabsGroup>

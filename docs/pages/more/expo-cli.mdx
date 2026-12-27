@@ -35,17 +35,22 @@ Usage
 Commands
   start, export
   run:ios, run:android, prebuild
-  install, customize, config
+  install, customize, config, serve
   login, logout, whoami, register
 
+Agent Commands
+  command, command:ps, command:events
+
 Options
-  --version, -v   版本号
-  --help, -h      使用信息
+  --version, -v   Version number
+  --help, -h      Usage info
 ```
 
 你可以使用 `--help` 或 `-h` 标志运行任何命令来了解更多信息：
 
 <Terminal cmd={['$ npx expo login -h']} />
+
+<a id="installation" />
 
 ## 安装
 
@@ -54,6 +59,8 @@ Expo CLI 包含在 `expo` 包中。你可以使用 npm 或 yarn 安装它：
 <Terminal cmd={['$ yarn add expo']} />
 
 > 未使用 [Expo Prebuild](#prebuild) 的项目需要进行额外设置，以确保所有自定义的 Expo 打包功能正常工作：[现有 React Native 应用的 Metro 设置](/versions/latest/config/metro/#existing-react-native-apps)。
+
+<a id="develop" />
 
 ## 开发
 
@@ -68,7 +75,7 @@ Expo CLI 包含在 `expo` 包中。你可以使用 npm 或 yarn 安装它：
 进程中显示的 UI 被称为 **终端 UI**。它包含一个二维码（用于开发服务器 URL）以及你可以按下的一组键盘快捷键：
 
 | 键盘快捷键                    | 描述                                                                                                                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | <kbd>A</kbd>                 | 在已连接的 Android 设备上打开项目。                                                                                                                                                        |
 | <kbd>Shift</kbd> + <kbd>A</kbd> | 选择要打开的 Android 设备或模拟器。                                                                                                                                                       |
 | <kbd>I</kbd>                 | 在 iOS 模拟器中打开项目。                                                                                                                                                                  |
@@ -109,6 +116,8 @@ Expo CLI 包含在 `expo` 包中。你可以使用 npm 或 yarn 安装它：
 
 将会打开应用到：`exp://expo.dev:80`（`:80` 是针对 Android WebSockets 的临时解决方法）。
 
+<a id="tunneling" />
+
 #### 隧道
 
 受限的网络条件（公共 Wi-Fi 中很常见）、防火墙（Windows 用户中很常见）或模拟器配置错误，都会使远程设备难以通过 lan/localhost 连接到你的开发服务器。
@@ -145,6 +154,8 @@ Expo CLI 包含在 `expo` 包中。你可以使用 npm 或 yarn 安装它：
 
 Expo CLI 会发出网络请求，使用你的用户凭据对 manifest 进行签名，以确保敏感信息在 Expo Go 这类可复用运行时中处于沙箱隔离状态。
 
+<a id="expo-directory" />
+
 ### .expo 目录
 
 当你第一次在项目中启动开发服务器时，项目根目录下会创建一个 **.expo** 目录。它包含两个文件：
@@ -159,7 +170,7 @@ Expo CLI 会发出网络请求，使用你的用户凭据对 manifest 进行签�
 开发服务器会公开 `/_expo/open`，以便外部工具（例如云代理、远程预览服务、CI 脚本）能够检查 CLI 会使用的深层链接，并可选择触发与在 **终端 UI** 中按下 <kbd>I</kbd> / <kbd>A</kbd> / <kbd>W</kbd> 相同的操作。它补充了旧的 `/_expo/link` 端点，后者会返回一个 `307` 重定向到一个非移动端客户端无法跟随的深层链接方案。
 
 | 方法 | 效果                                                                                                                                             |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`  | 试运行：以 JSON 形式返回深层链接。可安全地通过隧道调用。                                                                                         |
 | `POST` | 在本地打开项目——等同于在 **终端 UI** 中按下 <kbd>I</kbd> / <kbd>A</kbd> / <kbd>W</kbd>。仅限同源请求。 |
 
@@ -236,9 +247,37 @@ curl 'http://localhost:8081/_expo/open?platform=android&runtime=unknown'
 curl -X POST http://localhost:8081/_expo/open?platform=ios
 ```
 
+<a id="inspect-command-sessions" />
+
+## 检查命令会话
+
+> **important** SDK 58 及以上版本支持命令会话。
+
+各 Expo CLI 命令（例如 `npx expo start`）都会在命令会话中记录相应事件。要列出正在运行的会话，请在另一个终端中执行：
+
+<Terminal cmd={['$ npx expo command:ps --active']} />
+
+表格会显示进程 ID（PID）、命令和项目目录。开发服务器就绪后，表格也会显示其 URL 和端口。
+
+要跟踪 Metro 事件，请将 `<pid>` 替换为开发服务器的 PID。`--tail` 会重播保留的事件，再持续输出新事件，直到进程退出。
+
+<Terminal cmd={['$ npx expo command:events <pid> --filter metro --tail']} />
+
+Expo CLI 在系统临时目录保存数量有限的历史命令会话。要调查已退出的命令，可列出最近的会话及对应 ID。
+
+<Terminal cmd={['$ npx expo command:ps --json']} />
+
+找到与你的项目和命令对应的条目。将 `<session-id>` 替换为该条目的 `id`，即可重播过去五分钟内的事件。省略 `--since 5m` 以重播该会话的全部保留事件。
+
+<Terminal cmd={['$ npx expo command:events <session-id> --since 5m']} />
+
+`command:events` 按每行一个 JSON 对象输出，其中包含事件名称（`_e`）、时间戳（`_t`）及事件数据。默认不包含调试事件。若要在终端查看调试输出，请在运行原命令时设置 [`LOG_DEBUG`](#environment-variables)。
+
 ## 构建
 
 一个 React Native 应用由两部分组成：一个原生运行时（[编译](#compiling)），以及静态文件，例如 JavaScript bundle 和资源文件（[导出](#exporting)）。Expo CLI 提供了执行这两项任务的命令。
+
+<a id="compiling" />
 
 ### 编译
 
@@ -266,16 +305,18 @@ curl -X POST http://localhost:8081/_expo/open?platform=ios
 **跨平台参数**
 
 - `--no-build-cache`：在构建前清除原生缓存。在 iOS 上，这指的是 **derived data** 目录。清除缓存有助于分析构建耗时。
-- `--no-install`：跳过安装依赖。在 iOS 上，如果项目 `package.json` 中的 `dependencies` 字段发生变化，这也会跳过运行 `npx pod-install`。
+- `--no-install`：跳过依赖安装。在 iOS 上，即使项目 **package.json** 的 `dependencies` 字段有变化，也会跳过 `npx pod-install` 的执行。
 - `--no-bundler`：跳过启动开发服务器。如果开发服务器已经通过其他进程在提供应用，则会自动启用。
 - `-d, --device [device]`：要在哪个设备名称或 ID 上构建应用。你可以在不带参数的情况下使用 `--device`，从可用选项列表中选择一个设备。它支持已连接设备和虚拟设备。使用 `--device generic` 可在不针对特定设备的情况下构建（仅构建工作流）。
 - `-o, --output <path>`：构建完成后，将生成的应用二进制文件复制到的目录。适用于 CI/CD 流水线，或当你希望二进制文件位于可预测位置时。
 - `-p, --port <port>`：启动开发服务器的端口。**默认：8081**。这仅与开发构建相关。生产构建会先[导出](#exporting)项目，并在安装到设备前将文件嵌入原生二进制中。
 - `--binary <path>`：要安装到设备上的二进制文件路径。提供此参数后，将跳过构建过程并尝试直接安装二进制文件。如果该二进制文件不是为正确设备构建的，例如它是为模拟器构建的或已安装到设备上，则命令会失败。
 
+<a id="compiling-android" />
+
 #### 编译 Android
 
-Android 应用可以有多个不同的**变体**，它们在项目的 `build.gradle` 文件中定义。可以使用 `--variant` 标志选择变体：
+Android 应用可以有多种**变体**，在项目的 **build.gradle** 文件中定义。可通过 `--variant` 选择变体：
 
 ##### `debug` 变体
 
@@ -316,6 +357,8 @@ Android 应用可以有多个不同的**变体**，它们在项目的 `build.gra
 <Terminal cmd={['$ npx expo run:android --variant freeDebug --app-id dev.expo.myapp.free']} />
 
 有关更多信息，请参见[使用 Android product flavors 进行本地构建](/guides/local-app-development/#local-builds-using-android-product-flavors)指南。
+
+<a id="compiling-ios" />
 
 #### 编译 iOS
 
@@ -370,6 +413,8 @@ Expo CLI 会自动为开发环境对设备进行签名、安装应用并启动�
 
 如果你的电脑上没有设置任何开发者配置文件，那么你需要按照此指南在 Expo CLI 之外手动设置它们：[设置 Xcode 签名](https://expo.fyi/setup-xcode-signing)。
 
+<a id="exporting" />
+
 ### 导出
 
 你可以通过运行以下命令，使用 Metro bundler 导出应用的 JavaScript 和资源文件：
@@ -393,6 +438,8 @@ Expo CLI 会自动为开发环境对设备进行签名、安装应用并启动�
 - `--no-bytecode`：跳过为原生平台生成 Hermes 字节码。仅在分析 bundle 大小时使用，切勿将 UTF-8 bundle 直接发布到原生平台，因为这会导致启动时间大幅延长。
 - `--no-ssg, --api-only`：跳过为 Web 路由导出静态 HTML 文件。此选项仅在 **dist** 目录中生成服务器代码。适用于 [API 路由](/router/web/api-routes)。
 
+<a id="hosting-with-sub-paths" />
+
 #### 使用子路径托管
 
 > **重要** [实验性](/more/release-statuses/#experimental) 功能。
@@ -409,7 +456,7 @@ Expo CLI 会自动为开发环境对设备进行签名、安装应用并启动�
 }
 ```
 
-这将导出一个所有资源都以前缀 `/my-root` 发布的网站。例如，位于 `assets/image.png` 的图片将预期托管在 **/my-root/assets/image.png**。实际文件将位于与服务器上预期托管在 `/my-root` 的整个目录相同的文件系统位置。
+导出网站时，会为所有资源的访问路径加上 `/my-root` 前缀。例如，网站会从 **/my-root/assets/image.png** 加载 **assets/image.png**。文件在文件系统中的位置不变，因为部署时会将整个目录托管在服务器的 `/my-root` 下。
 
 Expo Router 对 `baseUrl` 提供了内置支持。当使用 `Link` 和 `router` API 时，`baseUrl` 会自动添加到 URL 前面。
 
@@ -466,13 +513,37 @@ export default function Blog() {
 - `--dev`：以 'development' 模式打包，不进行代码压缩，也不剥离 `__DEV__` 布尔值。
 - `-c, --clear`：在导出前清除 bundler 缓存。
 
-如果你的项目在 `app.json` 中通过 `expo.web.bundler: 'metro'` 字段配置为使用 `metro` 打包 Web 项目，则此命令将被禁用。
+当[应用配置](/workflow/configuration/)将 `expo.web.bundler` 设为 `'metro'` 时，该命令会被禁用。
+
+<a id="prebuild" />
 
 ## 预构建
 
 <Terminal cmd={['$ npx expo prebuild']} />
 
 在原生应用可以编译之前，必须先生成原生源代码。Expo CLI 提供了一个名为 _prebuild_ 的独特而强大的系统，它会为你的项目生成原生代码。要了解更多，请阅读 [Expo Prebuild 文档](/workflow/continuous-native-generation/)。
+
+<a id="ios-dependency-manager" />
+
+### iOS 依赖管理器
+
+在 SDK 59 中，`create-expo-app` 创建的新项目将 `ios.useCocoaPods` 设为 `false`，使 Prebuild 通过 Swift Package Manager 配置 iOS 项目。没有 `ios.useCocoaPods` 的现有项目仍然使用 CocoaPods。Swift Package Manager 需要 React Native 0.88 或更高版本。在较旧的 React Native 中，如果 `ios.useCocoaPods` 为 `false`，Prebuild 会报错并停止。请升级 React Native，或将 `ios.useCocoaPods` 设为 `true`。
+
+要在现有项目中启用 Swift Package Manager，请在[应用配置](/workflow/configuration/)中将 `ios.useCocoaPods` 设为 `false`：
+
+```json app.json
+{
+  "expo": {
+    "ios": {
+      "useCocoaPods": false
+    }
+  }
+}
+```
+
+Prebuild 不会转换已安装 CocoaPods 或已设置 Swift Package Manager 的 iOS 项目。如果 **ios** 目录已经安装了 CocoaPods（存在 **Podfile.lock** 或 **Pods**），且 `ios.useCocoaPods` 为 `false`，Prebuild 会报错并停止。如果项目已有 **ios** 目录，修改 `ios.useCocoaPods` 之后，请运行 `npx expo prebuild --clean` 用另一种依赖管理器重新生成 iOS 项目。
+
+在 Swift Package Manager 项目中添加或删除含原生代码的库后，须更新包列表后才能用 Xcode 构建。除非传入 `--no-install`，否则 `npx expo run:ios` 会在每次构建前同步包列表。如果直接在 Xcode 中构建，请先运行 `npx expo prebuild --platform ios`。否则下一次 Xcode 构建可能失败。
 
 ## 代码检查
 
@@ -509,13 +580,17 @@ export default function Blog() {
 - `--json`：以 JSON 格式输出，这对于将 **app.config.js** 转换为 **app.config.json** 很有用。
 - `-t, --type`：[要显示的配置类型](#config-type)。
 
+<a id="config-type" />
+
 ### 配置类型
 
 从应用配置中会生成三种不同的配置类型：
 
-- `public`：与 OTA 更新一起使用的清单文件。可以把它想象成原生应用中的 `index.html` 文件的 `<head />` 元素。
+- `public`：OTA 更新所用的清单文件。作用类似 **index.html** 中的 `<head />` 元素，不过适用于原生应用。
 - `prebuild`：由 [Expo Prebuild](/workflow/continuous-native-generation) 使用的配置，包括异步修饰器。这是配置不可序列化的唯一时机。
-- `introspect`：`prebuild` 配置的一个子集，只显示内存中的修改，例如 `Info.plist` 或 **AndroidManifest.xml** 的更改。了解更多关于 [introspection](/config-plugins/development-and-debugging/#introspection)。
+- `introspect`：`prebuild` 配置的一个子集，只显示对 **Info.plist**、**AndroidManifest.xml** 等文件的内存修改。详见[内省](/config-plugins/development-and-debugging/#introspection)。
+
+<a id="install" />
 
 ## 安装
 
@@ -567,6 +642,8 @@ export default function Blog() {
 
 <Terminal cmd={['$ npx expo install --fix']} />
 
+<a id="configuring-dependency-validation" />
+
 ### 配置依赖验证
 
 有时你可能希望使用与 `npx expo install` 推荐版本不同的包版本。在这种情况下，你可以在项目的 **package.json** 中使用 [`expo.install.exclude`](/versions/latest/config/package-json/#installexclude) 属性，将特定包排除在版本检查之外。
@@ -608,16 +685,19 @@ Expo CLI 提供可与 `npx expo start` 命令配合使用的身份验证方法�
 - **metro.config.js** — 用于通用开发的默认 Metro 配置。与 `npx react-native` 一起使用时需要此文件。
 - **tsconfig.json** — 创建 TypeScript 配置文件并安装所需依赖项。
 
+<a id="environment-variables" />
+
 ## 环境变量
 
 | 名称                                 | 类型        | 描述                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `HTTP_PROXY`                         | **string**  | 用于连接所有网络请求的 HTTP/HTTPS 代理 URL。配置 [Undici EnvHttpProxyAgent](https://github.com/nodejs/undici/blob/main/docs/docs/api/EnvHttpProxyAgent.md)。                                                                                                                                                                                                                                                                |
 | `EXPO_NO_WEB_SETUP`                  | **boolean** | 阻止 CLI 在使用 Web 功能前强制安装 Web 依赖（`react-dom`、`react-native-web`、`@expo/webpack-config`）。<br/>这在你希望进行非标准 Web 开发时很有用。                                                                                                                                                                                                                                                                        |
 | `EXPO_OFFLINE`                       | **boolean** | 在适用时跳过所有网络请求。这能让网络连接较差的环境中开发更快。                                                                                                                                                                                                                                                                                                                                                              |
 | `EXPO_NO_TYPESCRIPT_SETUP`           | **boolean** | 阻止 CLI 在 `npx expo start` 时强制配置 TypeScript。<br/>更多信息请参阅 [TypeScript 指南](/guides/typescript/)。                                                                                                                                                                                                                                                                                                             |
-| `DEBUG=expo:*`                       | **string**  | 为 CLI 启用调试日志，你可以使用 [`debug` 约定](https://github.com/debug-js/debug#conventions) 来配置它。                                                                                                                                                                                                                                                                                                                    |
-| `EXPO_DEBUG`                         | **boolean** | `DEBUG=expo:*` 的别名。                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `LOG_DEBUG` | **string** | <div className="flex items-center pb-1.5"><StatusTag status="SDK 58+" /></div>启用向标准错误（stderr）输出调试事件，并指定筛选器。例如，`LOG_DEBUG=metro:* npx expo start` 会输出 Metro 事件。 |
+| `DEBUG=expo:*` | **string** | 启用 CLI 调试输出，并在尚未设置 `LOG_DEBUG` 时设为 `LOG_DEBUG=*`。 |
+| `EXPO_DEBUG` | **boolean** | 设为 `1` 可获得与 `DEBUG=expo:*` 相同的 CLI 调试输出。 |
 | `EXPO_PROFILE`                       | **boolean** | 为 CLI 启用性能分析统计，这不会对你的应用进行性能分析。                                                                                                                                                                                                                                                                                                                                                                     |
 | `EXPO_NO_CACHE`                      | **boolean** | 禁用所有全局缓存。默认情况下，应用配置 JSON schema、用于模拟器和仿真器的 Expo Go 二进制文件以及项目模板都会缓存在你机器上的全局 **.expo** 目录中。                                                                                                                                                                                                                                                                          |
 | `CI`                                 | **boolean** | 启用后，CLI 会禁用交互功能、跳过可选提示，并在遇到非可选提示时失败。<br/>示例：如果任何已安装包已过期，`CI=1 npx expo install --check` 将失败。                                                                                                                                                                                                                                                                               |
@@ -633,7 +713,7 @@ Expo CLI 提供可与 `npx expo start` 命令配合使用的身份验证方法�
 | `EXPO_METRO_NO_MAIN_FIELD_OVERRIDE`  | **boolean** | 强制 Expo CLI 对所有平台使用项目 **metro.config.js** 中的 [`resolver.resolverMainFields`](https://metrobundler.dev/docs/configuration/#resolvermainfields)。默认情况下，Expo CLI 对 web 使用 `['browser', 'module', 'main']`（这是 webpack 的默认值），而对其他平台使用用户定义的 main fields。                                                                      |
 | ~~`EXPO_NO_INSPECTOR_PROXY`~~        | **boolean** | <div className="flex items-center pb-1.5"><StatusTag status="deprecated" /></div>禁用自定义的 inspector 代理，该代理对 Chrome DevTools 协议提供了更好的支持。<br/>这包括对网络 inspector 的支持。                                                                                                                                                                                                                           |
 | `EXPO_NO_CLIENT_ENV_VARS`            | **boolean** | 阻止将 `EXPO_PUBLIC_` 环境变量内联到客户端 bundle 中。                                                                                                                                                                                                                                                                                                                                                                        |
-| `EXPO_NO_DOTENV`                     | **boolean** | 阻止 Expo CLI 加载所有 `.env` 文件。                                                                                                                                                                                                                                                                                                                                                                                        |
+| `EXPO_NO_DOTENV` | **boolean** | 禁止 Expo CLI 加载任何 **.env** 文件。 |
 | `EXPO_NO_METRO_LAZY`                 | **boolean** | 阻止向 Metro URL 添加 `lazy=true` 查询参数（`metro@0.76.3` 及以上）。这会禁用 `import()` 支持。                                                                                                                                                                                                                                                                                                                             |
 | `EXPO_USE_TYPED_ROUTES`              | **boolean** | 使用 `expo.experiments.typedRoutes` 在 Expo Router 中启用静态类型路由。                                                                                                                                                                                                                                                                                                                                                       |
 | ~~`EXPO_METRO_UNSTABLE_ERRORS`~~     | **boolean** | <div className="flex items-center pb-1.5"><StatusTag status="deprecated" /></div>禁用 Metro 打包错误的反向依赖堆栈跟踪。默认启用。                                                                                                                                                                                                                                                                                           |
@@ -654,6 +734,8 @@ Expo CLI 提供可与 `npx expo start` 命令配合使用的身份验证方法�
 | `EXPO_UNSTABLE_LIVE_BINDINGS`        | **boolean** | <div className="flex items-center pb-1.5"><StatusTag status="experimental" /><StatusTag status="SDK 54+" /></div>在实验性的导入导出支持中禁用 live binding。默认启用。live binding 可改善对循环依赖的支持，但可能会导致性能略差。                                                                                                                                                                                  |
 | `EXPO_UNSTABLE_LOG_BOX`              | **boolean** | <div className="flex items-center pb-1.5"><StatusTag status="experimental" /><StatusTag status="SDK 55+" /></div>为原生应用启用实验性的 LogBox 错误覆盖层。Web 默认启用。                                                                                                                                                                                                                                                    |
 | `EXPO_NO_QR_CODE`                    | **boolean** | 阻止 CLI 在控制台中显示二维码。                                                                                                                                                                                                                                                                                                                                                                                               |
+
+<a id="telemetry" />
 
 ## 遥测
 

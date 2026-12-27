@@ -255,9 +255,28 @@ export async function loader() {
 
 仅对可在用户间共享的数据使用 `public`。个性化数据根据情况使用 `private` 或 `no-store`。有关这些响应头对导航和静态导出的影响，请参阅[缓存与重新验证](#caching-and-revalidation)。
 
+**在 SDK 59 及以上版本中**，通过 `expo-server` 提供的 [`json()`](/versions/v59.0.0/sdk/server/#jsondata-init)，可在 `useLoaderData<typeof loader>()` 中保留响应体的类型：
+
+```tsx src/app/profile.tsx
+import { useLoaderData } from 'expo-router';
+import { json } from 'expo-server';
+import { Text } from 'react-native';
+
+export function loader() {
+  return json({ name: 'Ada' }, { headers: { 'Cache-Control': 'private, max-age=60' } });
+}
+
+export default function Profile() {
+  const data = useLoaderData<typeof loader>();
+  return <Text>{data.name}</Text>;
+}
+```
+
+请将 JSON 值传给 `json()`。传入之前，先将 `Date` 等值转为字符串。通过 `createStaticLoader()` 和 `createServerLoader()` 使用该辅助函数时也能保留类型。
+
 ## 运行时 API
 
-数据加载器可以完整访问来自 [`expo-server`](/versions/latest/sdk/server/) 的[运行时 API](/router/web/api-routes/#runtime-api)。这包括用于设置响应头、抛出 HTTP 错误以及运行后台任务的工具：
+数据加载器可以使用 [`expo-server`](/versions/latest/sdk/server/) 提供的[运行时 API](/router/web/server-runtime/#runtime-api) 的全部功能，包括设置响应标头、抛出 HTTP 错误和运行后台任务的工具：
 
 ```tsx src/app/example.tsx
 import { setResponseHeaders, StatusError } from 'expo-server';
@@ -275,7 +294,7 @@ export async function loader(request) {
 }
 ```
 
-有关可用函数的完整列表，请参阅[运行时 API 文档](/router/web/api-routes/#runtime-api)。
+所有可用函数见[运行时 API 文档](/router/web/server-runtime/#runtime-api)。
 
 <a id="caching-and-revalidation" />
 
@@ -300,8 +319,6 @@ Expo Router 使用初始 HTML 响应中的加载器数据进行水合。路由�
 | 静态导出 | `private, must-revalidate, max-age=0` | 加载器数据文件及嵌入其数据的 HTML 页面 |
 
 加载器返回的 `Cache-Control` 响应头会覆盖这些默认值。
-
-<a id="static-exports" />
 
 ### 静态导出
 
@@ -345,7 +362,7 @@ export default function ApiData() {
 数据加载器的行为会根据你的 [`web.output`](/versions/latest/config/app/#output) 配置而有所不同：
 
 | 方面                 | 静态渲染                              | 服务器渲染                                                          |
-| -------------------- | ------------------------------------- | ------------------------------------------------------------------- |
+| ------------------- | ------------------------------------- | ------------------------------------------------------------------- |
 | 加载器执行时机       | 构建时                                | 请求时                                                              |
 | `request` 参数       | `undefined`                           | [`ImmutableRequest`](/versions/latest/sdk/server/#immutablerequest) |
 | 适用场景             | 博客、营销页面、文档                  | 个性化内容、依赖身份验证的页面                                      |

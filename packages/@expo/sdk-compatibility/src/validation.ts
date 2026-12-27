@@ -1,116 +1,134 @@
-import type { SdkCompatibilityData } from './types.ts';
-
-type SemverApi = {
-  validRange: (range: string) => string | null;
+type SemverValidator = {
+  valid(value: string): unknown;
+  validRange(value: string): unknown;
+  major(value: string): number;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
-}
-
-function validateRow(
-  row: unknown,
-  index: number,
-  semver: SemverApi,
-  seenVersions: Set<string>
-): string[] {
-  const errors: string[] = [];
-  const prefix = `sdkVersions[${index}]`;
-
-  if (!isRecord(row)) {
-    return [`${prefix} must be an object.`];
-  }
-
-  if (typeof row.sdk !== 'string' || !semver.validRange(row.sdk)) {
-    errors.push(`${prefix}.sdk must be a valid version.`);
-  } else if (seenVersions.has(row.sdk)) {
-    errors.push(`${prefix}.sdk is duplicated.`);
-  } else {
-    seenVersions.add(row.sdk);
-  }
-
-  if (!isRecord(row.android)) {
-    errors.push(`${prefix}.android must be an object.`);
-  } else {
-    for (const field of ['minimumVersion', 'compileSdkVersion', 'targetSdkVersion']) {
-      if (row.android[field] !== undefined && !isNonNegativeInteger(row.android[field])) {
-        errors.push(`${prefix}.android.${field} must be a non-negative integer.`);
-      }
+export function createSdkCompatibilityDataValidator(semver: SemverValidator) {
+  const requireString = (
+    value: unknown,
+    path: string,
+    errors: string[],
+    options: { semver?: boolean; semverRange?: boolean } = {}
+  ) => {
+    if (typeof value !== 'string' || value.length === 0) {
+      errors.push(`${path} must be a non-empty string.`);
+      return;
     }
-    if (
-      row.android.buildToolsVersion !== undefined &&
-      (typeof row.android.buildToolsVersion !== 'string' ||
-        !semver.validRange(row.android.buildToolsVersion))
-    ) {
-      errors.push(`${prefix}.android.buildToolsVersion must be a valid version.`);
+    if (options.semver && !semver.valid(value)) {
+      errors.push(`${path} must be a valid semantic version.`);
     }
-  }
-
-  if (!isRecord(row.ios)) {
-    errors.push(`${prefix}.ios must be an object.`);
-  } else {
-    if (
-      typeof row.ios.minimumVersion !== 'string' ||
-      !/^\d+(?:\.\d+){1,2}$/.test(row.ios.minimumVersion)
-    ) {
-      errors.push(`${prefix}.ios.minimumVersion must be a numeric version.`);
+    if (options.semverRange && !semver.validRange(value)) {
+      errors.push(`${path} must be a valid semantic version range.`);
     }
-    if (
-      typeof row.ios.xcodeVersionRange !== 'string' ||
-      !semver.validRange(row.ios.xcodeVersionRange)
-    ) {
-      errors.push(`${prefix}.ios.xcodeVersionRange must be a valid version range.`);
-    }
-    if (
-      row.ios.xcodeVersionCheckRange !== undefined &&
-      (typeof row.ios.xcodeVersionCheckRange !== 'string' ||
-        !semver.validRange(row.ios.xcodeVersionCheckRange))
-    ) {
-      errors.push(`${prefix}.ios.xcodeVersionCheckRange must be a valid version range.`);
-    }
-  }
-
-  if (!isRecord(row.runtime)) {
-    errors.push(`${prefix}.runtime must be an object.`);
-  } else {
-    for (const field of ['reactNative', 'reactNativeWeb', 'reactNativeTvos', 'react']) {
-      if (row.runtime[field] !== undefined && typeof row.runtime[field] !== 'string') {
-        errors.push(`${prefix}.runtime.${field} must be a string.`);
-      }
-    }
-  }
-
-  if (
-    row.node !== undefined &&
-    (!isRecord(row.node) || typeof row.node.minimumVersion !== 'string')
-  ) {
-    errors.push(`${prefix}.node.minimumVersion must be a string.`);
-  }
-
-  return errors;
-}
-
-export function createSdkCompatibilityDataValidator(semver: SemverApi) {
-  return (data: unknown): string[] => {
-    if (!isRecord(data) || !Array.isArray(data.sdkVersions)) {
-      return ['sdkVersions must be an array.'];
-    }
-
-    const seenVersions = new Set<string>();
-    return data.sdkVersions.flatMap((row, index) => validateRow(row, index, semver, seenVersions));
   };
-}
 
-export function assertSdkCompatibilityData(
-  data: unknown,
-  semver: SemverApi
-): asserts data is SdkCompatibilityData {
-  const errors = createSdkCompatibilityDataValidator(semver)(data);
-  if (errors.length > 0) {
-    throw new Error(errors.join('\n'));
-  }
+  const requireNumber = (value: unknown, path: string, errors: string[]) => {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+      errors.push(`${path} must be a non-negative integer.`);
+    }
+  };
+
+  return (value: unknown): string[] => {
+    const errors: string[] = [];
+
+    if (!isRecord(value)) {
+      return ['Compatibility data must be an object.'];
+    }
+    if (value.schemaVersion !== 1) {
+      errors.push('schemaVersion must be 1.');
+    }
+    if (!Array.isArray(value.sdkVersions)) {
+      errors.push('sdkVersions must be an array.');
+      return errors;
+    }
+
+    const seenSdkMajors = new Set<number>();
+    let previousSdkMajor = Number.POSITIVE_INFINITY;
+
+    value.sdkVersions.forEach((entry, index) => {
+      const path = `sdkVersions[${index}]`;
+      if (!isRecord(entry)) {
+        errors.push(`${path} must be an object.`);
+        return;
+      }
+
+      requireString(entry.sdk, `${path}.sdk`, errors, { semver: true });
+      const sdkMajor =
+        typeof entry.sdk === 'string' && semver.valid(entry.sdk) ? semver.major(entry.sdk) : null;
+      if (sdkMajor !== null) {
+        if (seenSdkMajors.has(sdkMajor)) {
+          errors.push(`${path}.sdk duplicates SDK major ${sdkMajor}.`);
+        }
+        if (sdkMajor >= previousSdkMajor) {
+          errors.push('sdkVersions must be ordered from newest to oldest SDK.');
+        }
+        seenSdkMajors.add(sdkMajor);
+        previousSdkMajor = sdkMajor;
+      }
+
+      if (!isRecord(entry.android)) {
+        errors.push(`${path}.android must be an object.`);
+      } else {
+        requireNumber(entry.android.minimumVersion, `${path}.android.minimumVersion`, errors);
+        requireNumber(entry.android.compileSdkVersion, `${path}.android.compileSdkVersion`, errors);
+        if (entry.android.targetSdkVersion !== undefined) {
+          requireNumber(entry.android.targetSdkVersion, `${path}.android.targetSdkVersion`, errors);
+        }
+        if (entry.android.buildToolsVersion !== undefined) {
+          requireString(
+            entry.android.buildToolsVersion,
+            `${path}.android.buildToolsVersion`,
+            errors,
+            { semver: true }
+          );
+        }
+      }
+
+      if (!isRecord(entry.ios)) {
+        errors.push(`${path}.ios must be an object.`);
+      } else {
+        requireString(entry.ios.minimumVersion, `${path}.ios.minimumVersion`, errors);
+        requireString(entry.ios.xcodeVersionRange, `${path}.ios.xcodeVersionRange`, errors, {
+          semverRange: true,
+        });
+        if (entry.ios.xcodeVersionCheckRange !== undefined) {
+          requireString(
+            entry.ios.xcodeVersionCheckRange,
+            `${path}.ios.xcodeVersionCheckRange`,
+            errors,
+            { semverRange: true }
+          );
+        }
+      }
+
+      if (!isRecord(entry.runtime)) {
+        errors.push(`${path}.runtime must be an object.`);
+      } else {
+        requireString(entry.runtime.reactNative, `${path}.runtime.reactNative`, errors);
+        requireString(entry.runtime.reactNativeWeb, `${path}.runtime.reactNativeWeb`, errors);
+        if (entry.runtime.reactNativeTvos !== undefined) {
+          requireString(entry.runtime.reactNativeTvos, `${path}.runtime.reactNativeTvos`, errors);
+        }
+        if (entry.runtime.react !== undefined) {
+          requireString(entry.runtime.react, `${path}.runtime.react`, errors, { semver: true });
+        }
+      }
+
+      if (entry.node !== undefined) {
+        if (!isRecord(entry.node)) {
+          errors.push(`${path}.node must be an object.`);
+        } else {
+          requireString(entry.node.minimumVersion, `${path}.node.minimumVersion`, errors, {
+            semver: true,
+          });
+        }
+      }
+    });
+
+    return errors;
+  };
 }

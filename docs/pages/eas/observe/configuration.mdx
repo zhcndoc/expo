@@ -32,8 +32,6 @@ Observe.configure({
 - 样本外的设备会丢弃待处理指标，而不是累积这些指标。之后降低抽样率不会追溯发送之前的会话
 - 抽样取决于 [`dispatchingEnabled`](/versions/latest/sdk/observe/#observeconfig)。如果 `dispatchingEnabled` 为 `false`，无论 `sampleRate` 的值如何，都不会分发任何内容
 
-<a id="sample-errors-separately" />
-
 ### 单独采样错误
 
 要保留更多错误事件，可设置 `errorSampleRate`。错误包括未处理的 JavaScript 错误、来自 `reportError` 和 `ObserveErrorBoundary` 的错误，以及原生崩溃报告。其他所有事件都遵循 `sampleRate`。
@@ -66,6 +64,8 @@ Observe.configure({
 ```
 
 `ignoredMetrics` 匹配 `expo.app_startup.tti` 等指标名称。`ignoredEvents` 匹配事件名称，包括传给 [`Observe.logEvent`](/eas/observe/events/) 的自定义名称。忽略的数据仍会记录在设备上，且不会发送。
+
+<a id="enable-metrics-in-development" />
 
 ## 开发中启用指标
 
@@ -110,6 +110,10 @@ Expo Observe 通过 HTTP 发送采用 JSON 负载的 OpenTelemetry 协议（OTLP
 端点 URL 会在构建时被写入应用的原生层，因此更改它需要重新生成原生代码。更新应用配置后，请运行 `npx expo prebuild` 并创建一个新构建以应用更改。
 
 路径在标准 OTLP 路径 `/v1/metrics`、`/v1/logs` 和 `/v1/traces` 之前包含项目 ID。如果后端要求没有此前缀的标准 OTLP 路径，请使用 OpenTelemetry Collector 接收数据并转发给后端。
+
+默认情况下，Expo Observe 向自定义端点发送未压缩的 JSON。要使用 gzip 压缩，请在 `compression` 旁设置 `"gzip"` 为 `endpointUrl`。之后每个请求都会带上 `Content-Encoding: gzip` 标头。OTLP 规范要求服务器支持 gzip，因此兼容 OpenTelemetry 的后端与 OpenTelemetry Collector 均可读取数据。无法解压 gzip 的端点会拒绝请求，Expo Observe 也不会重发。支持的值为 `"gzip"` 和 `"none"`。未设置 `compression` 时，自定义端点使用 `"none"`，Expo Observe 自有端点使用 `"gzip"`。与 `endpointUrl` 一样，修改后须创建新的构建才能生效。
+
+<a id="environments" />
 
 ## 环境
 
@@ -177,8 +181,6 @@ await Observe.setConsent(userAccepted ? 'granted' : 'not-granted');
 
 传入 `'granted'` 表示同意，传入 `'not-granted'` 表示撤回同意。设备会保存该值。在之后的启动中，已保存的值优先于配置插件的值。在 Android 上，设备无法保存该值时，Promise 会被拒绝。此时授予同意不会改变状态，撤回同意仍会停止当前启动中的数据收集。
 
-<a id="while-consent-is-not-granted" />
-
 ### 未获得同意时
 
 - Expo Observe 不会在设备上写入数据或设置，也不会发送数据。仅保存 `setConsent()` 接收到的同意值和客户端 ID。
@@ -186,8 +188,6 @@ await Observe.setConsent(userAccepted ? 'granted' : 'not-granted');
 - `Observe.clientId` 返回[客户端 ID](/eas/observe/reference/client-id/)。设备会保存该 ID，但 Expo Observe 此时不会使用它。
 - 本次启动的启动指标保留在内存中。如果在本次启动中获得同意，则会保存这些指标。
 - Expo Observe 在每次启动中最多开启一次收集。撤回同意后，如果在本次启动中重新同意，只会保存同意值。收集将在下次启动时开启。
-
-<a id="consent-and-dispatchingenabled" />
 
 ### 用户同意与 `dispatchingEnabled`
 

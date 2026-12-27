@@ -4,6 +4,7 @@ description: 一个提供基本复选框功能的通用 React 组件。
 sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-checkbox'
 packageName: 'expo-checkbox'
 platforms: ['android', 'ios', 'tvos', 'web', 'expo-go']
+isDeprecated: true
 ---
 
 import APISection from '~/components/plugins/APISection';
@@ -11,7 +12,47 @@ import { APIInstallSection } from '~/components/plugins/InstallSection';
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { SnackInline } from '~/ui/components/Snippet';
 
+> **warning** **[已弃用](/more/release-statuses/#deprecated)：** `expo-checkbox` 库已弃用。请改用 [`@expo/ui`](ui/index.mdx) 中的 [`Checkbox`](ui/universal/checkbox.mdx)。详见[迁移到 @expo/ui](#migrating-to-expoui)。
+
 `expo-checkbox` 为所有平台提供了一个基础的 `boolean` 输入元素。
+
+<a id="migrating-to-expoui" />
+
+## 迁移到 `@expo/ui`
+
+将 `expo-checkbox` 的 `Checkbox` 替换为 [`@expo/ui`](ui/universal/checkbox.mdx) 提供的 [`Checkbox`](ui/index.mdx)，并用 [`Host`](ui/universal/host.mdx) 组件包裹：
+
+```diff
+- import { Checkbox } from 'expo-checkbox';
++ import { Host, Checkbox } from '@expo/ui';
+  import { useState } from 'react';
+
+  export default function App() {
+    const [isChecked, setChecked] = useState(false);
+
+    return (
+-     <Checkbox
+-       style={{ margin: 8 }}
+-       color="#4630EB"
+-       value={isChecked}
+-       onValueChange={setChecked}
+-     />
++     <Host matchContents style={{ margin: 8 }} seedColor="#4630EB">
++       <Checkbox value={isChecked} onValueChange={setChecked} />
++     </Host>
+    );
+  }
+```
+
+按以下方式更新属性：
+
+- `value` 和 `onValueChange` 为必填属性。
+- `disabled` 的行为相同。
+- `color`：在 `Host` 上设置 [`seedColor`](ui/universal/host.mdx#seeding-the-color-theme)。颜色会应用到该 `Host` 中的所有控件。
+- 将 `style` 和其他 [`View` 属性](https://reactnative.dev/docs/view#props)移到 `Host`。
+- `onChange`：改用 `onValueChange`。它会收到新的 `boolean` 值。
+
+`@expo/ui` 也支持 tvOS 16.4 和更高版本。`Checkbox` 在 tvOS 中渲染 SwiftUI 的 [`Toggle`](ui/swift-ui/toggle.mdx)。移除 `expo-checkbox` 前，请在 tvOS 设备或模拟器上测试应用。
 
 ## 安装
 
@@ -19,7 +60,7 @@ import { SnackInline } from '~/ui/components/Snippet';
 
 ## 用法
 
-<SnackInline label='基础 Checkbox 用法' dependencies={['expo-checkbox']} platforms={['android', 'web']}>
+<SnackInline label='Basic Checkbox usage' dependencies={['expo-checkbox']} platforms={['android', 'web']}>
 
 ```tsx
 import { Checkbox } from 'expo-checkbox';

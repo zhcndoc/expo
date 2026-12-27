@@ -9,7 +9,7 @@ import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { Terminal } from '~/ui/components/Snippet';
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-本指南展示了如何验证我们的配置，以便我们能够找到诸如应用未显示已发布更新之类问题的来源。重要的是在任何给定时间都能说明我们应用的当前状态，因此 Expo Update 正是基于这一点构建的。一旦我们知道哪些更新正在哪些构建上运行，我们就可以进行更改，使我们的应用处于我们期望的状态。
+本指南介绍如何验证配置，以查找应用未显示已发布更新等问题的原因。Expo Update 提供检查应用当前状态的方法，帮助你确定各个构建正在运行哪些更新，再调整配置使应用达到预期状态。
 
 <VideoBoxLink
   videoId="m9PLTr3t3S4"
@@ -19,81 +19,89 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 <br />
 
-> 如果我们没有使用 Expo Build，我们的 Deployments 页面将是空的。请改为遵循 [不使用 Expo Build 时调试配置的指南](/eas-update/debug/#configuration-without-expo-build)。
+> 如果你没有使用 Expo Build，渠道中就不会显示构建。请参阅[不使用 Expo Build 时的配置调试指南](/eas-update/debug/#configuration-without-expo-build)。
 
-## 前往 Deployments 页面
+<a id="go-to-the-over-the-air-updates-pages" />
 
-Expo 网站上的[部署页面](https://expo.dev/accounts/[account]/projects/[project]/deployments)会显示应用的当前状态。_部署_指一组构建产物及其对应的更新。通过 Expo Services 创建过构建产物和更新后，可在网站的 **Deployments** 选项卡查看项目状态。
+## 打开无线更新页面
+
+在 Expo 控制台的项目侧栏中，**Over-the-air updates** 显示应用的当前状态。此部分有四个页面：
+
+- [**Channels（渠道）**](https://expo.dev/accounts/[account]/projects/[project]/channels)：各渠道的状态以及关联的分支。
+- [**Update groups（更新组）**](https://expo.dev/accounts/[account]/projects/[project]/updates)：已发布的各项更新，以及各自的渠道、运行时版本和平台。
+- [**Branches（分支）**](https://expo.dev/accounts/[account]/projects/[project]/branches)：各分支及其最新更新。
+- [**Runtimes（运行时）**](https://expo.dev/accounts/[account]/projects/[project]/runtimes)：各个运行时版本。运行时版本的详情页有 **Native deployments** 表格。
+
+_部署_指具有相同运行时版本和渠道的一组构建，也包括这些构建接收更新所用的分支及更新。如果构建已有部署，可在 [**Builds**](https://expo.dev/accounts/[account]/projects/[project]/builds) 页打开其详情，**Deployment** 字段会显示运行时版本和渠道。
 
 <ContentSpotlight
-  alt="Deployments 标签页"
-  src="/static/images/eas-update/deployments-website-tab.png"
+  alt="项目侧栏的无线更新页面"
+  src="/static/images/eas-update/over-the-air-updates-sidebar.png"
+  darkSrc="/static/images/eas-update/over-the-air-updates-sidebar-dark.png"
   className="max-w-[240px]"
 />
 
 ## 常见问题
 
-以下部分描述了常见问题以及如何修复它们。下面是一张 Expo Update 工作方式的示意图，以及在查找问题根因时有用的检查点。在接下来的章节中，我们将检查并验证这些位置以及更多内容。
+下文列出了常见问题及修复方法。下图展示了 Expo Update 的工作原理和排查时可查看的位置，后续各节会进一步验证这些位置。
 
 <ContentSpotlight alt="调试点地图" src="/static/images/eas-update/debug-map.png" />
 
 ### 意外的渠道
 
 <ContentSpotlight
-  alt="部署具有意外的渠道"
-  src="/static/images/eas-update/deployments-wrong-channel.png"
+  alt="构建页面中的 Deployment 字段，显示运行时版本与渠道"
+  src="/static/images/eas-update/build-deployment-field.png"
+  darkSrc="/static/images/eas-update/build-deployment-field-dark.png"
   className="max-w-[600px]"
 />
 
-如果部署的渠道不符合预期，这意味着我们的构建不是使用正确的渠道构建的。要修复此问题，请[配置我们的渠道](#configure-channel)并重新构建应用。
+从 [**Builds**](https://expo.dev/accounts/[account]/projects/[project]/builds) 页打开构建详情。**Deployment** 字段显示该构建的运行时版本和渠道。如果渠道与预期不符，请[配置正确的渠道](#configure-channel)并重新构建应用。
 
 ### 意外的运行时版本
 
 <ContentSpotlight
-  alt="部署具有意外的运行时版本"
-  src="/static/images/eas-update/deployments-wrong-runtime.png"
+  alt="运行时版本页面已有原生部署，但没有更新"
+  src="/static/images/eas-update/runtime-no-updates.png"
+  darkSrc="/static/images/eas-update/runtime-no-updates-dark.png"
   className="max-w-[600px]"
 />
 
-如果部署的运行时版本不符合预期，这意味着我们的构建不是使用正确的运行时版本构建的。要修复此问题，请[配置我们的运行时版本](#configure-runtime-version)并重新构建应用。
+如果构建的 **Deployment** 字段显示的运行时版本不符，请从 [**Runtimes**](https://expo.dev/accounts/[account]/projects/[project]/runtimes) 页打开该版本。详情页将显示构建的部署，但没有更新。要修复这个问题，请[配置运行时版本](#configure-runtime-version)并重新构建应用。
 
 ### 意外的分支
 
 <ContentSpotlight
-  alt="部署具有意外的分支"
-  src="/static/images/eas-update/deployments-wrong-branch.png"
+  alt="渠道页面的映射区域，显示其关联的分支"
+  src="/static/images/eas-update/channel-unexpected-branch.png"
+  darkSrc="/static/images/eas-update/channel-unexpected-branch-dark.png"
   className="max-w-[600px]"
 />
 
-如果部署关联到了不符合预期的分支，我们需要[将我们的渠道映射到正确的分支](#map-channel-to-branch)。
+打开 [**Channels**](https://expo.dev/accounts/[account]/projects/[project]/channels) 页中的渠道详情。**Channel–branch mapping** 区域显示它关联的分支。如果分支不符，请[将渠道映射到正确的分支](#map-channel-to-branch)。
 
 ### 缺少更新
 
 <ContentSpotlight
-  alt="部署没有更新"
-  src="/static/images/eas-update/deployments-no-updates.png"
+  alt="渠道页面的映射区域，关联的分支尚无更新"
+  src="/static/images/eas-update/channel-no-updates.png"
+  darkSrc="/static/images/eas-update/channel-no-updates-dark.png"
   className="max-w-[600px]"
 />
 
-所显示的部署没有任何更新。要修复此问题，请[向该分支发布更新](#publish-update)。如果更新已经发布，请检查[更新页面](https://expo.dev/accounts/[account]/projects/[project]/updates)，确保它与我们构建的运行时版本匹配。
+如果 **Channel–branch mapping** 区域的分支显示 **No updates yet**，使用该渠道的构建就会运行内置的代码和资源。请[向该分支发布更新](#publish-update)。如果已发布更新，请查看 [**Update groups**](https://expo.dev/accounts/[account]/projects/[project]/updates) 页，确认它的运行时版本与构建一致。
 
 ### 缺少分支
 
-<ContentSpotlight
-  alt="部署没有分支"
-  src="/static/images/eas-update/deployments-no-branch.png"
-  className="max-w-[600px]"
-/>
-
-所显示的部署具有正确的渠道，但未链接到任何分支。要修复此问题，请[将渠道映射到正确的分支](#map-channel-to-branch)。
+渠道没有关联分支时，其中的构建无法接收更新。此时渠道详情页的 **Channel–branch mapping** 区域会显示 **No branches are mapped to this channel**。请[将渠道映射到正确的分支](#map-channel-to-branch)。
 
 ### 缺少部署
 
-如果我们的部署没有显示出来，这意味着我们的构建没有为 Expo Update 正确配置。要修复此问题，请[配置我们的渠道](#configure-channel)、[配置我们的运行时版本](#configure-runtime-version)，并验证我们的[通用配置](/eas-update/debug/#verifying-app-configuration)。在进行这些更改后，我们需要重新构建应用。
+如果运行时版本页的 **Native deployments** 表格未列出构建所用的渠道，该构建的 Expo Update 配置就有误。请[配置渠道](#configure-channel)、[配置运行时版本](#configure-runtime-version)并验证[通用配置](/eas-update/debug/#verifying-app-configuration)，然后重新构建应用。
 
 ### 更新崩溃时自动回滚
 
-如果部署页面上一切看起来都正确，但你的应用仍然显示之前的更新或构建中嵌入的代码，那么新更新中的代码可能发生了崩溃。这种情况可能发生在应用下载并应用新更新后，新更新在根组件渲染之前崩溃。
+如果无线更新页面的配置看起来都正确，但应用仍在运行旧更新或构建中内置的代码，新更新的代码可能发生了崩溃。例如，应用在下载并应用新更新后，可能在根组件渲染前崩溃。
 
 Expo Update 的设计是在检测到新更新在启动后不久崩溃时，自动回滚到上一个更新。有关更多信息，请参见[Expo Update 如何检测崩溃并回滚到之前的可用版本](/eas-update/error-recovery/#explaining-the-error-recovery-flow)。
 
@@ -120,9 +128,11 @@ Expo Update 的设计是在检测到新更新在启动后不久崩溃时，自�
 
 ## 解决方案
 
+<a id="configure-channel" />
+
 ### 配置 channel
 
-要验证某个构建具有特定的 channel，请确保 **eas.json** 中的构建配置文件包含 `channel` 属性：
+要确认构建使用了某个渠道，请确认 **eas.json** 中的构建配置包含 channel 属性：
 
 ```json eas.json
 {
@@ -138,11 +148,13 @@ Expo Update 的设计是在检测到新更新在启动后不久崩溃时，自�
 }
 ```
 
-然后，我们可以运行类似 `eas build --profile preview` 的命令来创建一个名为 "preview" 的 channel 的构建。
+接下来可运行类似 `eas build --profile preview` 的命令，创建使用 preview 渠道的构建。
+
+<a id="configure-runtime-version" />
 
 ### 配置 runtime version
 
-要验证我们的 runtime version，请确保我们的应用配置（**app.json**/**app.config.js**）包含 `runtimeVersion` 属性：
+要确认运行时版本，请检查应用配置（**app.json** 或 **app.config.js**）是否包含 `runtimeVersion` 属性：
 
 ```json app.json
 {
@@ -154,11 +166,13 @@ Expo Update 的设计是在检测到新更新在启动后不久崩溃时，自�
 }
 ```
 
-默认情况下，它是 `{ "policy": "appVersion" }`，但我们可以将运行时改为[使用不同的策略或特定版本](/eas-update/runtime-versions)。然后，我们可以运行类似 `eas build --profile preview` 的命令来创建一个具有我们期望的 runtime version 的构建。
+默认值是 `{ "policy": "appVersion" }`。可以为运行时[采用其他策略或指定版本](/eas-update/runtime-versions)，再运行类似 `eas build --profile preview` 的命令来使用预期的运行时版本构建。
+
+<a id="map-channel-to-branch" />
 
 ### 将 channel 映射到 branch
 
-如果 channel 没有映射到我们期望的 branch，我们可以使用以下命令更改关联：
+如果渠道未映射到预期的分支，可以通过以下命令更改关联：
 
 <Terminal
   cmd={[
@@ -169,15 +183,17 @@ Expo Update 的设计是在检测到新更新在启动后不久崩溃时，自�
   ]}
 />
 
-如果我们的 branch 没有列出，我们可以使用 `eas branch:create` 创建一个新的 branch。
+如果没有列出你的分支，可用 `eas branch:create` 创建新分支。
+
+<a id="publish-update" />
 
 ### 发布更新
 
-要创建并发布更新，我们可以运行以下命令：
+可执行以下命令创建并发布更新：
 
 <Terminal cmd={['$ eas update']} />
 
-发布后，输出将显示 branch 和 runtime version。这些信息可以帮助我们验证我们创建的更新是否符合预期配置。
+发布后，输出会显示分支和运行时版本。可据此确认发布的更新是否使用了预期的配置。
 
 ## 通用策略
 
@@ -185,30 +201,34 @@ Expo Update 的设计是在检测到新更新在启动后不久崩溃时，自�
 
 ### 使用 `expo-dev-client`
 
-创建一个[开发版构建](/eas-update/expo-dev-client)。它将帮助我们在有问题的构建中预览已发布的更新。
+创建[构建的开发版本](/eas-update/expo-dev-client)，用来在出现问题的构建中预览已发布的更新。
 
 ### 应用内调试
 
-`expo-updates` 库导出了一系列函数，用于在应用已运行后与更新交互。在某些情况下，调用获取更新并查看错误信息，可以帮助我们缩小问题根因范围。我们可以为项目制作一个模拟器构建，并手动检查是否有可用更新，或者在获取更新时是否出现错误。
+`expo-updates` 库导出多个函数，用于在应用已运行时与更新交互。有时，尝试获取更新并查看错误消息有助于缩小排查范围。可以为项目制作模拟器构建，再手动检查是否有更新或获取更新时是否报错。
 
-- 输出 [`Updates.Constants`](/versions/latest/sdk/updates/#constants) 来验证配置。
+- 输出 [`Updates.Constants`](/versions/latest/sdk/updates/#constants) 来确认配置。
 - [检查日志条目](/versions/latest/sdk/updates/#updatesreadlogentriesasyncmaxage)，这些日志条目来自原生层。
 - 手动获取并[加载更新](/versions/latest/sdk/updates/#example-check-for-updates-manually)。
 
 ## 配置问题
 
-尽管遵循了[基础指南](/eas-update/debug)，我们的应用仍然没有收到预期的更新。
+你已经按[基础指南](/eas-update/debug)完成配置，但应用依然没有收到预期的更新。
+
+<a id="expo-updates-configuration" />
 
 ### `expo-updates` 配置
 
 `expo-updates` 库运行在最终用户的应用中，并向更新服务器发送请求以获取最新更新。
 
+<a id="verifying-app-configuration" />
+
 #### 验证应用配置
 
-当我们设置 Expo Update 时，很可能运行了 `eas update:configure` 来配置 expo-updates 以配合 Expo Update 工作。此命令会修改我们的应用配置（**app.json**/**app.config.js**）。以下是我们期望看到的字段：
+配置 Expo Update 时，你很可能运行过 `eas update:configure` 来设置 expo-updates。此命令会修改应用配置（**app.json** 或 **app.config.js**）。配置应包含以下字段：
 
-- `runtimeVersion` 应该已设置。默认情况下，它是 `{ "policy": "appVersion" }`。如果我们的项目有 **android** 和 **ios** 目录，我们就必须手动设置 `runtimeVersion`。
-- `updates.url` 应该是类似 `https://u.expo.dev/your-project-id` 的值，其中 `your-project-id` 与我们项目的 ID 对应。我们可以在[我们的网站](https://expo.dev/accounts/[account]/projects/[project])上看到这个 ID。
+- 应设置 `runtimeVersion`。默认是 `{ "policy": "appVersion" }`。如果项目已经有 **android** 和 **ios** 目录，须手动设置 `runtimeVersion`。
+- `updates.url` 应类似 `https://u.expo.dev/your-project-id`，其中 `your-project-id` 是你项目的 ID。可在 [Expo 控制台](https://expo.dev/accounts/[account]/projects/[project])查看此 ID。
 - `updates.enabled` 不应为 `false`。如果未指定，默认值为 `true`。
 
 最后，确保 **package.json** 中包含 `expo-updates`。如果没有，请运行：
@@ -224,11 +244,11 @@ Expo Update 的设计是在检测到新更新在启动后不久崩溃时，自�
 
 #### 在 prebuild 之后检查 expo-updates 配置
 
-每当我们运行 `eas build` 时，Expo 服务器都会在我们的项目上运行 `npx expo prebuild` 命令，以解包包含原生文件的 **android** 和 **ios** 目录。这样 Expo Build 就可以构建任何项目，无论它是否包含原生文件。
+每次运行 `eas build` 时，Expo 服务器会针对项目运行 `npx expo prebuild` 来解包包含原生文件的 **android** 和 **ios** 目录。因此，无论项目是否已包含原生文件，Expo Build 都可以构建。
 
-如果我们的项目没有 **android** 或 **ios** 目录，我们可以先提交任何现有更改，然后运行 `npx expo prebuild` 来检查 Expo Build 将要作用的项目状态。运行后，请查找以下文件：**android/app/src/main/AndroidManifest.xml** 和 **ios/your-project-name/Supporting/Expo.plist**。
+如果项目没有 **android** 或 **ios** 目录，可先提交现有更改，再运行 `npx expo prebuild`，查看 Expo Build 处理时会使用的项目状态。运行后，查找 **android/app/src/main/AndroidManifest.xml** 和 **ios/your-project-name/Supporting/Expo.plist**。
 
-在这两个文件中，我们都期望看到 Expo Update URL 和 runtime version 的配置。以下是我们期望在每个文件中看到的属性：
+在这两个文件中，应看到包含 Expo Update URL 和运行时版本的配置项：
 
 ```xml AndroidManifest.xml
 <!-- @hide ... --><!-- @end -->
@@ -250,21 +270,21 @@ Expo Update 的设计是在检测到新更新在启动后不久崩溃时，自�
 
 ### 不使用 Expo Build 时的配置
 
-如果我们没有使用 Expo Build，本节将指导我们调试项目中 Expo Update 的状态。我们需要查看系统中的多个位置。下面是一张 Expo Update 工作方式的示意图，以及在查找问题根因时有用的检查点。在接下来的章节中，我们将检查并验证这些位置以及更多内容。
+如果你没有使用 Expo Build，本节将介绍如何排查 Expo Update 的状态，包括找出问题原因时应检查的各项配置。
 
 <ContentSpotlight alt="调试点地图" src="/static/images/eas-update/debug-map.png" />
 
 #### 验证构建配置
 
-请遵循[本地构建指南](/eas-update/standalone-service/)来配置应用的 channel 和 runtime version。我们还需要确保我们的[通用配置](/eas-update/debug/#expo-updates-configuration)正确无误。
+按照[本地构建指南](/eas-update/standalone-service/)配置应用的渠道和运行时版本。还须确认[通用配置](/eas-update/debug/#expo-updates-configuration)正确。
 
 #### 验证 channel
 
-构建具有一个名为 `channel` 的属性，Expo Update 使用它来链接到 branch。一个 channel 通常会分配给多个特定平台的构建。例如，我们可能有一个 Android 构建和一个 iOS 构建，它们的 channel 都名为 `"production"`。
+构建的 `channel` 属性用于将 Expo Update 关联到分支。通常多个平台的构建会使用同一个渠道，例如 Android 与 iOS 构建都使用 `"production"`。
 
-一旦构建有了 channel 名称，我们就可以通过检查 [Channels 页面](https://expo.dev/accounts/[account]/projects/[project]/channels)来确保 Expo 服务器知道它。
+设置构建的渠道名称后，可查看 [Channels 页面](https://expo.dev/accounts/[account]/projects/[project]/channels)，确认 Expo 服务器已经识别该渠道。
 
-我们期望该页面显示与我们的构建相同的 channel 名称。如果那里没有，我们可以在 Expo 服务器上创建该 channel，使用：
+页面应该显示与构建相同的渠道名称。如果未显示，可以用以下命令在 Expo 服务器上创建渠道：
 
 {/* prettier-ignore */}
 <Terminal
@@ -288,7 +308,7 @@ The [Channels page](https://expo.dev/accounts/[account]/projects/[project]/chann
   className="max-w-[400px]"
 />
 
-If the channel is not linked to the branch we expect, we can change the link with:
+如果渠道未映射到预期的分支，可用以下命令修改关联：
 
 <Terminal
   cmd={[
@@ -301,11 +321,11 @@ If the channel is not linked to the branch we expect, we can change the link wit
 
 #### Verify the update
 
-每个分支都有一份更新列表。当构建后的应用请求更新时，Expo Update 会查找构建产物的渠道，再找到与该渠道关联的分支。找到分支后，Expo Update 会返回该分支上最新的兼容更新。构建产物和更新的运行时版本与平台均相同时，两者兼容。
+每个分支都包含一组更新。构建请求更新时，Expo Update 会根据构建的渠道找到关联的分支，再返回最新的兼容更新。如果构建和更新的平台及运行时版本相同，两者就兼容。
 
-Branch 详情页面会显示一个 update 列表及其 runtime version 和 platform。根据这个列表，我们应该能够通过将构建的 runtime version 和 platform 与 update 的 runtime version 和 platform 进行匹配，来判断某个构建应应用哪个 update。最新的兼容 update 将可供构建下载并执行。
+要查看分支上的更新，请访问 [Branches 页面](https://expo.dev/accounts/[account]/projects/[project]/branches)并选择对应分支。
 
-The Branch Detail page will show us a list of updates and their runtime versions and platforms. From this list, we should be able to figure out which update should apply to a given build, by matching the build's runtime version and platform to update's runtime version and platform. The most recent update that is compatible will be available for a build to download and execute.
+分支详情页列出更新以及各自的运行时版本和平台。将它们与构建的运行时版本及平台比较，即可判断是否兼容。应用可下载并运行最新的兼容更新。
 
 <ContentSpotlight
   alt="List of updates on the branch detail page"
@@ -313,15 +333,13 @@ The Branch Detail page will show us a list of updates and their runtime versions
   className="max-w-[800px]"
 />
 
-<a id="debugging-expo-update" />
-
 ## 调试 Expo Update
 
-验证 `expo-updates` 和 Expo Update 配置后，就可以进一步排查项目如何处理更新。
+验证 `expo-updates` 与 Expo Update 的配置后，就可以开始排查项目如何处理更新。
 
 ### 应用内调试
 
-The `expo-updates` library exports a variety of functions to interact with updates once the app is already running. In certain cases, making a call to fetch an update and seeing an error message can help us narrow down the root cause. We can make a simulator build of the project and manually check to see if updates are available or if there are errors when fetching updates. See the code example to [check for updates manually](/versions/latest/sdk/updates/#example-check-for-updates-manually).
+`expo-updates` 库导出多个函数，用于在应用运行时与更新交互。尝试获取更新并查看错误消息，有时可以帮助缩小排查范围。可参阅[手动检查更新](/versions/latest/sdk/updates/#example-check-for-updates-manually)的代码示例。
 
 ### Inspecting a build manually
 
@@ -332,9 +350,9 @@ Here are the steps for inspecting an iOS Simulator build on macOS:
 1. 使用 Expo Build 为应用创建 iOS 模拟器构建产物。在构建配置文件中添加 `"ios": { "simulator": true }` 即可。
 2. Once the build is finished, download the result and unzip it.
 3. Then, right click on the app and select "Show Package Contents".
-4. From there, we can inspect the **Expo.plist** file.
+4. 接下来可以检查 **Expo.plist** 文件。
 
-在 **Expo.plist** 文件中，我们期望看到以下配置：
+**Expo.plist** 文件应包含以下配置：
 
 ```xml Expo.plist
 <!-- @hide ... --><!-- @end -->
@@ -352,11 +370,11 @@ Here are the steps for inspecting an iOS Simulator build on macOS:
 
 ### 手动检查 manifest
 
-当使用 Expo Update 发布 update 时，我们会创建一个 manifest，供终端用户应用请求。manifest 中包含诸如加载 update 所需的资产和版本等信息。我们可以通过浏览器访问特定 URL，或者使用 `curl` 来检查 manifest。
+使用 Expo Update 发布更新时，服务会生成最终用户的应用所请求的清单，其中包括资源、版本等必要信息。可在浏览器中打开相应 URL 或通过 `curl` 查看清单。
 
-在我们项目的 app config（**app.json**/**app.config.json**）中，可以通过 `updates.url` 找到可 GET 的 URL。
+项目应用配置（**app.json** 或 **app.config.json**）的 `updates.url` 提供了可发送 GET 请求的 URL。
 
-此 `url` 由 Expo Update 的“https://u.expo.dev”域名及 Expo 服务器上的项目 ID 组成。直接访问该 URL 时，会收到缺少请求头的错误。要查看清单，请在 URL 中添加三个查询参数 `runtime-version`、`channel-name` 和 `platform`。例如，如果为 `production` 渠道发布运行时版本为 `1.0.0` 的 `android` 更新，完整 URL 类似如下示例。
+`url` 由 Expo Update 的 https://u.expo.dev 域名加上 Expo 服务器中的项目 ID 组成。直接打开时会提示缺少请求标头。加上 `runtime-version`、`channel-name` 和 `platform` 三个查询参数即可查看清单。例如，运行时版本为 `1.0.0`、渠道为 `production`、平台为 `android` 时，完整 URL 类似：
 
 ```text
 https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production&platform=android
@@ -364,19 +382,19 @@ https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production
 
 ### 查看网络请求
 
-识别问题根本原因的另一种方式是查看应用向 Expo 服务器发出的网络请求，然后查看响应。我们建议使用 [Proxyman](https://proxyman.com/) 或 [Charles Proxy](https://www.charlesproxy.com/) 之类的工具来监视应用的网络请求。
+排查方法之一是查看应用向 Expo 服务器发送的网络请求及其响应。可以使用 [Proxyman](https://proxyman.com/) 或 [Charles Proxy](https://www.charlesproxy.com/) 观察应用发送的请求。
 
-无论使用哪种工具，我们都需要按照其说明安装 SSL 证书，以便该工具能够解码 HTTPS 请求。一旦在模拟器或真机上完成设置，我们就可以打开应用并查看请求。
+按所用工具的说明安装 SSL 证书，以便工具解码 HTTPS 请求。设置完成后，打开应用并观察请求。
 
-我们关注的请求来自 https://u.expo.dev 和 https://assets.eascdn.net。来自 https://u.expo.dev 的响应会包含 update manifest，其中指定了应用运行该 update 需要获取哪些资产。来自 https://assets.eascdn.net 的响应会包含资产，例如图片、字体文件等，这些都是运行该 update 所必需的。
+重点查看发往 https://u.expo.dev 和 https://assets.eascdn.net 的请求。https://u.expo.dev 响应中包含更新清单，其中指定应用运行更新需要获取的资源、字体文件等。
 
-在检查对 https://u.expo.dev 的请求时，我们可以查看以下请求头：
+检查发往 https://u.expo.dev 的请求时，可以查看以下请求标头：
 
-- `Expo-Runtime-Version`：这应该与我们制作构建和 update 时使用的 runtime version 一致。
+- `Expo-Runtime-Version`：应与构建和更新时指定的运行时版本相同。
 - `expo-channel-name`：这应该是 **eas.json** 构建配置中指定的 channel 名称。
 - `Expo-Platform`：这应该是 `"android"` 或 `"ios"`。
 
-对于所有请求，我们期望看到 `200` 响应码；如果没有任何变化，则期望看到 `304`。
+各请求应返回 `200` 状态码，内容没有变化时则返回 `304`。
 
 下面是一张显示成功获取 update manifest 的请求截图：
 
@@ -385,13 +403,15 @@ https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production
   src="/static/images/eas-update/network-request.png"
 />
 
+<a id="runtime-issues" />
+
 ## 运行时问题
 
-我们能够加载到预期的 update，但项目显示了意外的行为。
+应用加载到了预期的更新，但行为仍与预期不符。
 
 ### 通过 expo-updates 加载应用时调试原生代码
 
-默认情况下，我们需要制作 release 构建，才能启用 `expo-updates` 并加载 updates，而不是从开发服务器读取。这是因为 debug 构建的行为与普通 React Native 项目的 debug 构建相同。
+默认情况下，必须使用发布构建，`expo-updates` 才会启用并加载更新。普通调试构建的行为与 React Native 项目的调试构建一致，会从开发服务器读取。
 
 为了更方便地在更接近生产环境的场景中测试和调试原生代码，请按照以下步骤创建启用了 `expo-updates` 的应用 debug 构建。
 
@@ -407,7 +427,7 @@ https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production
 
 - 设置调试环境变量：`export EX_UPDATES_NATIVE_DEBUG=1`
 - 使用 `npx pod-install` 重新安装 Pod。`expo-updates` 的 Podspec 会检测到此环境变量，使调试代码跳过从 Metro 打包器加载的流程。应用构建时也会包含 EXUpdates 包及从 Expo Update 加载更新所需的其他依赖项。
-- [确保在我们的 **Expo.plist** 中设置了所需的 channel](/eas-update/getting-started/#configure-the-update-channel)
+- [确认 **Expo.plist** 中设置了目标渠道](/eas-update/getting-started/#configure-the-update-channel)
 - 修改应用的 Xcode 项目文件，强制在 release 和 debug 构建中都打包应用的 JavaScript：
   <Terminal
     cmd={[
@@ -418,7 +438,7 @@ https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production
 
 #### Expo Build
 
-也可以使用 Expo Build 创建已启用 `expo-updates` 的调试构建产物。如以下示例所示，在 **eas.json** 中设置环境变量。
+也可以使用 Expo Build 创建启用 `expo-updates` 的调试构建。在 **eas.json** 中设置环境变量，如下例所示：
 
 ```json eas.json
 {
@@ -444,17 +464,19 @@ https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production
 
 ## 发布问题
 
-我们无法发布 update，或者 update 的某些部分没有按预期发布。
+无法发布更新，或者更新的部分内容未按预期发布。
 
 ### 在本地检查最新 update
 
-当我们使用 Expo Update 发布 update 时，它会在本地项目根目录下创建一个 **/dist** 目录，其中包含作为该 update 一部分上传的资产。
+使用 Expo Update 发布更新时，会在项目根目录创建 **/dist** 目录，其中包含上传的资源。
 
 <ContentSpotlight alt="Dist 目录" src="/static/images/eas-update/dist.png" />
 
+<a id="viewing-all-assets-included-in-an-update" />
+
 ### 查看 update 中包含的所有资产
 
-查看 update bundle 中包含哪些资产可能会有所帮助。我们可以在 [Updates Detail](https://expo.dev/accounts/[account]/projects/[project]/updates) 页面中查看命名资产列表：
+查看更新包包含哪些资源，有助于排查问题。在 [**Update groups**](https://expo.dev/accounts/[account]/projects/[project]/updates) 页打开一个更新组，再选择其 Android 或 iOS 更新，查看具名的资源列表。
 
 <ContentSpotlight alt="资产列表" src="/static/images/eas-update/asset-list.png" />
 
@@ -471,11 +493,11 @@ https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production
 
 ## 缓解步骤
 
-一旦我们找到问题的根本原因，就可以考虑采取各种缓解步骤。最常见的问题之一是发布了一个包含 bug 的 update。发生这种情况时，我们可以重新发布之前的 update 来解决问题。
+找到问题原因后，可以采取多种措施来处理。在已发布更新有缺陷时，可以重新发布以前的更新。
 
 ### 重新发布之前的 update
 
-“撤销”一次有问题发布的最快方法，是重新发布一个已知正常的 update。假设我们有一个包含两个 update 的 branch：
+最快的撤回方法是重新发布已知正常的更新。假设你有一个分支，其中包含两次更新：
 
 <Terminal
   cmd={[
@@ -487,7 +509,7 @@ https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production
   ]}
 />
 
-如果“update 2”被证明是有问题的 update，我们可以使用如下命令重新发布“update 1”：
+如果「更新 2」有缺陷，可用以下命令重新发布「更新 1」：
 
 <Terminal
   cmd={[
@@ -515,4 +537,4 @@ https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production
 
 由于“update 3”现在是“production” branch 上最新的 update，今后所有查询 update 的用户都会收到“update 3”，而不是有问题的 update“update 2”。
 
-虽然这可以防止所有新用户看到有问题的 update，但已经收到该有问题 update 的用户会继续运行它，直到他们能够下载最新的 update。由于移动网络并不总是能够下载最新的 update，因此有时用户可能会长时间运行一个有问题的 update。在查看应用的错误日志时，如果用户的应用正在获取最新的 update 或构建，出现持续存在的长尾错误是正常的。当我们看到错误率显著下降时，就知道我们已经解决了这个 bug；不过，如果我们的用户分布在许多地区和移动网络上，那么错误率很可能不会完全消失。
+新用户将不再收到有缺陷的更新。已经收到该更新的用户会继续运行它，直到下载最新更新。移动网络状况不一，有些应用需要很长时间才能下载更新，或无法成功下载。查看应用错误日志时，部分用户逐步更新的过程中，错误往往还会持续一段时间。如果错误率明显下降，通常说明问题已经解决。对于分布于不同地区和移动网络的用户，错误可能仍会偶尔出现。

@@ -1,0 +1,196 @@
+---
+title: 'Expo Modules API 2.0：从模块定义 DSL 迁移'
+sidebar_title: 从 DSL 迁移
+description: 了解如何将模块从模块定义 DSL 迁移到 Expo Modules API 2.0。
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+
+本指南介绍如何将模块从[模块定义领域特定语言（DSL）](/modules/module-api/)迁移到 Expo Modules API 2.0。
+
+> **warning** Expo Modules API 2.0 处于测试阶段，在 **SDK 59 及以上版本**中可用。API 仍有可能变化。
+
+无需同时迁移所有模块。应用可同时使用两种模块，也可以先迁移模块的一个平台。只要保留模块和函数的名称，就无需修改模块的 JavaScript 代码。Swift 中无载荷的事件是例外，详见[无载荷的事件](#events-without-a-payload)。
+
+<a id="set-up-the-module" />
+
+## 设置模块
+
+1. 对于 Android，请按照[快速开始](/modules/v2/get-started/#turn-on-expo-modules-api-20-for-android)，在模块的 **android/build.gradle** 中启用 Expo Modules API 2.0。
+2. 更新 **expo-module.config.json** 中的 `modules` 列表：
+   - 对于 Android，从 `android.modules` 列表移除要迁移的模块，改由 Kotlin 编译器插件注册。
+   - 对于 iOS，仅当配置不含 `apple.modules` 列表时，自动链接才会扫描 Swift 源文件查找 `@ExpoModule` 类。如果包中的每个 iOS 模块都在使用 Expo Modules API 2.0，请移除该列表。否则保留列表，并继续列入要迁移的模块。
+
+<a id="replace-the-module-definition" />
+
+## 替换模块定义
+
+删除 `definition()` 函数，并为类添加 `@ExpoModule`，使用 `Name` 组件提供的名称。随后用声明替换各定义组件。在 Swift 中，若应用生命周期组件没有对应替代项，例如 `OnAppContextDestroys`，则需为它保留 `definition()` 函数。
+
+在 Kotlin 中，注解与 `Module` 来自 `io.github.expo.modules.v2` 包，替换了 `expo.modules.kotlin`。`androidContext`、`reactContext` 和 `currentActivity` 属性来自 `io.github.expo.modules.v2.react` 包。`legacyAppContext` 属性来自 `expo.modules.v2` 包。
+
+以下示例对比 `expo-haptics` 模块迁移前后的写法。
+
+<a id="before" />
+
+### 迁移前
+
+<CodeBlocksTable tabs={['HapticsModule.kt', 'HapticsModule.swift']}>
+
+```kotlin
+class HapticsModule : Module() {
+  override fun definition() = ModuleDefinition {
+    Name("ExpoHaptics")
+
+    AsyncFunction("impactAsync") { style: String ->
+      vibrate(HapticsImpactType.fromString(style))
+    }
+
+    AsyncFunction("performHapticsAsync") { type: HapticType ->
+      val view = appContext.currentActivity?.findViewById<View>(android.R.id.content)
+      view?.performHapticFeedback(type.toHapticFeedbackType())
+    }.runOnQueue(Queues.MAIN)
+  }
+}
+```
+
+```swift
+public class HapticsModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("ExpoHaptics")
+
+    AsyncFunction("impactAsync") { (style: ImpactStyle) in
+      let generator = UIImpactFeedbackGenerator(style: style.toFeedbackStyle())
+      generator.prepare()
+      generator.impactOccurred()
+    }
+    .runOnQueue(.main)
+  }
+}
+```
+
+</CodeBlocksTable>
+
+<a id="after" />
+
+### 迁移后
+
+迁移后的 Kotlin 模块以 `ImpactStyle` 枚举代替 `String`。枚举参数自动校验值，模块无需自行转换字符串。`impactAsync` 函数现在在 JavaScript 线程上启动，因此 `vibrate` 函数使用 `withContext(Dispatchers.IO)` 将工作转移到其他线程。详见[将耗时操作移出 JavaScript 线程](#move-long-work-off-the-javascript-thread)。
+
+<CodeBlocksTable tabs={['HapticsModule.kt', 'HapticsModule.swift']}>
+
+```kotlin
+@ExpoModule("ExpoHaptics")
+class HapticsModule : Module() {
+  @JS
+  suspend fun impactAsync(style: ImpactStyle): Unit = vibrate(style.vibration)
+
+  @JS
+  suspend fun performHapticsAsync(type: HapticType): Unit = withContext(Dispatchers.Main) {
+    currentActivity
+      ?.findViewById<View>(android.R.id.content)
+      ?.performHapticFeedback(type.toHapticFeedbackType())
+  }
+
+  private suspend fun vibrate(type: VibrationType): Unit = withContext(Dispatchers.IO) {
+    // Call the vibrator service.
+  }
+}
+```
+
+```swift
+@ExpoModule("ExpoHaptics")
+public class HapticsModule: Module {
+  @JS
+  @MainActor
+  func impactAsync(style: ImpactStyle) async {
+    let generator = UIImpactFeedbackGenerator(style: style.toFeedbackStyle())
+    generator.prepare()
+    generator.impactOccurred()
+  }
+}
+```
+
+</CodeBlocksTable>
+
+<a id="definition-components-and-their-replacements" />
+
+## 定义组件及其替代项
+
+| 模块定义 DSL | Kotlin | Swift |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `Name("MyModule")`                                                         | `@ExpoModule("MyModule")`                                    | `@ExpoModule("MyModule")`                                                         |
+| `Function`                                                                 | `@JS fun`                                                    | `@JS func`                                                                        |
+| `AsyncFunction` | `@JS suspend fun` | 带 `async` 的 `@JS func` |
+| 配合主队列使用 `.runOnQueue` | `withContext(Dispatchers.Main)` | `@MainActor` |
+| `Constant` | `@JS @Constant val` | 计算属性 `var` 上的 `@JS(.cached)` |
+| `Property` | `@JS val` 或 `@JS var` | `@JS var` |
+| `Events` 与 `sendEvent` | 使用 `event<T>()` 创建的属性加上 `@Event` | 函数类型的 `var` 加上 `@Event` |
+| `OnStartObserving` 和 `OnStopObserving` | `event<T>()` 的 `onStartObserving` 与 `onStopObserving` | `didStartListening(event:)` 和 `didStopListening(event:)` |
+| `OnCreate` | 不支持，可使用 `by lazy` 属性 | `didCreate()` |
+| `OnDestroy`                                                                | `override fun onDestroy()`                                   | `willDestroy()`                                                                   |
+| `Class` 和 `Constructor` | `@ExpoSharedObject` 和 `@JS constructor` | `@SharedObject` 和 `@JS init` |
+| 带有 `@Field` 属性的 `Record` | 数据类上的 `@Record` | 结构体上的 `@Record` |
+| `Either` | 密封接口或密封类上的 `@Union` | 枚举上的 `@Union` |
+| `JavaScriptFunction` 参数 | Lambda 参数，例如 `(Int) -> Unit` | 闭包参数，例如 `@escaping (Int) -> Void` |
+| `appContext.reactContext` | `androidContext` 或 `reactContext` | 不适用 |
+| `appContext.currentActivity` | `currentActivity` | 不适用 |
+| Kotlin 中的其他 `appContext` 属性 | `legacyAppContext`，例如 `legacyAppContext.permissions` | 不适用 |
+| Swift 中的 `appContext` | 不适用 | `appContext` |
+| `OnActivityResult`、`OnNewIntent` 及其他 Activity 事件 | 不支持，可使用 React Native 监听器 | 不适用 |
+| `OnAppEntersForeground`、`OnAppBecomesActive` 和 `OnAppEntersBackground` | 不适用 | `appWillEnterForeground()`、`appDidBecomeActive()` 和 `appDidEnterBackground()` |
+| 其他应用生命周期组件，例如 `OnAppContextDestroys` | 不适用 | 保留在 `definition()` 函数中 |
+
+各个声明的细节见参考页，可从[模块](/modules/v2/reference/modules/)开始。生命周期及应用上下文详见[生命周期和应用上下文](/modules/v2/reference/lifecycle/)。
+
+<a id="move-long-work-off-the-javascript-thread" />
+
+## 将耗时操作移出 JavaScript 线程
+
+在模块定义 DSL 中，`AsyncFunction` 会在后台线程运行，除非 `.runOnQueue` 选择了其他队列。在 Expo Modules API 2.0 中，同步和异步函数都在 JavaScript 线程启动。请检查没有用 `.runOnQueue` 的各个 `AsyncFunction`，并用 Kotlin 的 `withContext` 或 Swift 的 `.concurrent` 将耗时操作移出 JavaScript 线程。详见[并发](/modules/v2/reference/concurrency/)。
+
+<a id="update-the-enums" />
+
+## 更新枚举
+
+在 Swift 中，实现 `Enumerable` 的枚举仍然可用。在 Kotlin 中，应从 `io.github.expo.modules.v2` 导入 `Enumerable`，以替代 `expo.modules.kotlin.types` 中的定义。
+
+在 Kotlin 中，所有传给 JavaScript 或从 JavaScript 传入的枚举都应实现 `Enumerable`。未实现的枚举仍然可以转换，但会输出警告，且 R8 在发布构建中缩减代码时可能移除转换所需的枚举条目。
+
+<a id="replace-the-types-without-a-conversion" />
+
+## 替换无法转换的类型
+
+在 Swift 中，Expo Modules API 2.0 无法转换模块定义 DSL 中的部分类型。`@JS` 成员使用这些类型时，构建会报错：
+
+| 模块定义 DSL 中的类型 | Swift |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `CGPoint`、`CGSize`、`CGVector`、`CGRect`、`UnitPoint` | 具有相同字段的 `@Record`，或带标签的元组，例如 `(x: Double, y: Double)` |
+| `CMTime` | 表示秒数的 `Double` |
+| `ValueOrUndefined` | 可选类型、带默认值的参数或 `JavaScriptValue` |
+| `Promise` 参数 | 返回结果的 `async` 函数 |
+
+详见[模块定义 DSL 的类型](/modules/v2/reference/types/#types-of-the-module-definition-dsl)。
+
+<a id="events-without-a-payload" />
+
+## 无载荷的事件
+
+在模块定义 DSL 中，不带正文的 `sendEvent` 会向监听器发送空对象。在 Swift 中，`@Event` 上的 `() -> Void` 类型会发送 `undefined`。因此，像 `({ level }) => {}` 这样读取载荷属性的监听器会抛出 `TypeError`。
+
+若要保留空对象，可为事件指定可转换为空对象的载荷类型，例如不含字段的记录：
+
+```swift
+@Record
+struct EmptyEvent {}
+
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  @Event
+  var onReady: (EmptyEvent) -> Void
+
+  private func notifyReady() {
+    onReady(EmptyEvent())
+  }
+}
+```

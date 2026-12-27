@@ -2,15 +2,25 @@
 title: 错误报告
 sidebar_title: 错误
 description: 记录应用中的 JavaScript 错误和原生崩溃，并在 Expo Observe 控制面板中调查堆栈跟踪
+hasVideoLink: true
 ---
 
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-> **important** Expo Observe 的错误报告功能处于[预览阶段](/more/release-statuses/#preview)，需要 SDK 57 或更高版本。原生崩溃还需要 `expo-observe` 57.0.21 或更高版本。更多即将上线的功能见[后续计划](#still-to-come)。
+> **important** Expo Observe 的错误报告要求 SDK 57 或更高版本。报告原生崩溃还需要 `expo-observe` 57.0.21 或更高版本。
 
 `expo-observe` 库会记录应用中的 JavaScript 错误和原生崩溃，以及性能指标。错误会保存在设备上，批量处理，并在下一次刷新时发送。它们会显示在 Expo Observe 信息中心的 **Errors** 页面中。
+
+<VideoBoxLink
+  videoId="HjXhj14U0Iw"
+  time={209}
+  title="Expo Observe 智能体指南"
+  description="阅读堆栈跟踪和会话时间线，了解崩溃前发生了什么。"
+  className="mb-4"
+/>
 
 <ContentSpotlight
   alt="Expo Observe 信息中心的 Errors 页面，显示无崩溃会话图表和不同错误的列表。"
@@ -21,6 +31,8 @@ import { Step } from '~/ui/components/Step';
 ## JavaScript 错误
 
 JavaScript 错误通过三种方式捕获：未处理的错误会自动记录，渲染错误由 `ObserveErrorBoundary` 捕获，已处理的错误则可以通过 `Observe.reportError` 报告。
+
+<a id="unhandled-errors" />
 
 ### 未处理的错误
 
@@ -91,6 +103,14 @@ async function handleSync() {
 
 `reportError` 接受任何抛出的值。`Error` 会提供其名称、消息和堆栈跟踪。其他任何值（字符串、普通对象、数字）都会转换为字符串并写入消息，不包含堆栈跟踪。
 
+要为单个错误添加上下文，请传入 `attributes`。这些属性支持与[事件属性](/eas/observe/events/#attach-attributes)相同的值类型。错误属性与全局属性使用相同的键时，错误属性优先。
+
+```tsx
+Observe.reportError(error, {
+  attributes: { 'api.operation': 'syncCart', 'http.status': 503 },
+});
+```
+
 请避免在错误消息中包含个人身份信息（PII）。你报告的所有内容都会显示在信息中心中，并会从设备发送出去。
 
 ## 原生崩溃
@@ -151,8 +171,6 @@ async function handleSync() {
 
 源映射中嵌入的源代码（`sourcesContent`）会在上传前移除。只会存储文件名和位置映射。如果上传失败，构建仍会完成，并在构建日志中显示警告。
 
-<a id="upload-source-maps-with-expo-update" />
-
 ### 使用 Expo Update 上传源映射
 
 > **info** 为更新上传源映射需要 EAS CLI 24.9.0 或更高版本。
@@ -167,29 +185,78 @@ async function handleSync() {
 
 源映射仅适用于 JavaScript。原生堆栈帧需要相应二进制文件的调试符号。
 
-在 Android 上，Java 和 Kotlin 异常的堆栈帧已包含类名、方法名和行号。
+在 Android 上，Java 和 Kotlin 异常中的堆栈帧包含类、方法和行号。R8 压缩发布构建时会重命名类和方法，堆栈帧可能显示为 `k5.run(r8-map-id-cd52f585…:500)`。当 **android/gradle.properties** 中的 `android.enableMinifyInReleaseBuilds` 值为 `true`时，发布构建会启用 R8，新项目默认采用此配置。若要查看堆栈帧中的原始名称，请将构建的 R8 映射文件上传到 Expo Observe。
 
 在 iOS 上，设备会将系统库中的帧解析为符号名。控制台会以二进制文件名和偏移量显示应用及其内置框架中的帧，例如 `MyApp + 19160`。要查看这些帧的函数名、文件和行号，请将应用的调试符号（dSYM）文件上传到 Expo Observe。
 
-> **info** 原生崩溃符号化在 SDK 57 中至少需要 `expo-observe` 57.0.25，在 SDK 58 中至少需要 58.0.5。更早版本的崩溃报告不包含二进制文件的通用唯一标识符（UUID），而 Expo Observe 需要使用这些标识符查找调试符号。
+> **info** iOS 原生崩溃符号化要求在 SDK 57 上使用 `expo-observe` 57.0.25 或更高版本，在 SDK 58 上使用 58.0.5 或更高版本。早期版本的崩溃报告不含二进制文件的通用唯一标识符（UUID），Expo Observe 需要它来查找调试符号。
 
-<a id="about-debug-symbols" />
+<a id="upload-debug-symbols-with-expo-build" />
+
+#### 使用 Expo Build 上传调试符号
+
+若要保存每个构建的调试符号，请在 **eas.json** 中构建配置的 `android` 和 `ios` 对象中，将 `uploadDebugSymbols` 设置为 `true`：
+
+```json eas.json
+{
+  "build": {
+    "production": {
+      "android": {
+        "uploadDebugSymbols": true
+      },
+      "ios": {
+        "uploadDebugSymbols": true
+      }
+    }
+  }
+}
+```
+
+采用此设置后，Expo Build 会在构建完成时上传 Android 构建的 R8 映射文件或 iOS 构建的 dSYM 文件。上传记录会显示在 [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols)，**Uploaded by** 列会关联到该构建。Expo Observe 随后用这些文件对该构建的原生崩溃进行符号化。
+
+> **info** 上传调试符号在 Android 上需要 EAS CLI 28.3.0 或更高版本，在 iOS 上需要 28.1.0 或更高版本，且只适用于在 Expo Build 服务器上运行的构建。使用 `eas build --local` 创建的本地构建不会上传调试符号。
+
+上传失败时，构建仍会完成，并在日志中发出警告。对于 Android 构建，当 R8 未启用且没有映射文件、写入多个映射文件或映射文件大于 256 MiB 时，构建也会发出警告并跳过上传。开发构建不会压缩，因此会跳过上传。如果使用的是本地构建、Android Studio 构建或 Xcode 归档，请按下文说明查找并自行上传调试符号。
 
 #### 关于调试符号
 
-Xcode 构建应用的发布版本时，会将每个二进制文件的调试信息写入单独的 **.dSYM** 包。应用本身和 Xcode 编译的每个框架各有一个包。Hermes 等预构建框架在归档中没有对应的包。请从框架的发布者处下载 dSYM，并将其添加到待上传的 **.zip** 文件。二进制文件及其 dSYM 共用一个 UUID。原生崩溃报告会列出堆栈跟踪中涉及的二进制文件 UUID，Expo Observe 以此查找匹配的 dSYM 文件。
+在 Android 上，R8 会写入映射文件 **mapping.txt**，用于将重命名后的类和方法还原为原名。文件头部有 ID `pg_map_id`，R8 也会将该 ID 以 `r8-map-id-<ID>` 的形式写入各个重命名的堆栈帧。Expo Observe 会根据 ID 找到对应的映射文件。代码变化时 ID 也会改变，因此请上传每次发布构建的映射文件。
 
-每次构建都会生成新的 UUID，因此请上传每个发布版本的 dSYM 文件。符号化在查看崩溃时执行，因此也适用于以前记录的崩溃。
+在 iOS 上，Xcode 构建用于发布的应用时，会将每个二进制文件的调试信息写入各自的 **.dSYM** 包。其中应用使用一个包，Xcode 编译的各个框架也各用一个包。Hermes 等预构建的框架在归档中不含对应的包。对于 React Native 发布的 Hermes 构建，Expo Observe 提供了调试符号，可直接将 Hermes 堆栈帧符号化。如果你的应用从源代码构建 Hermes，或使用其他预构建框架，请从该框架的发布者处下载 dSYM，再纳入要上传的 **.zip** 文件。二进制文件及其 dSYM 共享同一 UUID。每份原生崩溃报告都会列出堆栈跟踪中的二进制文件的 UUID，Expo Observe 据此找到对应的 dSYM 文件。
 
-<a id="find-the-debug-symbols" />
+每次构建都会生成新的 UUID，因此每次发布构建后都要上传其 dSYM 文件。
+
+在两个平台上，符号化都发生在查看崩溃时，因此上传后也会影响较早的崩溃。
 
 #### 查找调试符号
 
+要自行上传调试符号，请先找到对应的文件。
+
+##### Android
+
+Gradle 将映射文件写入 **android/app/build/outputs/mapping/release/mapping.txt**。如果使用产品变种，文件夹为变体名称，例如 **productionRelease**。使用 [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build) 时，Expo Build 会自动上传。若要自行上传，请在 **eas.json** 中构建配置里设置 `buildArtifactPaths`：
+
+```json eas.json
+{
+  "build": {
+    "production": {
+      "buildArtifactPaths": ["android/app/build/outputs/mapping/**/mapping.txt"]
+    }
+  }
+}
+```
+
+构建完成后，从构建详情页下载构建产物。
+
+使用 `eas build --local` 时，同样适用 `buildArtifactPaths` 设置。EAS CLI 会将构建产物写到运行命令的目录，与 **.aab** 或 **.apk** 文件同级。如果模式只匹配一个文件，产物就是 **mapping.txt** 本身，文件名会变为 **build-&lt;时间戳&gt;.txt**。请勿传入 `--output`，否则 EAS CLI 会将应用和构建产物写到同一路径，其中一个会覆盖另一个。
+
+使用 Android Studio 或在电脑上用 Gradle 构建时，文件位于项目内同一路径。
+
+##### iOS
+
 dSYM 文件的位置取决于应用的构建方式。
 
-##### Expo Build
-
-Expo Build 使用 fastlane 归档应用。归档时，fastlane 会将归档中的所有 dSYM 压缩到 **ios/build/&lt;app name&gt;.app.dSYM.zip**。要保留这个文件，请在 **eas.json** 的构建配置文件中将它添加到 `buildArtifactPaths`。
+**Expo Build**：Expo Build 使用 fastlane 归档应用。归档时，fastlane 将其中的所有 dSYM 压缩到 **ios/build/&lt;app name&gt;.app.dSYM.zip**。使用 [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build) 时，Expo Build 会自动上传。若要自行上传，可在 **eas.json** 中构建配置里设置 `buildArtifactPaths`：
 
 ```json eas.json
 {
@@ -203,17 +270,9 @@ Expo Build 使用 fastlane 归档应用。归档时，fastlane 会将归档中�
 
 构建完成后，从构建详情页面下载构建产物。如果下载的是 **.tar.gz** 归档，请解压获取 **.app.dSYM.zip** 文件。
 
-<a id="local-builds" />
+**本地构建**：使用 `eas build --local` 时，同样适用 `buildArtifactPaths` 设置。EAS CLI 将构建产物写到运行命令的目录，与 **.ipa** 文件同级。如果模式只匹配一个文件，产物就是 **.app.dSYM.zip** 本身，文件名会变为 **build-&lt;时间戳&gt;.zip**。请勿传入 `--output`，否则 EAS CLI 会将 **.ipa** 文件及构建产物写到同一路径，其中一个会覆盖另一个。
 
-##### 本地构建
-
-使用 `eas build --local` 时，同样适用 `buildArtifactPaths` 设置。EAS CLI 将构建产物写入运行命令的目录，与 **.ipa** 文件放在一起。如果模式仅匹配一个文件，构建产物就是 **.app.dSYM.zip** 文件本身，文件名会改为 **build-&lt;timestamp&gt;.zip**。请省略 `--output`。传入此标志会使 EAS CLI 将 **.ipa** 文件和构建产物写入同一路径，导致其中一个文件覆盖另一个。
-
-<a id="xcode-archives" />
-
-##### Xcode 归档
-
-在 Xcode 中归档应用后，可在归档中找到 dSYM 文件。
+**Xcode 归档**：用 Xcode 归档应用时，dSYM 文件位于归档内：
 
 <Step label="1">
 
@@ -239,8 +298,6 @@ Expo Build 使用 fastlane 归档应用。归档时，fastlane 会将归档中�
 
 </Step>
 
-<a id="upload-the-debug-symbols" />
-
 #### 上传调试符号
 
 <Step label="1">
@@ -251,19 +308,27 @@ Expo Build 使用 fastlane 归档应用。归档时，fastlane 会将归档中�
 
 <Step label="2">
 
-点击 **Upload debug symbols**。对话框会列出每个需要调试符号的二进制文件和它的 UUID，并显示相应符号是 **Uploaded** 还是 **Missing**。
+单击 **Upload debug symbols**。对于 Android 崩溃，对话框会列出映射文件及其映射 ID。对于 iOS 崩溃，会列出每个需要调试符号的二进制文件及其 UUID。对话框会显示调试符号的状态，包括 **Uploaded**、**Provided by Expo** 和 **Missing**。标为 **Provided by Expo** 的二进制文件无需上传。
 
 </Step>
 
 <Step label="3">
 
-选择 **.zip** 文件并点击 **Upload**。Expo Observe 会读取 dSYM 文件并保存符号。处理完成后，堆栈跟踪会显示函数名、文件和行号，旁边会出现 **Symbolicated** 标签。
+选择文件后单击 **Upload**。对于 Android 崩溃，选择 **mapping.txt**，或包含该文件的 **.zip** 归档。对于 iOS 崩溃，选择包含 dSYM 文件的 **.zip**。处理结束后，堆栈跟踪将显示函数名、文件和行号，旁边会出现 **Symbolicated** 标签。对于 iOS 崩溃，可单击该标签查看各二进制文件的调试符号是自行上传还是由 Expo 提供。
 
 </Step>
 
-**.dSYM** 包可位于 **.zip** 文件中的任意层级。压缩文件不能超过 1 GB，最多包含 1,000 个 dSYM 文件，且不能设置密码。dSYM 文件解压后的总大小最多为 2 GB，超过限制时请分成多个 **.zip** 文件。只有有权发布到项目的成员才能上传或删除调试符号。
+映射文件解压后最大为 256 MiB，文件头必须有 `pg_map_id` 行。**.dSYM** 包可以位于 **.zip** 内的任意目录层级。归档最大为 1 GB，最多包含 1000 个 dSYM 文件，且不得使用密码保护。归档中的 dSYM 文件解压后合计不超过 2 GB，更大的文件集可拆成多个 **.zip**。只有能够发布到项目的成员才能上传或删除调试符号。
 
 要在发生崩溃前上传调试符号，或查看和删除以前上传的文件，请前往 [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols)。
+
+<a id="limits-on-android" />
+
+#### Android 上的限制
+
+- 如果 R8 规则包含 `-renamesourcefileattribute`，R8 不会在堆栈帧中写入映射 ID，Expo Observe 因此无法匹配崩溃与映射文件。移除该规则即可反混淆堆栈帧。
+- R8 可以将某个异常类合并到另一个类。反混淆的堆栈跟踪会显示另一个类为异常类型，堆栈帧仍然正确。若要保留该类，请为它添加 `-keep,allowobfuscation class` 规则。
+- 错误标题与分组使用报告中的异常类名，因此会显示重命名后的类。同一种崩溃来自两个构建时，可能会显示成两个错误。
 
 ## 查看错误
 
@@ -319,11 +384,3 @@ jobs:
 是否为新错误由项目、环境和错误指纹决定，平台和应用版本不影响判断。同一组错误重复发生时不会启动另一次运行。添加工作流也不会为已有错误分组启动运行。
 
 筛选规则见[触发器参考](/eas/workflows/syntax/#onobservenew_error)，完整的事件字段见 [`observe` 上下文](/eas/workflows/syntax/#observe)。事件上下文不包含堆栈跟踪。
-
-<a id="still-to-come" />
-
-## 后续功能
-
-错误报告目前处于预览阶段，以下功能尚不可用：
-
-- **Android 符号化**目前尚不支持上传 Android ProGuard 和 R8 映射文件。

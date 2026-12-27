@@ -1,0 +1,352 @@
+---
+title: BottomSheet
+description: 与 @gorhom/bottom-sheet 兼容的底部弹出层。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'ios', 'web', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { YesIcon, NoIcon } from '~/ui/components/DocIcons';
+import { ComponentExample } from '~/ui/components/ComponentExample';
+import { PlatformSpotlight, PlatformTabsGroup } from '~/ui/components/PlatformTabs';
+
+A `BottomSheet` 组件，其 API 与 `@gorhom/bottom-sheet` 兼容。它封装了平台特定的 `@expo/ui` 原语：Android 上的 [Jetpack Compose ModalBottomSheet](../jetpack-compose/bottomsheet)，以及 iOS 上的 [SwiftUI BottomSheet](../swift-ui/bottomsheet)。在 web 上，它使用 HTML `<dialog>` 底部弹窗。
+
+如果你需要对平台特定的样式、修饰器或布局行为进行更底层的控制，请直接使用原生原语。
+
+<PlatformTabsGroup>
+
+<PlatformSpotlight
+  android={{
+    src: '/static/images/expo-ui/community-bottomsheet/android-light.webp',
+    darkSrc: '/static/images/expo-ui/community-bottomsheet/android-dark.webp',
+    alt: '在变暗的屏幕上显示的底部弹窗',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/community-bottomsheet/ios-light.webp',
+    darkSrc: '/static/images/expo-ui/community-bottomsheet/ios-dark.webp',
+    alt: '在变暗的屏幕上显示的底部弹窗',
+  }}
+/>
+
+## 安装
+
+<APIInstallSection />
+
+## 从 `@gorhom/bottom-sheet` 迁移
+
+- 将以下导入更新为：
+
+  ```tsx
+  import BottomSheet, { BottomSheetView } from '@gorhom/bottom-sheet';
+  ```
+
+  改为使用 `@expo/ui/community/bottom-sheet`：
+
+  ```tsx
+  import BottomSheet, { BottomSheetView } from '@expo/ui/community/bottom-sheet';
+  ```
+
+- 此实现不需要 `react-native-gesture-handler` 中的 `GestureHandlerRootView`。如果应用的其他部分需要它，你可以保留。
+- 不支持诸如 `BottomSheetBackdrop`、`BottomSheetHandle`、`BottomSheetFooter`、`BottomSheetDraggableView`、`BottomSheetVirtualizedList`、`BottomSheetFlashList`、`useBottomSheetModal`、`useBottomSheetSpringConfigs` 和 `useBottomSheetTimingConfigs` 之类的组件和 hook 导出。为保持 API 兼容性，导出了一些相关的属性类型。
+
+## 基本用法
+
+<ComponentExample
+  title="BottomSheetExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-basic-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-basic-android-dark.webp',
+    alt: 'A sheet at its smallest snap point below an Open button',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-basic-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-basic-ios-dark.webp',
+    alt: 'A sheet at its smallest snap point below an Open button',
+  }}>
+
+```tsx
+import { useRef } from 'react';
+import { Button, Text, useColorScheme, View } from 'react-native';
+import BottomSheet, { BottomSheetView } from '@expo/ui/community/bottom-sheet';
+
+export default function BottomSheetExample() {
+  const colorScheme = useColorScheme();
+  const ink = { color: colorScheme === 'dark' ? '#FFFFFF' : '#000000' };
+  const sheetRef = useRef<BottomSheet>(null);
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Button title="打开" onPress={() => sheetRef.current?.snapToIndex(0)} />
+
+      <BottomSheet
+        ref={sheetRef}
+        snapPoints={['25%', '50%', '90%']}
+        index={-1}
+        onChange={index => {
+          console.log('onChange', index);
+        }}
+        onClose={() => {
+          console.log('已关闭');
+        }}
+        enablePanDownToClose>
+        <BottomSheetView style={{ flex: 1, padding: 24, alignItems: 'center' }}>
+          <Text style={ink}>Sheet content</Text>
+        </BottomSheetView>
+      </BottomSheet>
+    </View>
+  );
+}
+```
+
+</ComponentExample>
+
+## `BottomSheetModal`
+
+从 `@gorhom/bottom-sheet` 的 modal API 迁移时，请使用 `BottomSheetModal`。它会以关闭状态开始，并通过 `present()` 打开。
+
+<ComponentExample
+  title="BottomSheetModalExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-modal-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-modal-android-dark.webp',
+    alt: 'A half-height modal sheet with Modal content and a Dismiss button',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-modal-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-modal-ios-dark.webp',
+    alt: 'A half-height modal sheet with Modal content and a Dismiss button',
+  }}>
+
+```tsx
+import { useRef } from 'react';
+import { Button, Text, useColorScheme, View } from 'react-native';
+import { BottomSheetModal, BottomSheetView } from '@expo/ui/community/bottom-sheet';
+
+export default function BottomSheetModalExample() {
+  const colorScheme = useColorScheme();
+  const ink = { color: colorScheme === 'dark' ? '#FFFFFF' : '#000000' };
+  const modalRef = useRef<BottomSheetModal>(null);
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Button title="Present" onPress={() => modalRef.current?.present()} />
+
+      <BottomSheetModal ref={modalRef} snapPoints={['50%', '90%']} enablePanDownToClose>
+        <BottomSheetView style={{ padding: 24 }}>
+          <Text style={ink}>Modal content</Text>
+          <Button title="Dismiss" onPress={() => modalRef.current?.dismiss()} />
+        </BottomSheetView>
+      </BottomSheetModal>
+    </View>
+  );
+}
+```
+
+</ComponentExample>
+
+## 动态尺寸
+
+未提供 `snapPoints` 时，底部弹窗默认会自动调整大小以适配其内容。请使用 `BottomSheetView` 作为底部弹窗内容的包装器。
+
+<ComponentExample
+  title="DynamicBottomSheetExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-dynamic-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-dynamic-android-dark.webp',
+    alt: 'A sheet sized to one line of content',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-dynamic-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-dynamic-ios-dark.webp',
+    alt: 'A sheet sized to one line of content',
+  }}>
+
+```tsx
+import { useRef } from 'react';
+import { Button, Text, useColorScheme, View } from 'react-native';
+import BottomSheet, { BottomSheetView } from '@expo/ui/community/bottom-sheet';
+
+export default function DynamicBottomSheetExample() {
+  const colorScheme = useColorScheme();
+  const ink = { color: colorScheme === 'dark' ? '#FFFFFF' : '#000000' };
+  const sheetRef = useRef<BottomSheet>(null);
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Button title="打开" onPress={() => sheetRef.current?.present()} />
+
+      <BottomSheet ref={sheetRef} index={-1} enablePanDownToClose>
+        <BottomSheetView style={{ padding: 24 }}>
+          <Text style={ink}>This sheet sizes itself to its content.</Text>
+        </BottomSheetView>
+      </BottomSheet>
+    </View>
+  );
+}
+```
+
+</ComponentExample>
+
+### 可滚动的 React Native 内容
+
+底部弹窗支持将 React Native 的 `FlatList` 或 `ScrollView`（也支持像 [FlashList](https://shopify.github.io/flash-list/) 或 [Legend List](https://github.com/LegendApp/legend-list) 这样的高性能列表）作为子组件来显示可滚动内容。启用 `nestedScrollEnabled` 后，列表会先滚动自身内容。到达顶部边缘后，剩余的拖动会移动弹窗。为了兼容 `@gorhom/bottom-sheet`，还导出了 `BottomSheetFlatList` 和 `BottomSheetScrollView`，但它们只是对 React Native 组件的简单重导出。
+
+<ComponentExample
+  title="BottomSheetScrollableExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-scrollable-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-scrollable-android-dark.webp',
+    alt: 'A half-height sheet listing scrollable items',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-scrollable-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-scrollable-ios-dark.webp',
+    alt: 'A half-height sheet listing scrollable items',
+  }}>
+
+```tsx
+import { useRef } from 'react';
+import { Button, FlatList, Text, useColorScheme, View } from 'react-native';
+import BottomSheet from '@expo/ui/community/bottom-sheet';
+
+const DATA = Array.from({ length: 50 }, (_, i) => `Item ${i + 1}`);
+
+export default function BottomSheetScrollableExample() {
+  const colorScheme = useColorScheme();
+  const ink = { color: colorScheme === 'dark' ? '#FFFFFF' : '#000000' };
+  const sheetRef = useRef<BottomSheet>(null);
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Button title="打开" onPress={() => sheetRef.current?.snapToIndex(0)} />
+
+      <BottomSheet ref={sheetRef} snapPoints={['50%', '90%']} index={-1} enablePanDownToClose>
+        <FlatList
+          nestedScrollEnabled
+          style={{ flex: 1 }}
+          data={DATA}
+          keyExtractor={item => item}
+          contentContainerStyle={{ padding: 24 }}
+          renderItem={({ item }) => <Text style={{ ...ink, paddingVertical: 16 }}>{item}</Text>}
+        />
+      </BottomSheet>
+    </View>
+  );
+}
+```
+
+</ComponentExample>
+
+## 平台行为
+
+`@gorhom/bottom-sheet` 会在其父视图底部以内联方式渲染。此组件在 Android 和 iOS 上使用原生模态呈现，在 web 上使用 HTML `<dialog>`。
+
+这种差异是有意为之。`@gorhom/bottom-sheet` 通过 `react-native-gesture-handler` 和 `react-native-reanimated` 实现手势和动画层，而 `@expo/ui/community/bottom-sheet` 则将这些行为交由 Jetpack Compose、SwiftUI，以及 web 上的 HTML `<dialog>` 处理。因此，此组件最适用于模态底部弹窗流程，包括使用 `BottomSheet` API 而非 `BottomSheetModal` 的调用场景。
+
+| 功能                   | Android                                        | iOS                               | Web                                               |
+| ---------------------- | ---------------------------------------------- | --------------------------------- | ------------------------------------------------- |
+| 呈现方式               | Jetpack Compose 模态底部弹窗                   | SwiftUI sheet                     | HTML `<dialog>` 底部弹窗                          |
+| 吸附点                 | 映射为部分展开和完全展开状态                    | 支持提供的吸附点                   | 支持提供的吸附点                                   |
+| 未设置 `snapPoints`    | 适配内容                                       | 适配内容                          | 适配内容                                          |
+| 下拉关闭               | 同时启用返回按钮和点击遮罩关闭                   | 同时启用点击背景关闭               | 启用点击遮罩、Escape 键和下拉关闭                  |
+| 持久内联预览           | 不支持                                         | 不支持                            | 不支持                                            |
+
+> **info** 在 iOS 上，如果要在另一个底部弹窗之上再显示一个底部弹窗，应将第二个 `BottomSheet` 嵌套在第一个弹窗的内容中，而不是并列放置。这是底层 SwiftUI [`sheet`](<https://developer.apple.com/documentation/swiftui/view/sheet(ispresented:ondismiss:content:)>) 修饰符的限制。有关更多信息，请参阅 [如何呈现多个 sheet](https://www.hackingwithswift.com/quick-start/swiftui/how-to-present-multiple-sheets)。
+
+## 支持的导出
+
+| 导出                       | 支持        | 备注                                                       |
+| -------------------------- | ----------- | ---------------------------------------------------------- |
+| `BottomSheet`              | <YesIcon /> | 在 Android 和 iOS 上使用模态，在 web 上使用 HTML dialog   |
+| `BottomSheetModal`         | <YesIcon /> | 初始为关闭状态，并通过 `present()` 打开                    |
+| `BottomSheetModalProvider` | <YesIcon /> | 直接渲染子组件以保持兼容性                                  |
+| `BottomSheetView`          | <YesIcon /> | 封装底部弹窗内容                                           |
+| `BottomSheetScrollView`    | <YesIcon /> | React Native `ScrollView` 的重导出                         |
+| `BottomSheetFlatList`      | <YesIcon /> | React Native `FlatList` 的重导出                           |
+| `BottomSheetSectionList`   | <YesIcon /> | React Native `SectionList` 的重导出                        |
+| `BottomSheetTextInput`     | <YesIcon /> | React Native `TextInput` 的重导出                          |
+| `useBottomSheet`           | <YesIcon /> | 从上下文返回底部弹窗 ref 方法                              |
+| `BottomSheetBackdrop`      | <NoIcon />  | 原生底部弹窗或 HTML dialog 负责处理背景遮罩                 |
+| `BottomSheetHandle`        | <NoIcon />  | 原生底部弹窗或 HTML dialog 负责处理拖动指示器               |
+| `BottomSheetFooter`        | <NoIcon />  | 此实现中没有对应项                                         |
+
+## 兼容性说明
+
+- 支持 `snapPoints`、`index`、`onChange`、`onClose`、`onDismiss`、`enablePanDownToClose` 和 `enableDynamicSizing`。
+- `handleComponent={null}` 会隐藏原生或 web 的拖拽指示器。自定义把手组件不会在原生平台上渲染。
+- `backgroundStyle` 在 web 上完全生效。在 Android 上，`backgroundColor` 用于原生容器颜色。在 iOS 上，使用系统底部弹窗背景。
+- 动画、超额拖拽、内容拖动、把手拖动、键盘行为、自定义背景层、自定义背景、自定义页脚、动画值和分离式属性为兼容 API 而接受，但不会改变行为。
+- `modifiers` 是 `@gorhom/bottom-sheet` API 的扩展。它接受来自 `@expo/ui/swift-ui/modifiers` 或 `@expo/ui/jetpack-compose/modifiers` 的修饰符配置，并应用到 iOS 原生面板的内容及 Android 的 `ModalBottomSheet`。Web 会忽略此属性。
+- `contentWindowInsets` 是 `@gorhom/bottom-sheet` API 的扩展，设置 Android 面板在内容周围添加的边距。iOS 和 Web 会忽略此属性。
+
+## 平台专用修饰符
+
+在 iOS 上，SwiftUI 在面板内部应用窗口的安全区域。窗口存在横向边距时，例如 iPhone Duo 折叠时的侧栏，面板内容会与边缘留出间距。通过 `modifiers` 传入 `ignoreSafeArea` 可以让内容填满面板。此时由内容处理自己的边距，可在面板中通过 `react-native-safe-area-context` 获取边距。
+
+<ComponentExample
+  title="EdgeToEdgeSheet.tsx"
+  ios={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-edge-to-edge-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-edge-to-edge-ios-dark.webp',
+    alt: 'A sheet whose tomato content fills the sheet from edge to edge',
+  }}>
+
+```tsx
+import { View } from 'react-native';
+import BottomSheet from '@expo/ui/community/bottom-sheet';
+import { ignoreSafeArea } from '@expo/ui/swift-ui/modifiers';
+
+export default function EdgeToEdgeSheet() {
+  return (
+    <BottomSheet modifiers={[ignoreSafeArea({ edges: 'horizontal' })]}>
+      <View style={{ height: 200, backgroundColor: 'tomato' }} />
+    </BottomSheet>
+  );
+}
+```
+
+</ComponentExample>
+
+## Android 上延伸到屏幕边缘的内容
+
+在 Android 上，面板会为内容的顶部和底部添加留白，以避开系统栏、屏幕缺口和键盘。因此滚动列表会在导航栏上方停止。通过 `contentWindowInsets` 仅传入顶部边距，可让内容延伸到导航栏下方，再在列表末尾添加留白。此设置下，面板也不会为键盘添加留白。
+
+<ComponentExample
+  title="EdgeToEdgeListSheet.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-edge-to-edge-list-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-edge-to-edge-list-android-dark.webp',
+    alt: 'A half-height sheet with a list that runs under the navigation bar',
+  }}>
+
+```tsx
+import { ScrollView } from 'react-native';
+import BottomSheet from '@expo/ui/community/bottom-sheet';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+export default function EdgeToEdgeListSheet({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <BottomSheet snapPoints={['50%', '100%']} contentWindowInsets={{ top: insets.top }}>
+      <ScrollView nestedScrollEnabled contentContainerStyle={{ paddingBottom: insets.bottom }}>
+        {children}
+      </ScrollView>
+    </BottomSheet>
+  );
+}
+```
+
+</ComponentExample>
+
+## API
+
+```tsx
+import BottomSheet from '@expo/ui/community/bottom-sheet';
+```
+
+<APISection packageName="expo-ui/community/bottom-sheet" apiName="BottomSheet" />
+
+</PlatformTabsGroup>

@@ -1,0 +1,93 @@
+---
+title: 'Expo Modules API 2.0：记录'
+sidebar_title: 记录
+description: 了解如何通过 Expo Modules API 2.0 的记录将 JavaScript 对象转换为原生类型。
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { LanguageSupport } from '~/components/plugins/modules-v2-support';
+
+记录是一种能与 JavaScript 对象相互转换的原生类型。当参数、结果或事件载荷是具有已知字段的对象时，可使用记录。要接受多种类型中的一种，请用[联合类型](/modules/v2/reference/unions/)。
+
+<a id="declare-a-record" />
+
+## 声明记录
+
+<LanguageSupport feature="records" />
+
+在 Kotlin 的数据类或 Swift 的结构体中添加 `@Record`。在 Kotlin 中，主构造函数的每个 `val` 或 `var` 参数都是 JavaScript 对象的字段。在 Swift 中，每个存储属性都是字段，[Swift 记录规则](#rules-for-swift-records)所述的属性除外。无需逐个标记字段。
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@Record
+data class SetStringOptions(
+  val inputFormat: StringFormat = StringFormat.PLAIN,
+  val isSensitive: Boolean = false
+)
+
+@ExpoModule("MyModule")
+class MyModule : Module() {
+  @JS
+  suspend fun setStringAsync(content: String, options: SetStringOptions): Boolean {
+    // ...
+  }
+}
+```
+
+```swift
+@Record
+struct SetStringOptions {
+  var inputFormat: StringFormat = .plain
+  var isSensitive: Bool = false
+}
+
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  @JS
+  func setStringAsync(content: String, options: SetStringOptions) async -> Bool {
+    // ...
+  }
+}
+```
+
+</CodeBlocksTable>
+
+具有默认值的字段是可选的。JavaScript 可以省略字段，这时字段会获得默认值。以上一条记录为例，JavaScript 可以调用 `setStringAsync('text', {})`。
+
+<a id="required-optional-and-nullable-fields-in-swift" />
+
+## Swift 中的必填、可选与可空字段
+
+在 Swift 中，属性的类型和默认值决定 JavaScript 必须传入哪些字段：
+
+```swift
+@Record
+struct Options {
+  var name: String      // Required
+  var count: Int = 0    // Optional, because it has a default value
+  var note: String?     // Optional and nullable, because its type is optional
+}
+```
+
+如果 JavaScript 省略了必填字段，转换时会抛出 `RecordPropertyRequiredException`。
+
+<a id="rules-for-swift-records" />
+
+## Swift 记录规则
+
+Swift 记录遵循以下规则：
+
+- 记录是结构体，或没有继承子句的 `final` 类。类遵循的协议应在扩展中声明。
+- 静态、`private`、`fileprivate`、`lazy` 和计算属性不会成为字段。
+- 宏会生成设置全部字段的逐成员初始化方法。因此，声明有默认值的 `let` 字段会导致构建错误。
+- `private` 或 `fileprivate` 存储属性需要默认值，除非它是可选的 `var`，或类型声明了自己的逐成员初始化方法。
+- 记录只与 JavaScript 值相互转换，无法从原生字典创建记录。
+
+如果模块有默认隔离设置，例如 `-default-isolation MainActor`，那么类记录需要 `nonisolated`，含有非 `Sendable` 类型属性的结构体记录也需要：
+
+```swift
+@Record nonisolated final class Options {
+  // ...
+}
+```

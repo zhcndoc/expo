@@ -1,0 +1,130 @@
+---
+title: 'Expo Modules API 2.0：联合类型'
+sidebar_title: 联合类型
+description: 了解如何使用 Expo Modules API 2.0 的联合类型，接收几种 JavaScript 类型中的一种。
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { LanguageSupport } from '~/components/plugins/modules-v2-support';
+
+联合是可从几种 JavaScript 类型中的一种转换来的原生类型，与 TypeScript 的联合类型类似。具有已知字段的对象应使用[记录](/modules/v2/reference/records/)。
+
+<a id="declare-a-union" />
+
+## 声明联合类型
+
+<LanguageSupport feature="unions" />
+
+在 Kotlin 中，将 `@Union` 添加到密封接口或密封类。每个直接实现它的类或对象都是一个分支。在 Swift 中，将 `@Union` 添加到枚举，且每个枚举分支都有一个关联值。联合可接受任一对应分支的 JavaScript 类型：
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@Union
+sealed interface BinaryInput {
+  class Bytes(val bytes: ByteArray) : BinaryInput
+
+  class Text(val text: String) : BinaryInput
+}
+
+@JS
+fun digest(input: BinaryInput): String {
+  when (input) {
+    is BinaryInput.Bytes -> // ...
+    is BinaryInput.Text -> // ...
+  }
+}
+```
+
+```swift
+@Union
+enum BinaryInput {
+  case bytes(Data)
+  case string(String)
+}
+
+@JS
+func digest(_ input: BinaryInput) -> String {
+  switch input {
+  case .bytes(let bytes):
+    // ...
+  case .string(let string):
+    // ...
+  }
+}
+```
+
+</CodeBlocksTable>
+
+在 Swift 中，`BinaryInput` 对应 TypeScript 的 `Uint8Array | string`。在 Kotlin 中，`ByteArray` 也可以从 `ArrayBuffer` 和 `DataView` 转换。详见[二进制数据](/modules/v2/reference/binary-data/)。
+
+在 Kotlin 中，联合也可以作为结果、记录字段或列表元素。`BinaryInput?` 等可空的联合还接受 `null` 和 `undefined`。在 Swift 中，联合也可以作为结果、事件载荷、记录字段，以及可选类型、数组或字典的元素。
+
+<a id="variants-in-kotlin" />
+
+## Kotlin 的联合分支
+
+Kotlin 中联合分支的声明决定其 JavaScript 值：
+
+- 有一个构造函数属性的类，比如 `value class`。JavaScript 值即该属性的值。
+- `@Record` 类。JavaScript 值是一个对象。
+- `object`。JavaScript 值为字符串，取 `@Tag` 的值或对象的名称。
+
+```kotlin
+@Union
+sealed interface Dimension {
+  @JvmInline
+  value class Points(val value: Double) : Dimension
+
+  @Tag("auto")
+  data object Auto : Dimension
+
+  @Record
+  data class Percent(val percent: Double) : Dimension
+}
+```
+
+`Dimension` 在 TypeScript 中对应 `number | 'auto' | { percent: number }`。
+
+<a id="variant-and-case-order" />
+
+## 分支顺序
+
+转换时会按声明顺序尝试各分支，并采用第一个能够接受输入值的分支。因此，应把限制最具体的分支放在最前面。
+
+例如，在 Kotlin 中：
+
+- 将 `Int` 分支放在 `Double` 分支前。这样整数进入 `Int` 分支，其他数字进入 `Double` 分支。
+- 将 `URL` 分支放在 `String` 分支前。这样非 URL 的字符串会进入 `String` 分支。
+- 把要求更多字段的记录分支放在要求更少字段的记录分支之前。对象会进入第一个满足必填字段要求的记录。
+- 将共享对象子类放在其父类前。
+- 将 `JavaScriptObject` 分支放在其他对象分支之后，并将 `Any` 或 `JavaScriptValue` 分支放在最后。
+
+在 Kotlin 中，如果某个分支始终不会被使用，会导致构建失败，例如 `String` 分支位于 `URL` 分支之前。当没有分支接受该值时，转换会抛出错误并列出各分支，例如 `Expected Dimension (number | 'auto' | Percent), got a boolean`。
+
+在 Swift 中，放在 `Int32` 分支之前的 `Double` 分支也能匹配所有整数，因此 `Int32` 分支永远不会被使用。对此类分支，宏会发出警告，例如位于 `JavaScriptValue` 分支之后的分支，或只解码数字的 `Float` 或 `Int32` 载荷分支出现在 `Double`、`Float` 或 `CGFloat` 分支之后。如果没有匹配的分支，转换会抛出 `Exceptions.UnionCaseMismatch`。
+
+<a id="get-the-payload" />
+
+## 获取载荷
+
+在 Kotlin 中，可在 `when` 内用 `is` 检查类型，如[声明联合类型](#declare-a-union)的示例所示。Kotlin 随后会将联合转换为对应分支。
+
+在 Swift 中，要在不使用 `switch` 的情况下取出载荷，可调用 `as(_:)`。如果联合当前是另一个分支，该方法会抛出 `Exceptions.UnionCaseMismatch`：
+
+```swift
+let text = try input.as(String.self)
+```
+
+<a id="rules-for-unions" />
+
+## 联合类型规则
+
+在 Kotlin 中，以下声明会导致构建失败：
+
+- 将 `@Union` 加到并非密封接口或密封类的声明上，或加到泛型声明上。
+- 没有分支的联合类型。
+- 分支既不是有一个构造函数属性的类，也不是 `@Record` 类或 `object`。例如接口、枚举类、`open` 或 `abstract` 类。
+- 分支属性为 `private`、可空类型、函数类型或另一个联合类型。如需接收 `null`，请在使用处将联合类型声明为可空。
+
+在 Swift 中，各枚举分支都有一个关联值，且每种载荷类型只使用一次。泛型枚举、没有载荷的分支、有多个关联值的分支，以及关联值带默认值，都会导致构建错误。

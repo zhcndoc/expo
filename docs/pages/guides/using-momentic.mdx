@@ -1,0 +1,413 @@
+---
+title: 使用 Momentic
+description: 了解如何使用 Expo Build 和 Expo Workflows，在每次推送和提交拉取请求时用 Momentic 测试 Expo 应用。
+---
+
+import { Globe01Icon } from '@expo/styleguide-icons/outline/Globe01Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
+import { Collapsible } from '~/ui/components/Collapsible';
+import { FAQ } from '~/ui/components/FAQ';
+import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+
+[Momentic](https://momentic.ai) 使用 AI 智能体测试 Android、iOS 和 Web 应用。端到端测试以 YAML 文件形式保存在仓库中，并在远程 Android Emulator 和 iOS Simulator 上运行。Momentic 的 AI 质量保证智能体 Mo 可按简短任务说明探索运行中的构建，并报告缺陷、复现步骤和录制文件。
+
+本指南介绍如何使用 [Expo Build](/build/introduction/) 构建应用，使用 [Expo Workflows](/eas/workflows/introduction/) 在每次推送和提交拉取请求时运行 Momentic 测试，以及启动 Mo 以同一构建进行探索性测试。
+
+<Prerequisites>
+
+<Requirement title="Momentic 账户和 API 密钥">
+
+在 [momentic.ai](https://momentic.ai) 注册，然后在 [Settings > API keys](https://app.momentic.ai/settings/api-keys) 中创建 API 密钥。
+
+</Requirement>
+
+<Requirement title="项目中的 Momentic 测试">
+
+将 Momentic 移动 CLI 添加为开发依赖：
+
+<Terminal
+  cmd={{
+    npm: ['$ npm install --save-dev momentic-mobile'],
+    yarn: ['$ yarn add --dev momentic-mobile'],
+    pnpm: ['$ pnpm add --save-dev momentic-mobile'],
+    bun: ['$ bun add --dev momentic-mobile'],
+  }}
+/>
+
+接下来创建一个项目：
+
+<Terminal cmd={['$ npx momentic-mobile init']} />
+
+`init` 命令会在项目根目录创建 **momentic.config.yaml**。请将测试文件保存在 **momentic/android** 和 **momentic/ios** 等目录中。如果项目使用[持续原生生成（CNG）](/workflow/continuous-native-generation/)，`npx expo prebuild` 会生成 **android** 和 **ios** 目录，其中的测试文件可能丢失。
+
+每项测试都会指定平台和要打开的应用。此测试用于确认 Android 应用的首页正常加载：
+
+```yaml
+fileType: momentic/mobile-test/v2
+id: home-screen
+description: Open the app and check the home screen
+platform: android
+labels: [smoke]
+steps:
+  - openApp: com.example.myapp
+  - assert: The home screen is visible
+```
+
+参阅 [Momentic 的 Expo 指南](https://momentic.ai/docs/guides/frameworks/expo)，编写并运行第一项测试。
+
+</Requirement>
+
+<Requirement title="已与 Expo 项目关联的 GitHub 仓库">
+
+Expo Workflows 通过 GitHub 的推送和拉取请求事件运行。详见[将 GitHub 仓库关联到 Expo 项目](/build/building-from-github/#link-your-github-repository-to-your-expo-project)。
+
+</Requirement>
+
+<Requirement title="Momentic GitHub App">
+
+在仓库中安装 [Momentic GitHub App](https://momentic.ai/docs/integrations/github)。它会在拉取请求上发布每次测试运行的摘要。
+
+</Requirement>
+
+</Prerequisites>
+
+<a id="run-momentic-tests-on-expo-workflows" />
+
+## 在 Expo Workflows 上运行 Momentic 测试
+
+<Step label="1">
+
+<a id="add-build-profiles" />
+
+### 添加构建配置
+
+Momentic 会安装应用的原生构建，支持 Android APK（**.apk**）和 iOS Simulator 构建（**.app**）。**.aab** 和 **.ipa** 无法运行，也无法通过 Expo Go 测试项目。请在 **eas.json** 中添加两个构建配置：
+
+```json eas.json
+{
+  "build": {
+    "momentic-ios-simulator": {
+      "ios": {
+        "simulator": true
+      }
+    },
+    "momentic-android-apk": {
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}
+```
+
+调试 APK 可直接使用。如果应用通过 WebView 渲染内容，请在发布 APK 中启用 WebView 调试，以便 Momentic 访问。详见 [Momentic 对 APK 的要求](https://momentic.ai/docs/platforms/android/app-setup#apk-requirements)。
+
+</Step>
+
+<Step label="2">
+
+<a id="add-your-api-key" />
+
+### 添加 API 密钥
+
+在 [Expo 控制台或命令行](/eas/environment-variables/manage/#create-environment-variables)中，在项目的 `preview` 环境创建 `MOMENTIC_API_KEY` 变量。将可见性设置为 [Secret](/eas/environment-variables/#visibility-settings-for-environment-variables)，且不要添加 `EXPO_PUBLIC_` 前缀。
+
+</Step>
+
+<Step label="3">
+
+<a id="add-the-workflow" />
+
+### 添加工作流
+
+创建包含以下工作流的 **.eas/workflows/momentic.yml** 文件。它会在 `main` 分支的推送、拉取请求事件及手动运行时执行。每个平台会运行两个作业：
+
+1. [`build`](/eas/workflows/pre-packaged-jobs/#build) 作业使用 Momentic 构建配置来构建应用。
+2. 测试作业通过 [`eas/download_build`](/eas/workflows/syntax/#easdownload_build) 下载应用，上传至 Momentic，再运行针对该应用的测试。构建 ID 用作 Momentic 标签，以便每次运行只测试刚上传的构建。
+
+```yaml .eas/workflows/momentic.yml|collapseHeight=300
+name: Momentic tests
+
+on:
+  push:
+    branches: ['main']
+  pull_request:
+    branches: ['main']
+  workflow_dispatch: {}
+
+defaults:
+  tools:
+    node: 22.12.0
+
+jobs:
+  build_android:
+    name: Build Android app
+    type: build
+    environment: preview
+    params:
+      platform: android
+      profile: momentic-android-apk
+
+  build_ios:
+    name: Build iOS Simulator app
+    type: build
+    environment: preview
+    params:
+      platform: ios
+      profile: momentic-ios-simulator
+
+  test_android:
+    name: Run Momentic tests on Android
+    needs: [build_android]
+    environment: preview
+    env:
+      CI: 'true'
+      BUILD_ID: ${{ needs.build_android.outputs.build_id }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - uses: eas/download_build
+        id: download_build
+        with:
+          build_id: ${{ needs.build_android.outputs.build_id }}
+          extensions:
+            - apk
+      - name: Upload app to Momentic
+        run: |
+          npx momentic-mobile assets upload "${{ steps.download_build.outputs.artifact_path }}" \
+            --channel eas --tag "$BUILD_ID"
+      - name: Run tests
+        run: |
+          npx momentic-mobile run momentic/android \
+            --channel eas --tag "$BUILD_ID" --upload-results -y
+
+  test_ios:
+    name: Run Momentic tests on iOS
+    needs: [build_ios]
+    environment: preview
+    env:
+      CI: 'true'
+      BUILD_ID: ${{ needs.build_ios.outputs.build_id }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - uses: eas/download_build
+        id: download_build
+        with:
+          build_id: ${{ needs.build_ios.outputs.build_id }}
+          extensions:
+            - app
+      - name: Upload app to Momentic
+        run: |
+          npx momentic-mobile assets upload "${{ steps.download_build.outputs.artifact_path }}" \
+            --channel eas --tag "$BUILD_ID"
+      - name: Run tests
+        run: |
+          npx momentic-mobile run momentic/ios \
+            --channel eas --tag "$BUILD_ID" --upload-results -y
+```
+
+Momentic 需要 Node.js 22.12.0 或更高版本。Momentic CLI 通过 Android Debug Bridge（`adb`）连接远程模拟器，因此 Android 测试作业需要 `ANDROID_HOME`。Expo Workflows 的工作器会自动配置。详见 [Momentic Android 应用设置](https://momentic.ai/docs/platforms/android/app-setup)。
+
+无需推送即可通过以下命令启动工作流：
+
+<Terminal cmd={['$ eas workflow:run .eas/workflows/momentic.yml']} />
+
+测试失败时，`momentic-mobile run` 会以错误退出，作业随即失败。可在 Momentic 控制台查看运行情况，包括视频和各项测试的步骤。Momentic GitHub App 会在拉取请求中添加摘要。
+
+</Step>
+
+<Step label="4">
+
+<a id="skip-native-builds-with-fingerprint-and-repack" />
+
+### 用指纹与重新打包跳过原生构建
+
+每次运行时执行完整原生构建耗时较长。如果改动只涉及 JavaScript，工作流可以复用已有的构建。在 `build` 作业前添加下列作业：
+
+1. [`fingerprint`](/eas/workflows/pre-packaged-jobs/#fingerprint) 作业为各平台计算应用原生代码的哈希值。
+2. [`get-build`](/eas/workflows/pre-packaged-jobs/#get-build) 作业查找哈希和构建配置相同的已有构建。
+3. 如果已有构建，[`repack`](/eas/workflows/pre-packaged-jobs/#repack) 作业会打包当前 JavaScript 产物。否则，由 `build` 作业创建新构建。
+
+以下是 Android 作业的写法。iOS 使用同样的作业，但要使用 `platform: ios` 和 `momentic-ios-simulator` 配置，在 `get-build` 中设置 `simulator: true`，并使用 `ios_fingerprint_hash`。
+
+```yaml .eas/workflows/momentic.yml|collapseHeight=300
+jobs:
+  fingerprint:
+    name: Calculate app fingerprints
+    type: fingerprint
+    environment: preview
+
+  get_android_build:
+    name: Find matching Android build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: android
+      profile: momentic-android-apk
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  repack_android:
+    name: Repack Android app
+    needs: [get_android_build]
+    if: ${{ needs.get_android_build.outputs.build_id }}
+    type: repack
+    params:
+      build_id: ${{ needs.get_android_build.outputs.build_id }}
+
+  build_android:
+    name: Build Android app
+    needs: [get_android_build]
+    if: ${{ !needs.get_android_build.outputs.build_id }}
+    type: build
+    environment: preview
+    params:
+      platform: android
+      profile: momentic-android-apk
+
+  test_android:
+    name: Run Momentic tests on Android
+    after: [repack_android, build_android]
+    if: ${{ after.repack_android.outputs.build_id || after.build_android.outputs.build_id }}
+    environment: preview
+    env:
+      CI: 'true'
+      BUILD_ID: ${{ after.repack_android.outputs.build_id || after.build_android.outputs.build_id }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - uses: eas/download_build
+        id: download_build
+        with:
+          build_id: ${{ after.repack_android.outputs.build_id || after.build_android.outputs.build_id }}
+          extensions:
+            - apk
+      - name: Upload app to Momentic
+        run: |
+          npx momentic-mobile assets upload "${{ steps.download_build.outputs.artifact_path }}" \
+            --channel eas --tag "$BUILD_ID"
+      - name: Run tests
+        run: |
+          npx momentic-mobile run momentic/android \
+            --channel eas --tag "$BUILD_ID" --upload-results -y
+```
+
+`fingerprint` 作业仅支持[持续原生生成（CNG）](/workflow/continuous-native-generation/)。如果已经提交 **android** 和 **ios** 目录，请使用上一步的工作流。
+
+</Step>
+
+<a id="explore-pull-requests-with-mo" />
+
+## 使用 Mo 探索拉取请求
+
+自动测试覆盖已知流程，Mo 可检查其他场景。它会安装与测试相同的构建，在自己的模拟器上查看任务说明中列出的屏幕。如果 Mo 疑似发现缺陷，另一个智能体会尝试从干净环境复现，仅在复现成功后确认缺陷。报告会包含操作步骤、预期行为、实际行为与录制文件。
+
+<a id="start-mo-on-each-pull-request" />
+
+### 为每个拉取请求启动 Mo
+
+添加一个在测试完成后启动 Mo 会话的作业。它仅在拉取请求中运行，并使用 Mo 的 `qa` CLI。`--platform`、`--channel` 和 `--tag` 用来指定工作流刚上传的构建：
+
+```yaml .eas/workflows/momentic.yml
+jobs:
+  mo_android:
+    name: Explore the pull request with Mo
+    needs: [build_android, test_android]
+    if: ${{ github.event_name == 'pull_request' }}
+    environment: preview
+    env:
+      BUILD_ID: ${{ needs.build_android.outputs.build_id }}
+    steps:
+      - uses: eas/checkout
+      - name: Start Mo
+        run: |
+          npx --yes qa start "Test the changes in this pull request on the Android build. Sign in with the QA account." \
+            --platform ANDROID \
+            --channel eas \
+            --tag "$BUILD_ID"
+```
+
+若使用[指纹与重新打包作业](#skip-native-builds-with-fingerprint-and-repack)，请把 `needs` 改为 `needs: [test_android]`，添加 `after: [repack_android, build_android]`，并像 `test_android` 那样从 `after.repack_android.outputs.build_id || after.build_android.outputs.build_id` 读取 `BUILD_ID`：
+
+`qa start` 会输出会话链接。Mo 在云端继续测试，报告会出现在 Momentic 控制台。若要让编码智能体修复 Mo 找出的问题，请通过 `qa report <session-id>` 导出报告并提供给智能体。详见 [Mo 的编码智能体流程](https://momentic.ai/docs/mo/cli#export-the-report)。
+
+<a id="start-mo-from-the-momentic-dashboard" />
+
+### 从 Momentic 控制台启动 Mo
+
+若要手动启动 Mo，请在工作流上传构建后打开 Momentic 中的 Mo，选择 `eas` 渠道和作为标签的构建 ID，再编写任务说明。任务说明应该包含检查的流程、测试账户和禁止执行的操作：
+
+> 检查此构建中的新个人资料设置页面。登录 QA 测试账户，更改显示名称和头像，退出后重新登录以确认改动已保存。不要删除该测试账户。
+
+<a id="tips-for-expo-apps" />
+
+## Expo 应用的测试技巧
+
+- 可以像测试其他 APK 或模拟器构建一样测试[开发构建](/develop/development-builds/introduction/)。请让构建连接远程模拟器可以访问的 Metro 服务器或 [Expo Update](/eas-update/introduction/) 渠道。
+- 按用户看到的方式描述 [Expo Router](/router/introduction/) 的标签页、标题栏和返回按钮，例如「Settings 标签页」或「返回按钮」。
+- 使用 `appium` 步骤（`mobile: deepLink`），以及[应用配置](/workflow/configuration/)中的 URL 方案来打开深度链接。
+
+## 常见问题
+
+<FAQ>
+
+<Collapsible summary="Expo 项目中的 Momentic 测试应该存放在哪里？">
+
+将测试放在项目根目录的 **momentic/android** 和 **momentic/ios** 等文件夹下。`npx momentic-mobile init` 生成的 **momentic.config.yaml** 可直接使用这些目录，无需额外配置。如果项目使用[持续原生生成（CNG）](/workflow/continuous-native-generation/)，请避免将测试放在 **android** 和 **ios** 目录。`npx expo prebuild` 会生成这些目录，其中的测试文件可能丢失。
+
+</Collapsible>
+
+<Collapsible summary="工作流需要哪个版本的 Node.js？">
+
+Momentic CLI 需要 Node.js 22.12.0 或更高版本。[添加工作流](#add-the-workflow)中的工作流使用 `defaults.tools.node` 设置此版本。
+
+</Collapsible>
+
+<Collapsible summary="Android 测试作业需要 Android SDK 吗？">
+
+可以。Momentic CLI 通过 `adb` 连接远程 Android Emulator，因此作业需要安装 Android SDK platform-tools 并设置 `ANDROID_HOME`。Expo Workflows 的工作器会设置 `ANDROID_HOME`。详见[其他环境变量](/eas/workflows/environment/#additional-environment-variables)和 [Momentic Android 应用设置](https://momentic.ai/docs/platforms/android/app-setup)。
+
+</Collapsible>
+
+<Collapsible summary="Momentic GitHub App 会在拉取请求上发布 Expo Workflows 的测试摘要吗？">
+
+可以。`--upload-results` 会将 `momentic-mobile run` 的结果上传到 Momentic。Momentic GitHub App 再按运行的分支和提交匹配尚未关闭的拉取请求，并发布摘要。工作流中无需设置 `MOMENTIC_GIT_OVERRIDE` 或 `GIT_*` 变量。
+
+</Collapsible>
+
+<Collapsible summary="通过哪些选项可以让 Mo 测试工作流上传的构建？">
+
+运行 `qa start` 时传入任务说明及 `--platform`、`--channel` 和 `--tag` 选项。这些参数用来选择 `momentic-mobile assets upload` 上传的构建。此页工作流的渠道为 `eas`，标签为构建 ID。示例详见[为每个拉取请求启动 Mo](#start-mo-on-each-pull-request)。
+
+</Collapsible>
+
+</FAQ>
+
+<a id="additional-resources" />
+
+## 其他资源
+
+<BoxLink
+  title="Momentic 的 Expo 指南"
+  description="构建供 Momentic 使用的 Expo 应用，并在本地运行首次测试。"
+  href="https://momentic.ai/docs/guides/frameworks/expo"
+  Icon={Globe01Icon}
+/>
+
+<BoxLink
+  title="Mo"
+  description="了解 Mo 的会话、任务说明和报告如何运作。"
+  href="https://momentic.ai/docs/mo"
+  Icon={Globe01Icon}
+/>
+
+<BoxLink
+  title="使用编码智能体编写 Android 与 iOS 测试"
+  description="通过 Momentic 移动端模型上下文协议（MCP）服务器，将运行中的模拟器提供给 Claude Code、Cursor 或 Codex。"
+  href="https://momentic.ai/docs/coding-agents/building-with-ai#write-a-mobile-test"
+  Icon={Globe01Icon}
+/>

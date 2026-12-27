@@ -8,10 +8,18 @@ import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 import { Tab, Tabs } from '~/ui/components/Tabs';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 每篇智能体工作流指南都使用相同的项目设置。为项目执行一次本页的步骤，然后添加指南中的工作流。
 
 Agentic CI 和 QA Swarm 需要完成从 [为远程设备添加构建配置](#add-a-build-profile-for-the-remote-device) 到 [推送文件](#push-the-files) 的步骤。Issue to PR 和 Bug triage 还需要 [向 Expo Services 添加 GitHub 令牌](#add-a-github-token-to-expo-services)。
+
+<VideoBoxLink
+  videoId="XAEQcd2a4oo"
+  title="分四步设置智能体工作流"
+  description="查看 Expo 项目的初始设置过程，包括建立 GitHub 连接，以及配置机器人用户、智能体和 GitHub 令牌。"
+  className="mb-6"
+/>
 
 <Prerequisites>
   <Requirement title="存放在 GitHub 仓库中的 Expo 项目">
@@ -98,8 +106,6 @@ Agentic CI 和 QA Swarm 需要完成从 [为远程设备添加构建配置](#add
 
 <Step label="1">
 
-<a id="add-a-build-profile-for-the-remote-device" />
-
 ## 为远程设备添加构建配置
 
 工作流在每个会话中安装来自 `preview` 配置的构建产物。请将以下键合并到 **eas.json** 中的 `preview` 配置。如果该配置不存在，请先添加：
@@ -160,8 +166,6 @@ iOS 模拟器会话运行模拟器构建。模拟器构建无需签名，因此�
 
 <Step label="2">
 
-<a id="connect-github-to-the-expo-services-project" />
-
 ## 将 GitHub 连接到 Expo Services 项目
 
 工作流由 GitHub 事件触发，并在 PR 上发布评论。请将 GitHub 仓库连接到 Expo Services 项目。参阅 [使用 GitHub 事件自动运行工作流](/eas/workflows/get-started/#automate-workflows-with-github-events)。
@@ -172,44 +176,31 @@ iOS 模拟器会话运行模拟器构建。模拟器构建无需签名，因此�
 
 <Step label="3">
 
-<a id="create-a-robot-token" />
+<a id="add-the-agent-key-to-expo-services" />
 
-## 创建机器人令牌
+## 将智能体密钥添加到 Expo Services
 
-作业通过 [机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens) 的访问令牌启动会话。机器人用户无法登录 Expo，只能执行其角色允许的操作。
-
-在项目所属账户中打开 [**访问令牌**](https://expo.dev/accounts/[account]/settings/access-tokens)。在 **机器人用户** 下，创建拥有 [Developer 角色](/accounts/account-types/#manage-access) 的机器人用户。Developer 是能够启动和停止会话的最低角色。然后为机器人用户创建令牌。详情请参阅 [智能体可以做什么](#what-the-agent-can-do)。
-
-请避免将此令牌和智能体密钥写入文件、日志或聊天。
-
-</Step>
-
-<Step label="4">
-
-<a id="add-the-tokens-to-expo-services" />
-
-## 将令牌添加到 Expo Services
-
-在项目仪表盘中打开 **项目设置** > [**环境变量**](https://expo.dev/accounts/[account]/projects/[project]/environment-variables)。选择 **添加变量**。将以下变量的可见性设为 **Secret**：
+在项目控制台打开**项目设置** > [**环境变量**](https://expo.dev/accounts/[account]/projects/[project]/environment-variables)。选择**添加变量**，将智能体的密钥添加为 **Secret** 可见性：
 
 | 名称 | 值 |
 | --------------------------------------------------------------------------------------------------- | --------------------- |
-| `EXPO_TOKEN_SIMULATOR` | 机器人令牌 |
 | `CLAUDE_CODE_OAUTH_TOKEN`、`ANTHROPIC_API_KEY`、`CODEX_API_KEY`、`CURSOR_API_KEY` 或 `XAI_API_KEY` | 智能体密钥 |
 
-将变量添加到 **preview** 环境。工作流将 **preview** 用于构建和智能体。智能体可以读取该环境的每个变量，因此请避免在 **preview** 中保留其他 Secret。`EXPO_PUBLIC_` 等非保密变量已包含在应用中，可以继续保留。如果 **preview** 必须包含其他 Secret，例如私有包需要的 `NPM_TOKEN`，智能体也可以读取该 Secret。
+将此变量添加到 **preview** 环境。工作流使用 **preview** 环境构建和运行智能体，智能体可以读取环境中的各个变量。因此，请不要在 **preview** 中存放其他密文。`EXPO_PUBLIC_` 变量等非密文值已包含在应用中，可以保留。如果 **preview** 还有其他密文，比如访问私有包所需的 `NPM_TOKEN`，智能体同样能读取。
+
+不要在文件、日志或聊天中保存智能体密钥。
 
 如果 **preview** 包含 `SENTRY_AUTH_TOKEN`，请将其从 **preview** 移除，并添加 `SENTRY_DISABLE_AUTO_UPLOAD`，值设为 `true`。这样，构建过程会跳过向 Sentry 上传源映射和调试文件的步骤。
 
 使用 Enterprise 或 Production 套餐时，可以为智能体 [创建自定义环境](/eas/environment-variables/manage/#custom-environments)。然后将构建配置和每个工作流文件中的 `environment: preview` 改为该环境的名称。
 
-检查列表是否包含这些变量：
+确认列表中已有此变量：
 
 <Terminal cmd={['$ eas env:list --environment preview']} />
 
 </Step>
 
-<Step label="5">
+<Step label="4">
 
 <a id="add-the-agent-runner" />
 
@@ -325,7 +316,7 @@ exec grok --prompt-file "$1" "${allow[@]}" --disable-web-search --max-turns 80
 
 </Step>
 
-<Step label="6">
+<Step label="5">
 
 <a id="add-the-device-controller" />
 
@@ -354,7 +345,6 @@ APP_ID=$(npx expo config --json | node -e 'const config = JSON.parse(require("fs
 : "${APP_ID:?The app config has no app ID for $1. Add it to app.json or app.config.js.}"
 mkdir -p agent-output/evidence
 
-export EXPO_TOKEN="$EXPO_TOKEN_SIMULATOR"
 npx --yes eas-cli@latest simulator:start --platform "$1" --type agent-device \
   --build-id "$2" --name "$3" --tag "$4" \
   --max-duration-minutes 30 --json > /tmp/session.json
@@ -411,7 +401,6 @@ APP_ID=$(npx expo config --json | node -e 'const config = JSON.parse(require("fs
 : "${APP_ID:?The app config has no app ID for $1. Add it to app.json or app.config.js.}"
 mkdir -p agent-output/evidence
 
-export EXPO_TOKEN="$EXPO_TOKEN_SIMULATOR"
 npx --yes eas-cli@latest simulator:start --platform "$1" --type argent \
   --build-id "$2" --name "$3" --tag "$4" \
   --max-duration-minutes 30 --json > /tmp/session.json
@@ -477,7 +466,7 @@ Claude Code 和 Grok 运行器只允许执行对应模式中的命令。其 `dev
 
 </Step>
 
-<Step label="7">
+<Step label="6">
 
 <a id="push-the-files" />
 
@@ -504,7 +493,7 @@ agent-output/
 
 </Step>
 
-<Step label="8">
+<Step label="7">
 
 <a id="add-a-github-token-to-expo-services" />
 
@@ -530,8 +519,6 @@ Issue to PR 和 Bug triage 需要此步骤。Issue to PR 会推送分支、发�
 GitHub 将令牌所有者显示为 Issue to PR 发起的每个 PR 的作者。PR 需由作者之外的人员批准。如果仓库要求审阅，请由其他人员批准这些 PR。要保留自己的批准权限，请使用另一个 GitHub 账户为智能体创建令牌。
 
 </Step>
-
-<a id="test-the-setup-by-hand" />
 
 ## 手动测试设置
 
@@ -580,7 +567,7 @@ Issue to PR 的作业脚本使用 Git 查找仓库根目录和应用目录，可
 
 智能体会读取 PR、议题和 TestFlight 反馈中的文字。其他人可以在这些文字中写入面向智能体的指令。这些工作流会限制智能体可执行的操作：
 
-- 智能体可以读取作业所用环境中的每个变量，以及会话文件 **.env.eas-simulator**。此文件中有当前会话的令牌。请勿在该环境中保留其他 Secret。参阅 [将令牌添加到 Expo Services](#add-the-tokens-to-expo-services)。
+- 智能体可读取作业环境中的各个变量及 **.env.eas-simulator** 文件。该文件含当前会话的令牌。不要在同一环境中放置其他密文。参见[将智能体密钥添加到 Expo Services](#add-the-agent-key-to-expo-services)。
 - Expo Workflows 的 `pull_request` 工作流仅对来自同一仓库的 PR 触发。
 
 每个智能体还有各自的限制：
@@ -593,6 +580,6 @@ Issue to PR 的作业脚本使用 Git 查找仓库根目录和应用目录，可
 | Grok | `--allow` 允许修改文件，并允许运行一种模式下的命令。`device` 模式允许通过 `eas simulator:exec` 使用 agent-device，也允许使用 Argent CLI。`change` 模式允许 `npx tsc --noEmit`。Grok 也会执行自身的只读命令，例如 `ls` 和 `cat`。可执行的命令仅限上述范围。 |
 | 其他智能体 | 限制取决于其命令行工具的权限设置。 |
 
-某些工作流也会运行分支中的代码。Agentic CI 的 `check` 作业会检出 PR。QA Swarm 的每条并行分支会检出 `--ref` 指定的分支。因此，该分支的代码可以更改 **.eas/agents/run-agent.sh** 和工作流文件，并读取 `EXPO_TOKEN_SIMULATOR` 与智能体密钥。如果完成了 [向 Expo Services 添加 GitHub 令牌](#add-a-github-token-to-expo-services) 的步骤，它也可以读取 `GITHUB_TOKEN`。任何有权限向仓库推送分支的人都可以加入这样的代码。
+某些工作流会执行分支里的代码。Agentic CI 的 `check` 作业会检出 PR，QA Swarm 的各个任务单元会检出 `--ref` 指定的分支。**.eas/agents/run-agent.sh** 与工作流文件里的代码会以作业身份运行，可访问作业的 `EXPO_TOKEN` 和智能体密钥。如果按[将 GitHub 令牌添加到 Expo Services](#add-a-github-token-to-expo-services)完成配置，也可使用 `GITHUB_TOKEN`。请仅在信任分支代码及能够向仓库推送的人时运行这些工作流。
 
-因此，请使用拥有 Developer 角色的机器人令牌，并将个人访问令牌留作个人使用。读取到机器人令牌的 PR 只能执行 Developer 角色允许的操作。
+指南中的每个工作流都将 [`permissions`](/eas/workflows/syntax/#permissions) 设为开发者[角色](/accounts/account-types/#manage-access)。因此，作业的 `EXPO_TOKEN` 只具有开发者权限，即便由管理员启动。启动运行的人或机器人必须是开发者或更高角色。由 GitHub 事件或 App Store Connect 事件启动的运行以 [GitHub App 机器人](/accounts/programmatic-access/#github-app-robot)身份执行，它默认为开发者。

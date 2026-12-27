@@ -28,7 +28,9 @@ export default function Home() {
 }
 ```
 
-Expo Router 应用默认使用栈导航，其中导航到新路由会将一个屏幕压入栈中，而从该路由返回则会将其从栈中弹出。通常，你会希望使用 `router.navigate` 函数。它要么会将新页面压入栈中，要么会回退到栈中已存在的路由。不过，你也可以调用 `router.push` 来显式地将新页面压入栈中，调用 `router.back` 返回上一页，或者调用 `router.replace` 替换栈中的当前页面。
+Expo Router 应用默认采用堆栈导航。导航到新路由会将屏幕压入堆栈，退出路由时会将其弹出。通常可使用 `router.navigate`。在堆栈中，它会推入一个新页面。目标为当前页时，则更新当前页。若要返回堆栈中的较早页面，请使用 [`router.dismissTo`](#go-back-to-an-earlier-page)。
+
+也可以用 `router.push` 始终压入新页面。用 `router.back` 可返回上一页，用 `router.replace` 可以替换堆栈中的当前页面。
 
 在 Expo Router 中，你可以通过页面的 URL，或者它们相对于 **src/app** 目录的位置来引用页面。看看下面的文件结构，以及你会如何导航到每个页面：
 
@@ -103,6 +105,45 @@ export default function Page() {
   href="/router/reference/link-preview/"
   Icon={RouterLogo}
 />
+
+<a id="go-back-to-an-earlier-page" />
+
+## 返回较早的页面
+
+默认情况下，`router.navigate` 和 `Link` 会压入一个新页面。若要返回堆栈中的较早页面并移除它上方的页面，请调用 `router.dismissTo` 或在 `Link` 上设置 `dismissTo` 属性。
+
+假设应用的一个堆栈中有三个页面：
+
+<FileTree
+  files={[
+    ['src/app/_layout.tsx', 'Stack layout'],
+    ['src/app/index.tsx', 'Home'],
+    ['src/app/about.tsx', 'About'],
+    ['src/app/profile.tsx', 'Profile'],
+  ]}
+/>
+
+从首页（`/`）出发，先导航到关于（`/about`），再到个人资料（`/profile`）。从个人资料使用 `dismissTo` 返回首页并移除关于和个人资料页：
+
+```tsx src/app/profile.tsx
+import { Button, View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
+
+export default function Profile() {
+  const router = useRouter();
+
+  return (
+    <View>
+      <Button title="Back to Home" onPress={() => router.dismissTo('/')} />
+      <Link dismissTo href="/">
+        Back to Home
+      </Link>
+    </View>
+  );
+}
+```
+
+如果堆栈中没有目标，`dismissTo` 会用目标替换当前页面。详见 [`dismissTo` 操作](/router/advanced/stack/#dismissto-action)。
 
 ## 相对路由
 
@@ -250,6 +291,8 @@ export default function Page() {
 }
 ```
 
+<a id="prefetching" />
+
 ## 预取
 
 `<Link />` 组件上的 `prefetch` 属性会在组件渲染时启用目标屏幕的预取。这通过提前准备屏幕来实现更快的导航。
@@ -267,11 +310,14 @@ export default function Page() {
 - **Expo Router 导航器**：在屏幕外渲染目标屏幕以启用预加载。
 - **自定义导航器**：可能以不同方式实现预取，或者根本不支持。
 
-当某个屏幕在栈导航器中被预加载时，它会有一些限制：
+在预加载页面中调用 `useRouter().prefetch()` 不会生效，直到打开该页面。请将 `router` 加入 effect 的依赖，使调用在页面打开后再次运行。
+
+在堆栈导航器中，预加载页面还有其他限制：
 
 - 不能使用命令式 `router` API。
-- 不能通过 `useNavigation().setOptions()` 更新选项
 - 不能监听来自导航器的事件（例如 focus、tabPress 等）。
+
+可从预加载页面调用 `useNavigation().setOptions()`。预加载时设置的页面选项（例如标题栏文字）会在页面打开后生效。
 
 当你导航到该屏幕后，navigation 对象会更新。因此，如果你在 useEffect hook 中有一个事件监听器，并且依赖于 navigation，那么当屏幕被导航到时，它会添加任何监听器：
 
@@ -288,18 +334,6 @@ useEffect(() => {
   };
 }, [navigation]);
 ```
-
-同样地，对于分发操作或更新选项，你可以在执行之前检查屏幕是否处于聚焦状态：
-
-```tsx
-const navigation = useNavigation();
-
-if (navigation.isFocused()) {
-  navigation.setOptions({ title: '已更新标题' });
-}
-```
-
-有关更多信息，请参阅 [React Navigation 预加载文档](https://reactnavigation.org/docs/navigation-object/#preload)。
 
 ## 深度链接
 

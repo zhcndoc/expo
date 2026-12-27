@@ -79,19 +79,15 @@ import { Terminal } from '~/ui/components/Snippet';
 
 如果希望在环境中已包含 ID 时让 `simulator:start` 失败，而不是创建新会话，请使用 `--no-force`。为每个会话指定描述性 `--name`，以便在列表中轻松识别。
 
-<a id="the-start-command-shows-that-the-session-is-queued" />
-
 ### 启动命令显示会话正在排队
 
 会话正在等待账户的空闲并发额度。会话与 Expo Build 等其他 Expo Services 作业共用作业并发额度。排队时间不计入 15 分钟启动超时。停止不需要的会话可以释放并发额度：
 
 <Terminal cmd={['$ eas simulator:list --status new --status in-progress']} />
 
-<a id="a-browser-preview-session-stopped-while-someone-used-it" />
-
 ### 使用浏览器预览时会话停止
 
-agent-device、Argent 或 Appium 的控制操作会重置空闲计时器。在 iOS 上，预览中的浏览器输入也会重置计时。仅观看预览或在 Android 上通过浏览器输入时，计时器会继续运行。对于仅供观看的会话，或通过浏览器操作的 Android 会话，请通过 `--max-duration-minutes` 设置最长运行时长，省略 `--max-idle-time-minutes`。参阅 [Expo Simulators 会话的运行时长](/eas/simulators/how-it-works/session-lifetime/)。
+agent-device、Argent 或 Appium 的控制操作，以及在浏览器预览中输入，都会重置空闲计时器。仅观看预览不算操作。如果用户只观看会话，例如应用在播放视频、动画或正在演示，空闲超时可能导致会话停止。此时请设置 `--max-duration-minutes` 代替 `--max-idle-time-minutes`。详见 [Expo Simulators 会话可以运行多久](/eas/simulators/how-it-works/session-lifetime/)。
 
 ## 控制器和隧道问题
 
@@ -101,23 +97,11 @@ agent-device、Argent 或 Appium 的控制操作会重置空闲计时器。在 i
 
 如果会话仍处于活动状态，请先停止会话，然后启动一个全新的会话，并重复执行安装 → 打开 → 操作。不要反复针对已失效的端点重试控制器命令。
 
-<a id="screenshots-show-a-local-simulator-instead-of-the-remote-device" />
-
 ### 截图来自本地模拟器
 
 **.env.eas-simulator** 没有连接详情时，agent-device 可能直接使用本地模拟器，无需报告错误。如果另一条 `simulator:start` 命令替换了该文件，也可能出现这种情况。确认 `eas simulator:get --json` 返回启动命令输出的会话 ID。
 
 运行 `eas simulator:exec npx agent-device@latest open <app>`。在远程会话中，**Session state** 路径在 Android 上以 **/home/expo/** 开头，在 iOS 上以 **/Users/expo/** 开头。如果路径位于自己的主目录，说明智能体操作的是本地设备。参阅 [EAS CLI 和智能体如何选择 Expo Simulators 会话](/eas/simulators/how-it-works/agent-targeting/)。
-
-<a id="device_not_found-when-you-select-a-second-device" />
-
-### 选择第二台设备时报 `DEVICE_NOT_FOUND`
-
-agent-device 的 `--device` 标志只接受设备名称。要通过唯一设备标识符（UDID）选择设备，请使用 `--udid <UDID>`。要控制第二台设备，还要传入单独的 `--session <name>`。参阅 [在同一个会话中使用第二台设备](/eas/simulators/reference/devices/#use-a-second-device-in-the-same-session)。列出设备名称：
-
-<Terminal cmd={['$ eas simulator:exec npx agent-device@latest devices --platform ios']} />
-
-<a id="argent-returns-401-unauthorized-after-argent-link" />
 
 ### 执行 `argent link` 后 Argent 返回 `401 Unauthorized`
 
@@ -183,8 +167,6 @@ agent-device 的 `--device` 标志只接受设备名称。要通过唯一设备�
 
 更改源文件不会更新已安装的发布构建版本。
 
-<a id="a-recording-did-not-download" />
-
 ### 录屏未下载
 
 录屏仍可能保存在会话产物中。通过 ID 获取会话，再从 `artifacts[].downloadUrl` 下载文件。参阅 [找回未下载的录屏](/eas/simulators/how-to/capture-evidence/#recover-a-recording-that-did-not-download)。
@@ -206,19 +188,13 @@ agent-device 的 `--device` 标志只接受设备名称。要通过唯一设备�
 
 ## 浏览器预览问题
 
-<a id="the-session-page-does-not-show-the-device" />
-
 ### 会话页面未显示设备
 
 在 expo.dev 的会话页面，选择 **打开预览** 即可在新标签页中打开浏览器预览。
 
-<a id="an-iframe-on-your-page-does-not-show-the-preview" />
-
 ### 网页上的 iframe 未显示预览
 
 会话未允许网页来源时，浏览器会拦截 iframe。启动会话时，将 `--frame-ancestor` 设为网页的确切来源，例如 `https://tools.example.com`，省略路径。加载 `remoteConfig.previewApiUrl` 中的预览主机 URL，并包含 `token` 查询参数。其他网站仅可嵌入该预览主机 URL。参阅 [在自己的网页上显示 Expo Simulators 会话](/eas/simulators/how-to/embed-a-session/)。
-
-<a id="expohub-client-stays-in-the-connecting-status" />
 
 ### `@expo/hub-client` 一直处于 `connecting` 状态
 
@@ -228,27 +204,19 @@ agent-device 的 `--device` 标志只接受设备名称。要通过唯一设备�
 
 控制工具命令将浏览器预览 URL 当作应用 URL 在远程设备上打开了。请在桌面浏览器中打开它，以查看设备画面。应用使用深度链接。
 
-<a id="network-problems" />
-
 ## 网络问题
 
 ### `--egress local is only supported with --platform ios`
 
 旧版 EAS CLI 的本地出站访问仅适用于 iOS。要在 Android 会话中使用本地出站访问，请更新 EAS CLI。
 
-<a id="local-egress-is-not-enabled-for-the-account" />
-
 ### 账户未启用本地出站访问
 
 本地出站访问是实验性功能。请 [联系 Expo](https://expo.dev/contact) 为账户启用。
 
-<a id="requests-fail-after-the-egress-client-disconnects" />
-
 ### 出站访问客户端断开后请求失败
 
 在本地出站访问会话中，客户端断开后，代理请求会失败。客户端会尝试重新连接。请在整个会话期间保持 `eas simulator:egress` 运行。客户端断开时，会话仍会运行并继续消耗用量。
-
-<a id="the-app-cannot-reach-a-server-on-your-computer-through-local-egress" />
 
 ### 应用无法通过本地出站访问连接到计算机上的服务器
 

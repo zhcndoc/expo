@@ -1,0 +1,126 @@
+---
+title: 'Expo Modules API 2.0：概览'
+sidebar_title: 概览
+description: 了解 Expo Modules API 2.0 如何在编译时将原生 Kotlin 和 Swift 声明绑定到 JavaScript。
+---
+
+import { CpuChip01Icon } from '@expo/styleguide-icons/outline/CpuChip01Icon';
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { BoxLink } from '~/ui/components/BoxLink';
+
+Expo Modules API 2.0 提供了编写 Expo 模块原生端的方法。直接使用 Kotlin 和 Swift 声明，并标记 JavaScript 可以使用的声明。编译器插件会生成将它们绑定到 JavaScript 的代码。
+
+> **warning** Expo Modules API 2.0 处于测试阶段，在 **SDK 59 及以上版本**中可用。API 仍有可能变化。
+
+<a id="how-it-works" />
+
+## 工作原理
+
+以下模块导出一个函数、一个异步函数和一个事件：
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+import io.github.expo.modules.v2.Event
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.Record
+
+@Record
+data class ProgressEvent(val percent: Double)
+
+@ExpoModule
+class MyModule : Module() {
+  @JS
+  fun greet(name: String): String = "Hi, $name"
+
+  @JS
+  suspend fun downloadAsync(url: String) {
+    // ...
+  }
+
+  @Event(name = "progress")
+  private val onProgress = event<ProgressEvent>()
+}
+```
+
+```swift
+import ExpoModulesCore
+
+@Record
+struct ProgressEvent {
+  var percent: Double
+}
+
+@ExpoModule
+public final class MyModule: Module {
+  @JS
+  func greet(name: String) -> String {
+    "Hi, \(name)"
+  }
+
+  @JS
+  func downloadAsync(url: String) async throws {
+    // ...
+  }
+
+  @Event
+  var onProgress: (ProgressEvent) -> Void
+}
+```
+
+</CodeBlocksTable>
+
+JavaScript 按模块名称加载它，方法与通过[模块定义领域特定语言（DSL）](/modules/module-api/)创建的模块相同：
+
+```ts
+import { requireNativeModule } from 'expo';
+
+const MyModule = requireNativeModule('MyModule');
+
+MyModule.greet('Expo'); // "Hi, Expo"
+```
+
+Kotlin 注解和 Swift 宏使用相同的名称：
+
+- `@ExpoModule` 将类变成模块。模块名默认采用类名。
+- `@JS` 将函数或属性导出到 JavaScript。Kotlin 的 `suspend` 函数和 Swift 的 `async` 函数在 JavaScript 中返回 Promise。
+- `@Event` 声明模块发送到 JavaScript 的事件。
+- `@Record` 声明可与 JavaScript 对象互相转换的类型。
+
+<a id="differences-from-the-module-definition-dsl" />
+
+## 与模块定义 DSL 的区别
+
+[模块定义 DSL](/modules/module-api/) 在运行时通过 `definition()` 函数描述模块。Expo Modules API 2.0 在编译时读取声明，因此具有以下特点：
+
+- **无需定义函数。** 类中的声明构成模块，无需在 `Function` 或 `AsyncFunction` 等 DSL 组件中重述各函数的名称和类型。
+- **构建时报告错误。** 在 Swift 中，宏会检查各参数类型能否从 JavaScript 值转换，以及返回值能否转换为 JavaScript 值。无法转换的类型会在构建时报告错误。使用 `Any` 的类型仍在运行时转换。
+- **减少每次调用的开销。** Swift 生成的代码直接解码参数、调用函数并编码结果，调用时不再经过动态路径。
+- **记录字段无需包装。** 在 Kotlin 中，主构造函数的各个 `val` 或 `var` 参数都是字段。在 Swift 中，除 `static`、`private`、`fileprivate` 和 `lazy` 属性外，各存储属性都是字段。无需为各字段添加 `@Field`。
+
+<a id="language-support" />
+
+## 语言支持
+
+Expo Modules API 2.0 支持 Kotlin 和 Swift。Swift 支持的部分功能在 Kotlin 中尚不可用。参考页中，各功能标题下的标签会标明支持它的语言。完整列表详见[功能支持](/modules/v2/feature-support/)。
+
+<a id="next-steps" />
+
+## 后续步骤
+
+<BoxLink
+  title="快速开始"
+  description="使用 Expo Modules API 2.0 创建模块。"
+  href="/modules/v2/get-started/"
+  Icon={CpuChip01Icon}
+/>
+
+<BoxLink
+  title="教程：使用 Expo Modules API 2.0 创建原生模块"
+  description="逐步构建能够持久化设置并发送事件的模块。"
+  href="/modules/v2/tutorials/native-module/"
+  Icon={CpuChip01Icon}
+/>

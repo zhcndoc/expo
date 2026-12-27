@@ -1,0 +1,247 @@
+---
+title: 'Expo Modules API 2.0：模块'
+sidebar_title: 模块
+description: 了解如何通过 Expo Modules API 2.0 声明模块及其函数和属性。
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { LanguageSupport } from '~/components/plugins/modules-v2-support';
+
+模块是在 Kotlin 中带有 `@ExpoModule` 注解或在 Swift 中带有 `@ExpoModule` 宏的类。带有 `@JS` 的成员可在 JavaScript 中使用。
+
+<a id="declare-a-module" />
+
+## 声明模块
+
+<LanguageSupport feature="modules" />
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+
+@ExpoModule("MyModule")
+class MyModule : Module() {
+  @JS
+  fun add(a: Int, b: Int): Int = a + b
+}
+```
+
+```swift
+import ExpoModulesCore
+
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  @JS
+  func add(a: Int, b: Int) -> Int {
+    a + b
+  }
+}
+```
+
+</CodeBlocksTable>
+
+`@ExpoModule` 的参数是模块的 JavaScript 名称。省略时使用类名。JavaScript 可通过 `requireNativeModule` 获取模块：
+
+```ts
+import { requireNativeModule } from 'expo';
+
+const MyModule = requireNativeModule('MyModule');
+
+MyModule.add(1, 2); // 3
+```
+
+在 Swift 中，请将模块类声明为 `public`。自动链接在应用目标中生成模块列表，只有 `public` 和 `open` 类可用于该列表。如果类不是 `public`，宏会发出警告并提供修复方式。
+
+在 Swift 中，只有带 `.availableInWorklets` 选项的模块可在 Worklet 运行时中使用，其他模块的值为 `undefined`。详见 [Worklet 运行时](/modules/v2/reference/concurrency/#worklet-runtimes)。
+
+<a id="functions" />
+
+## 函数
+
+<LanguageSupport feature="functions" />
+
+`@JS` 会将函数导出到 JavaScript。JavaScript 中的名称采用原生名称。要更改名称，请传入第一个参数：
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS("import")
+fun importKey(key: String): Boolean {
+  // ...
+}
+```
+
+```swift
+@JS("import")
+func importKey(key: String) -> Bool {
+  // ...
+}
+```
+
+</CodeBlocksTable>
+
+参数和结果会在 JavaScript 类型与原生类型之间转换。支持的类型详见[类型](/modules/v2/reference/types/)。
+
+在 Swift 中，宏在构建时检查各参数和结果类型能否转换。类型无法转换时会导致构建错误，例如：
+
+```text
+local function 'move(_:by:returning:)' requires that 'Point' conform to 'JavaScriptEncodable'
+```
+
+在两种语言中，同一对象上的两个 `@JS` 成员如果使用相同的 JavaScript 名称，都会导致构建错误。
+
+<a id="optional-parameters" />
+
+### 可选参数
+
+在 Swift 中，JavaScript 可以省略参数列表末尾具有默认值或可选类型的一项或多项参数。省略的参数会使用默认值，没有默认值时为 `nil`。末尾的 `undefined` 视为省略，与 JavaScript 的默认参数处理相同。如果 `undefined` 后还有其他参数，则会作为值转换。对可选类型使用 `nil`，其他类型则报错。
+
+```swift
+@JS
+func formatPrice(_ amount: Double, _ fractionDigits: Int = 2, _ currency: String? = "USD") -> String {
+  // ...
+}
+```
+
+```ts
+MyModule.formatPrice(5); // fractionDigits: 2, currency: "USD"
+MyModule.formatPrice(5, undefined); // fractionDigits: 2, currency: "USD"
+MyModule.formatPrice(5, 0, null); // fractionDigits: 0, currency: nil
+MyModule.formatPrice(5, undefined, 'EUR'); // Throws, because fractionDigits isn't optional
+```
+
+<a id="asynchronous-functions" />
+
+## 异步函数
+
+<LanguageSupport feature="async-functions" />
+
+Kotlin 的 `suspend` 函数和 Swift 的 `async` 函数在 JavaScript 中返回 Promise。Promise 会以函数结果兑现，或以函数抛出的错误拒绝。
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS
+suspend fun getInstallationTimeAsync(): Double = withContext(Dispatchers.IO) {
+  // ...
+}
+```
+
+```swift
+@JS
+func getInstallationTimeAsync() async throws -> Double {
+  // ...
+}
+```
+
+</CodeBlocksTable>
+
+同步函数也可返回 Promise。Kotlin 使用 `Promise`，Swift 使用 `Task`。函数立即返回，JavaScript 收到会根据结果完成的 Promise。在 Swift 中，`Task` 也可嵌在另一个结果中，例如数组。
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS
+fun getUptimeAsync(): Promise<Double> =
+  Promise.resolve(SystemClock.uptimeMillis().toDouble())
+```
+
+```swift
+@JS
+func readTextAsync(path: String) -> Task<String, any Error> {
+  Task {
+    try String(contentsOfFile: path, encoding: .utf8)
+  }
+}
+```
+
+</CodeBlocksTable>
+
+异步函数与同步函数一样，在 JavaScript 线程上启动。若要将工作移出 JavaScript 线程，请参阅[并发](/modules/v2/reference/concurrency/)。
+
+<a id="properties" />
+
+## 属性
+
+<LanguageSupport feature="properties" />
+
+在属性上添加 `@JS` 可将其导出到 JavaScript。JavaScript 可像访问普通对象属性一样读取它，并可设置 `var` 属性：
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS
+var volume: Double = 1.0
+
+@JS
+val isMuted: Boolean
+  get() = volume == 0.0
+```
+
+```swift
+@JS
+var volume: Double = 1.0
+
+@JS
+var isMuted: Bool {
+  volume == 0
+}
+```
+
+</CodeBlocksTable>
+
+JavaScript 每次读取属性都会运行 getter。值固定时，请使用[常量](#constants)。
+
+<a id="constants" />
+
+## 常量
+
+<LanguageSupport feature="constants" />
+
+常量是值不会变化的属性。在 Kotlin 中，向只读 `@JS` 属性添加 `@Constant`。在 Swift 中，给只有 getter 的 `@JS` 计算属性添加 `.cached` 选项。首次读取时会将值保存在 JavaScript 对象上，后续读取无需调用原生代码，JavaScript 也不能更改其值。
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS
+@Constant
+val isSupported: Boolean
+  get() = true
+```
+
+```swift
+@JS(.cached)
+var isSupported: Bool {
+  true
+}
+```
+
+</CodeBlocksTable>
+
+在 Swift 中，每个 JavaScript 运行时只运行一次 getter，共享对象的每个实例各自保存值。还要指定名称时，请将其作为第一项，例如 `@JS("supported", .cached)`。对函数、初始化方法、存储属性、有 setter 的属性或 `lazy var` 使用 `.cached` 会导致构建错误。
+
+`@JS lazy var` 也属于常量。但不同线程上的两个运行时，例如主运行时和 Worklet 运行时，可能同时首次读取 `lazy var`，从而产生数据竞争。因此，对多个运行时可读取的属性，请使用 `.cached`。
+
+<a id="symbol-keys" />
+
+## 符号键
+
+<LanguageSupport feature="symbol-keys" />
+
+在 Swift 中，`@JS(symbol:)` 会将函数或属性绑定在符号键下。可传入知名符号，例如用 `.iterator` 代表 `Symbol.iterator`，或为全局注册表中的符号传入字符串字面量，例如用 `"app.id"` 代表 `Symbol.for("app.id")`：
+
+```swift
+@JS(symbol: .toStringTag)
+var tag: String {
+  "MyModule"
+}
+```
+
+```ts
+Object.prototype.toString.call(MyModule); // "[object MyModule]"
+```
+
+符号不会与名称冲突。同一个对象中两个成员使用同一符号会导致构建失败，初始化方法也不能使用符号。可在符号之后添加选项，例如 `@JS(symbol: "app.id", .cached)`。

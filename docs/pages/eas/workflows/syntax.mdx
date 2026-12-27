@@ -71,7 +71,7 @@ on:
 
 该值为字符串，可以包含 `${{ }}` 表达式。Expo Workflows 会在创建运行时渲染模板，此时尚未启动任何作业。
 
-表达式可以使用 [`github`](#github)、[`app_store_connect`](#app_store_connect)、[`observe`](#observe)、[`inputs`](#inputs)、[`workflow`](#workflow)、[`app`](#app) 和 [`account`](#account) 上下文。支持全部 [上下文函数](#context-functions)，但 `success()`、`failure()` 和 `hashFiles()` 需要已有运行过的作业或步骤，因此此处不可用。
+表达式可以使用 [`github`](#github)、[`app_store_connect`](#app_store_connect)、[`sentry`](#sentry)、[`observe`](#observe)、[`inputs`](#inputs)、[`workflow`](#workflow)、[`app`](#app) 和 [`account`](#account) 上下文。除 `success()`、`failure()` 和 `hashFiles()` 外，其余[上下文函数](#context-functions)均受支持。这三个函数需要已经运行的作业或步骤。
 
 `needs`、`steps` 和 `env` 等作业级上下文不可用。如果模板引用不受支持的上下文，运行会失败。Expo Workflows 会存储错误，并省略自定义标题。
 
@@ -79,7 +79,7 @@ on:
 
 ## `on`
 
-`on` 键定义启动工作流运行的事件。工作流可由 GitHub 事件、[计划](#onschedulecron)、[App Store Connect 事件](#onapp_store_connect) 或 [Expo Observe 中的新错误](#onobservenew_error) 启动。也可在其他工作流通过 [`workflow_call`](#onworkflow_call) 调用此工作流时启动。无论 `on` 如何设置，都可以使用 `eas workflow:run` 或 [REST API](/eas/workflows/rest-api/) 手动启动任意工作流。要为手动运行设置输入，请使用 [`on.workflow_dispatch.inputs`](#onworkflow_dispatchinputs)。
+`on` 键定义触发工作流运行的事件。可通过 GitHub 事件、[时间表](#onschedulecron)、[App Store Connect 事件](#onapp_store_connect)、[Sentry 新问题](#onsentryissue)或 [Expo Observe 新错误](#onobservenew_error)启动工作流。其他工作流也可以通过 [`workflow_call`](#onworkflow_call) 调用它。也可使用 `eas workflow:run` 或 [REST API](/eas/workflows/rest-api/) 手动启动任何工作流，不受 `on` 键限制。手动运行时如果需要接收输入，请使用 [`on.workflow_dispatch.inputs`](#onworkflow_dispatchinputs)。
 
 ```yaml
 on:
@@ -109,6 +109,7 @@ When neither `branches` nor `tags` are provided, `branches` defaults to `['*']` 
 
 With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run starts.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -149,6 +150,7 @@ With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run 
 
 将此触发器与 [`branch-delete`](/eas/workflows/pre-packaged-jobs#branch-delete) 作业结合使用，即可在删除 GitHub 分支时移除 Expo Update 分支。完整工作流见 [清理更新分支示例](/eas/workflows/examples/branch-cleanup)。
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -193,6 +195,7 @@ With the `paths` list, you can trigger the workflow only when changes are made t
 
 You can add an [`if:`](#ontriggerif) condition to decide whether a workflow run starts.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -273,6 +276,43 @@ on:
       - created
       - edited
       # other event types
+```
+
+### `on.issue_comment`
+
+当有人创建、编辑或删除议题评论时运行工作流。运行使用仓库默认分支的最新提交及其中的工作流文件。[`github`](#github) 上下文的 `ref_name` 为默认分支名，`sha` 为其最新提交。
+
+> **info** 已关闭议题上的评论不会触发工作流运行。拉取请求上的评论只会触发 [`pull_request_comment`](#onpull_request_comment) 工作流运行。
+
+With the `types` list, you can specify which events trigger the workflow. Defaults to `['created']` when not provided. Supported event types:
+
+- `created`
+- `edited`
+- `deleted`
+
+此触发器没有 `branches` 或 `paths` 筛选条件。
+
+With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run starts.
+
+```yaml
+on:
+  # @info #
+  issue_comment:
+    # @end #
+    types:
+      - created
+      - edited
+      # other event types
+```
+
+> **warning** 任何有权评论仓库议题的人都可以启动一次运行。要只允许有权访问仓库的人启动，可在 [`if:`](#ontriggerif) 条件中检查 `github.event.comment.author_association`。
+
+```yaml
+on:
+  issue_comment:
+    # @info #
+    if: ${{ startsWith(github.event.comment.body, '/build') && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) }}
+    # @end #
 ```
 
 ### `on.app_store_connect`
@@ -381,6 +421,21 @@ on:
   app_store_connect:
     app_version: {}
     build_upload: {}
+```
+
+### `on.sentry.issue`
+
+创建新的 Sentry 问题时运行工作流。
+
+将 Expo 账户连接到 Sentry，并将 Expo 项目关联到 Sentry 项目。按 [Sentry 与 Expo 控制台集成](/guides/using-sentry/#sentry-integration-with-expo-dashboard)完成设置。[关联项目的 GitHub 仓库](/eas/workflows/get-started/#automate-workflows-with-github-events)并将工作流文件推送到默认分支。运行使用该分支的最新提交。
+
+`on.sentry.issue` 触发器接受 [`if:`](#ontriggerif) 条件。[`sentry`](#sentry) 上下文包含问题信息。
+
+```yaml
+# Triggers when a Sentry issue is created.
+on:
+  sentry:
+    issue: {}
 ```
 
 ### `on.observe.new_error`
@@ -546,7 +601,7 @@ EAS 会将数字和布尔值转换为字符串。缺失的值（例如被跳过�
 
 The `if` condition on a trigger decides whether a workflow run starts.
 
-你可以在 `push`、`ref_delete`、`pull_request`、`pull_request_labeled`、`pull_request_comment`、`observe.new_error` 和各个 `app_store_connect` 事件域（`app_version`、`build_upload`、`external_beta` 或 `beta_feedback`）下添加 `if:`。
+可在 `push`、`ref_delete`、`pull_request`、`pull_request_labeled`、`pull_request_comment`、`issue_comment`、`sentry.issue`、`observe.new_error` 以及 `app_store_connect` 的各事件域（`app_version`、`build_upload`、`external_beta` 或 `beta_feedback`）下添加 `if:`。
 
 The value is a boolean or an expression string. You can write it with or without the `${{ }}` wrapper.
 
@@ -562,7 +617,7 @@ The expression must fit in one `${{ }}` block and can be at most 250 characters.
 
 When the condition evaluates to false, no workflow run starts for that trigger event. A retry of an existing run skips this check. It only applies when a new run is created.
 
-表达式可以使用 [`github`](#github)、[`app_store_connect`](#app_store_connect)、[`observe`](#observe)、[`inputs`](#inputs)、[`workflow`](#workflow)、[`app`](#app) 和 [`account`](#account) 上下文。支持全部 [上下文函数](#context-functions)，但 `success()`、`failure()` 和 `hashFiles()` 需要已有运行过的作业或步骤。触发器的 `if` 条件在作业启动前求值，因此这几个函数不可用。
+表达式可以使用 [`github`](#github)、[`app_store_connect`](#app_store_connect)、[`sentry`](#sentry)、[`observe`](#observe)、[`inputs`](#inputs)、[`workflow`](#workflow)、[`app`](#app) 和 [`account`](#account) 上下文。除 `success()`、`failure()` 和 `hashFiles()` 外，其余[上下文函数](#context-functions)都可用。这三个函数要求已有作业或步骤运行，而触发器的 `if` 条件会在任一作业启动前求值。
 
 ```yaml
 on:
@@ -620,6 +675,8 @@ jobs:
 
 The `environment` key is available on all jobs. When you omit it, the default depends on the job type: `build` jobs infer it from the build profile's `environment` in **eas.json**, `submit` jobs inherit it from the submitted build, `maestro` and `maestro-cloud` jobs default to `preview`, and all other jobs default to `production`. See [The job environment](/eas/workflows/environment/#the-job-environment) for details.
 
+使用 `builder: gradle` 或 `builder: xcode` 的 `build` 作业为 `store` 构建使用 `production`，为其他构建使用 `preview`。
+
 ```yaml
 jobs:
   my_job:
@@ -630,7 +687,7 @@ jobs:
 
 ### `jobs.<job_id>.env`
 
-为作业设置环境变量。此属性适用于所有在虚拟机上运行的作业，即除预置 `apple-device-registration-request`、`branch-delete`、`doc`、`email`、`get-build`、`github-comment`、`require-approval`、`slack` 和 `update-rollout` 外的作业。
+设置作业的环境变量。所有在虚拟机中运行的作业都支持此属性，预打包的 `apple-device-registration-request`、`branch-delete`、`doc`、`email`、`get-build`、`github-comment`、`github-pull-request`、`require-approval`、`slack` 和 `update-rollout` 作业除外。
 
 ```yaml
 jobs:
@@ -968,8 +1025,6 @@ You can customize the behavior of a workflow — commands to execute, control fl
 
 Use the `${{ expression }}` syntax to access context properties and functions. For example: `${{ github.ref_name }}` or `${{ needs.build_ios.outputs.build_id }}`.
 
-<a id="operators" />
-
 ### 运算符
 
 表达式支持以下运算符。
@@ -1012,6 +1067,7 @@ Expo Workflows 会在四个阶段对 `${{ }}` 表达式求值。每个阶段可�
 | [`app`](#app)                                                                                           | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
 | [`account`](#account)                                                                                   | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
 | [`app_store_connect`](#app_store_connect) | <YesIcon /> | <YesIcon /> | <YesIcon />（仅限 `build` 任务） | <YesIcon /> |
+| [`sentry`](#sentry)                                                                                     | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
 | [`observe`](#observe)                                                                                   | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
 | [`needs`](#needs)                                                                                       | <NoIcon />   | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
 | [`after`](#after)                                                                                       | <NoIcon />   | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
@@ -1026,6 +1082,8 @@ Expo Workflows 会在四个阶段对 `${{ }}` 表达式求值。每个阶段可�
 在 [`on.<trigger>.if`](#ontriggerif) 中，`workflow` 上下文只有 `name` 和 `filename`。Expo Workflows 会在创建运行前对该条件求值，此时 `workflow.id` 和 `workflow.url` 尚未生成。
 
 仅 App Store Connect 事件触发的运行有 `app_store_connect` 值。在步骤中，仅 `build` 任务会收到该值。
+
+`sentry` 只会在 Sentry 问题事件触发的运行中提供值。
 
 由 Observe 事件触发的运行、这些运行的重试及其调用的工作流才有 `observe` 值。
 
@@ -1159,7 +1217,7 @@ Expo Workflows 提供了部分上下文字段，便于从 GitHub Actions 迁移�
 ```ts
 type GitHubContext = {
   triggering_actor?: string;
-  event_name: 'pull_request' | 'push' | 'schedule' | 'workflow_dispatch';
+  event_name: 'pull_request' | 'push' | 'schedule' | 'workflow_dispatch' | 'issue_comment';
   sha: string;
   ref: string; // e.g. refs/heads/main
   ref_name: string; // e.g. main
@@ -1187,6 +1245,13 @@ type GitHubContext = {
       merged: boolean | null;
       // ... Other fields from the GitHub Pull Request webhook payload
     };
+    issue?: {
+      number: number;
+      title: string;
+      body: string | null;
+      state: 'open' | 'closed';
+      // ... Other fields from the GitHub issue_comment webhook payload
+    };
     comment?: {
       body: string;
       // ... Other fields from the GitHub issue_comment webhook payload
@@ -1205,7 +1270,7 @@ type GitHubContext = {
 };
 ```
 
-> **info** The `event` object contains the full [GitHub webhook payload](https://docs.github.com/en/webhooks/webhook-events-and-payloads). For `pull_request` events, `event.pull_request` includes fields from GitHub's Pull Request webhook payload, such as `github.event.pull_request.title` and `github.event.pull_request.body`. For edited pull request events, `github.event.changes` contains the fields that changed, such as `github.event.changes.base.ref.from` when the base branch changed. For `pull_request_comment` events, `event.comment.body` contains the comment text, and `event.pull_request.number` and `event.number` contain the pull request number. The type above lists a few useful fields, but additional fields such as `user`, `labels`, `milestone`, and others are also available.
+> **info** `event` 对象包含完整的 [GitHub Webhook 载荷](https://docs.github.com/en/webhooks/webhook-events-and-payloads)。对于 `pull_request` 事件，`event.pull_request` 包含 GitHub 拉取请求 Webhook 载荷中的字段，例如 `github.event.pull_request.title` 和 `github.event.pull_request.body`。对于编辑拉取请求的事件，`github.event.changes` 包含更改的字段。例如，目标分支变化时可读取 `github.event.changes.base.ref.from`。对于 `pull_request_comment` 事件，`event.comment.body` 包含评论文本，`event.pull_request.number` 和 `event.number` 包含拉取请求编号。对于 `issue_comment` 事件，`event.comment.body` 包含评论文本，`event.issue.number` 包含议题编号。上面的类型列出了一些常用字段，还可读取 `user`、`labels`、`milestone` 等字段。
 
 If a workflow run is started from `eas workflow:run`, its `event_name` will be `workflow_dispatch` and all the rest of the properties will be empty.
 
@@ -1404,6 +1469,51 @@ jobs:
 
 事件本身不包含堆栈跟踪。在 [Expo Observe 控制台](/eas/observe/errors/#investigate-an-error)中打开该错误可查看堆栈跟踪和各次发生的记录。
 
+#### `sentry`
+
+触发 [`on.sentry.issue`](#onsentryissue) 工作流的 Sentry 问题信息。手动启动工作流时，此上下文不可用。
+
+| 属性                  | 类型                    | 描述                                                                                                                                                    |
+| ---------------------- | ------------------------------ | ---------------------------------------------------------------------- |
+| `action` | `string` | 触发运行的 Sentry 问题操作，始终是 `created`。 |
+| `actor.type` | `string`，选填 | 发起操作的 Sentry 执行者类型。 |
+| `actor.id` | `string` 或 `number`，选填 | 发起操作的 Sentry 执行者 ID。 |
+| `resolution_type` | `string`，选填 | Sentry 随操作发送的解决类型（如果可用）。 |
+| `issue.id` | `string` | Sentry 问题 ID。 |
+| `issue.short_id` | `string`，选填 | Sentry 显示的简短问题 ID，例如 `MY-APP-1A`。 |
+| `issue.title` | `string`，选填 | 问题标题。 |
+| `issue.culprit` | `string` 或 `null`，选填 | Sentry 识别为问题来源的函数或模块。 |
+| `issue.permalink` | `string` 或 `null`，选填 | 问题在 Sentry 中的 URL。 |
+| `issue.level` | `string`，选填 | 问题级别，例如 `error` 或 `fatal`。 |
+| `issue.status` | `string`，选填 | 问题状态，例如 `unresolved`。 |
+| `issue.substatus` | `string` 或 `null`，选填 | 问题子状态，例如 `new`。 |
+| `issue.platform` | `string` 或 `null`，选填 | Sentry 报告的问题所属平台。 |
+| `issue.first_seen` | `string`，选填 | 问题中首个事件的 ISO 8601 时间戳。 |
+| `issue.last_seen` | `string`，选填 | 问题中最近一个事件的 ISO 8601 时间戳。 |
+| `issue.priority` | `string` 或 `null`，选填 | 问题优先级。 |
+| `issue.issue_category` | `string`，选填 | 问题类别。 |
+| `issue.issue_type` | `string`，选填 | 问题类型。 |
+| `issue.count` | `string`，选填 | 问题的事件数。 |
+| `issue.user_count` | `number`，选填 | 受问题影响的用户数。 |
+| `issue.assigned_to` | `object` 或 `null`，选填 | 问题的负责人，含 `type` 和 `id` 属性。 |
+| `issue.project.id` | `string` | Sentry 项目 ID。 |
+| `issue.project.slug` | `string`，选填 | Sentry 项目的 slug。 |
+| `issue.project.name` | `string`，选填 | Sentry 项目名称。 |
+
+```yaml
+on:
+  sentry:
+    issue:
+      if: ${{ sentry.issue.level == 'fatal' }}
+
+jobs:
+  notify:
+    type: slack
+    params:
+      webhook_url: ${{ env.SLACK_WEBHOOK_URL }}
+      message: 'New Sentry issue: ${{ sentry.issue.title }} (${{ sentry.issue.permalink }})'
+```
+
 #### `env`
 
 A record of environment variables available in the current job context.
@@ -1513,7 +1623,7 @@ jobs:
 
 #### `contains(value, substring)`
 
-Checks whether `value` contains `substring`.
+检查 `value` 是否包含 `substring`。如果 `value` 是数组，则检查是否有元素与 `substring` 相等。
 
 Example:
 
@@ -1523,6 +1633,11 @@ jobs:
     if: ${{ contains(github.ref_name, 'feature') }}
     steps:
       - run: echo "Feature branch"
+
+  my_other_job:
+    if: ${{ contains(fromJSON('["main", "develop"]'), github.ref_name) }}
+    steps:
+      - run: echo "main or develop branch"
 ```
 
 #### `startsWith(value, prefix)`
@@ -1626,6 +1741,7 @@ jobs:
       message: string # optional
       refresh_ad_hoc_provisioning_profile: boolean # optional
     hooks:
+      after_checkout: step[] # optional
       before_install_node_modules: step[] # optional
       after_install_node_modules: step[] # optional
 ```
@@ -1650,6 +1766,54 @@ jobs:
 }
 ```
 
+要从 Gradle 项目构建 Android 应用，请设置 `builder: gradle`。此作业形式从 `params` 读取构建设置。详情及示例见[构建 Gradle 项目](/eas/workflows/pre-packaged-jobs/#build-a-gradle-project)。
+
+```yaml
+jobs:
+  my_job:
+    # @info #
+    type: build
+    # @end #
+    params:
+      platform: android # required
+      builder: gradle # required
+      distribution: store | internal # optional, default: store
+      credentials: remote | none # optional, default: remote
+      app_identifier: string # required for builds with credentials: remote
+      keystore_name: string # optional, for builds with credentials: remote
+      project_directory: string # optional
+      gradle_command: string # optional
+      application_archive_path: string # optional
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional
+```
+
+要从 Xcode 项目构建 iOS 应用，请设置 `builder: xcode`。此作业形式从 `params` 读取构建设置。详情及示例见[构建 Xcode 项目](/eas/workflows/pre-packaged-jobs/#build-an-xcode-project)。
+
+```yaml
+jobs:
+  my_job:
+    # @info #
+    type: build
+    # @end #
+    params:
+      platform: ios # required
+      builder: xcode # required
+      distribution: store | internal | simulator # optional, default: store
+      app_identifier: string # required for store and internal builds
+      project_directory: string # optional
+      xcode_project_file: string # optional
+      xcode_scheme: string # optional
+      xcode_configuration: string # optional
+      enterprise_provisioning: adhoc | universal # optional, for internal builds
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional
+```
+
 #### `deploy`
 
 使用 [Expo Hosting](/eas/hosting/introduction/) 部署应用。详细信息和示例见 [Deploy 任务文档](/eas/workflows/pre-packaged-jobs#deploy)。
@@ -1664,10 +1828,13 @@ jobs:
       alias: string # optional
       prod: boolean # optional
       source_maps: boolean # optional
+      client_source_maps: boolean # optional
     hooks:
       after_checkout: step[] # optional
       before_install_node_modules: step[] # optional
       after_install_node_modules: step[] # optional
+      before_deploy: step[] # optional
+      after_deploy: step[] # optional
 ```
 
 此任务会输出以下属性。
@@ -2066,6 +2233,24 @@ jobs:
 }
 ```
 
+#### `github-pull-request`
+
+在项目关联的 GitHub 仓库中打开拉取请求。再次运行时，作业会更新自己创建且尚未关闭的拉取请求，或复用另一个现有请求而不编辑。详情与示例参见 [GitHub 拉取请求作业文档](/eas/workflows/pre-packaged-jobs/#github-pull-request)。
+
+```yaml
+jobs:
+  my_job:
+    # @info #
+    type: github-pull-request
+    # @end #
+    params:
+      head: string # required - the branch that contains the changes
+      title: string # required - the title of the pull request
+      base: string # optional - defaults to the default branch of the repository
+      body: string # optional - the description of the pull request
+      draft: boolean # optional - defaults to false
+```
+
 #### `apple-device-registration-request`
 
 Pauses the workflow until an iOS device enrolls for an Apple team and a team member approves the enrollment. See [Apple device registration request job documentation](/eas/workflows/pre-packaged-jobs#apple-device-registration-request) for detailed information and examples.
@@ -2147,6 +2332,8 @@ jobs:
 
 A job contains a sequence of tasks called `steps`. Steps can run commands. `steps` may only be provided in custom jobs and `build` jobs.
 
+自定义作业的工作目录在 [`eas/checkout`](#eascheckout) 步骤运行前为空。请在任何使用项目文件的步骤前添加 `eas/checkout`。
+
 ```yaml
 jobs:
   my_job:
@@ -2222,10 +2409,10 @@ jobs:
 
 | 工作器                             | vCPU | 内存（GiB RAM） | SSD（GiB） | 备注                             |
 | ---------------------------------- | ---- | ---------------- | --------- | --------------------------------- |
-| linux-medium                       | 4    | 16               | 14        | 默认工作器。                   |
+| linux-medium | 4 | 16 | 28 | 默认工作器。 |
 | linux-large                        | 8    | 32               | 28        |                                   |
-| linux-medium-nested-virtualization | 4    | 16               | 14        | 允许运行 Android 模拟器。 |
-| linux-large-nested-virtualization  | 4    | 32               | 28        | 允许运行 Android 模拟器。 |
+| linux-medium-nested-virtualization | 8 | 16 | 28 | 支持运行 Android Emulator。 |
+| linux-large-nested-virtualization | 22 | 44 | 28 | 支持运行 Android Emulator。 |
 
 | 工作器       | 效率核心数 | 统一内存（GiB RAM） | SSD（GiB） | 备注                                |
 | ------------ | ---------------- | ------------------------ | --------- | ------------------------------------ |
@@ -2331,7 +2518,7 @@ jobs:
 
 #### `eas/checkout`
 
-检出你的项目源文件。
+将项目源文件检出到作业的工作目录。自定义作业的工作目录在此步骤运行前为空。在 `eas/checkout` 前运行的步骤找不到 **package.json** 等文件。
 
 ```yaml
 jobs:
@@ -2533,7 +2720,7 @@ jobs:
       # @info #
       - uses: eas/send_slack_message
         # @end #
-      with:
+        with:
           message: 'This is a message sent to a Slack channel'
           slack_hook_url: ${{ env.ANOTHER_SLACK_HOOK_URL }}
 ```
@@ -2798,6 +2985,8 @@ jobs:
     # @end #
 ```
 
+<a id="custom-functions" />
+
 ## 自定义函数
 
 在项目中定义可复用的步骤序列，并通过 [`uses`](#jobsjob_idstepsstepuses) 使用相对路径调用它们。路径必须是静态的字面字符串，不能包含 `${{ }}` 插值或反斜杠。自定义函数调用接受与内置函数调用相同的字段：`id`、`name`、`with`、`if` 和 `env`。不要在调用步骤上设置 `working_directory`，而应在函数的内部步骤上设置。将每个自定义函数存储在包含 **function.yml** 或 **function.yaml** 文件的目录中。自定义函数中的步骤使用与[自定义作业步骤](#jobsjob_idsteps)相同的格式。有关组织文件、嵌套函数以及从作业或钩子调用函数的详细信息，请参阅 [Expo Workflows 中的自定义函数](/eas/workflows/custom-functions/)。
@@ -2834,7 +3023,7 @@ inputs:
 完整形式是包含以下属性的对象列表：
 
 | 属性             | 类型      | 必填       | 描述                                                                         |
-| ---------------- | --------- | ---------- | ---------------------------------------------------------------------------- |
+| ---------------- | --------- | ----------- | ------------------------------------------------------------------------------- |
 | `name`           | `string`  | <YesIcon /> | 输入的名称。使用 `${{ inputs.<name> }}` 访问该输入。                        |
 | `type`           | `string`  | <NoIcon />  | 输入类型：`string`、`boolean`、`number` 或 `json`。默认为 `string`。         |
 | `default_value`  | varies    | <NoIcon />  | 未提供输入时 Expo Workflows 使用的值。必须与 `type` 匹配。                   |
@@ -2859,7 +3048,7 @@ inputs:
 声明自定义函数向调用者公开的输出值，格式为以输出名称为键的映射：
 
 | 属性          | 必填       | 描述                                                                                 |
-| ------------- | ---------- | ------------------------------------------------------------------------------------ |
+| ------------- | ----------- | ---------------------------------------------------------------------------------------------- |
 | `value`       | <YesIcon /> | 解析为输出值的表达式，例如 `${{ steps.<id>.outputs.<name> }}`。                      |
 | `description` | <NoIcon />  | 输出的描述。                                                                         |
 

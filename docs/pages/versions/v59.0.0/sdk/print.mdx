@@ -1,0 +1,210 @@
+---
+title: 打印
+description: 一个为 Android 和 iOS（AirPrint）提供打印功能的库。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-print'
+packageName: 'expo-print'
+iconUrl: '/static/images/packages/expo-print.png'
+platforms: ['android', 'ios', 'web', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { SnackInline } from '~/ui/components/Snippet';
+
+`expo-print` 为 Android 和 iOS（AirPrint）提供打印功能 API。
+
+## 安装
+
+<APIInstallSection />
+
+## 使用
+
+<SnackInline label='Print usage' dependencies={['expo-print', 'expo-sharing']}>
+
+```jsx
+import { useState } from 'react';
+import { View, StyleSheet, Button, Platform, Text } from 'react-native';
+import * as Print from 'expo-print';
+import { shareAsync } from 'expo-sharing';
+
+const html = `
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+  </head>
+  <body style="text-align: center;">
+    <h1 style="font-size: 50px; font-family: Helvetica Neue; font-weight: normal;">
+      你好，Expo！
+    </h1>
+    <img
+      src="https://docs.expo.dev/static/images/expo-logo.svg"
+      style="width: 90vw;" />
+  </body>
+</html>
+`;
+
+export default function App() {
+  const [selectedPrinter, setSelectedPrinter] = useState();
+
+  const print = async () => {
+    // 在 iOS/Android 上打印给定的 html。在 web 上打印当前页面的 HTML。
+    /* @info */ await Print.printAsync({
+      html,
+      printerUrl: selectedPrinter?.url, // 仅限 iOS
+    }); /* @end */
+  };
+
+  const printToFile = async () => {
+    // 在 iOS/Android 上打印给定的 html。在 web 上打印当前页面的 HTML。
+    /* @info */ const { uri } = await Print.printToFileAsync({ html }); /* @end */
+    console.log('文件已保存到：', uri);
+    await shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+  };
+
+  const selectPrinter = async () => {
+    /* @info */ const printer = await Print.selectPrinterAsync(); // 仅限 iOS
+    /* @end */
+    setSelectedPrinter(printer);
+  };
+
+  return (
+    <View style={styles.container}>
+      <Button title="打印" onPress={print} />
+      <View style={styles.spacer} />
+      <Button title="打印为 PDF 文件" onPress={printToFile} />
+      {Platform.OS === 'ios' && (
+        <>
+          <View style={styles.spacer} />
+          <Button title="选择打印机" onPress={selectPrinter} />
+          <View style={styles.spacer} />
+          {selectedPrinter ? (
+            <Text style={styles.printer}>{`已选择的打印机：${selectedPrinter.name}`}</Text>
+          ) : undefined}
+        </>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+    backgroundColor: '#ecf0f1',
+    flexDirection: 'column',
+    padding: 8,
+  },
+  spacer: {
+    height: 8,
+  },
+  printer: {
+    textAlign: 'center',
+  },
+});
+```
+
+</SnackInline>
+
+## API
+
+```js
+import * as Print from 'expo-print';
+```
+
+<APISection packageName="expo-print" apiName="Print" />
+
+## 本地图片
+
+在 iOS 上，从 HTML 源打印不支持本地资源 URL（由于 `WKWebView` 的限制）。替代方案是将图片转换为 base64 并内联到 HTML 中。
+
+```tsx Example
+import { Asset } from 'expo-asset';
+import { useImageManipulator } from 'expo-image-manipulator';
+import { printAsync } from 'expo-print';
+import { useEffect } from 'react';
+
+const IMAGE = Asset.fromModule(require('@/assets/images/icon.png'));
+
+export function ImageManipulatorExample() {
+  const context = useImageManipulator(IMAGE.uri);
+
+  useEffect(() => {
+    async function generateAndPrint() {
+      try {
+        await IMAGE.downloadAsync();
+        const manipulatedImage = await context.renderAsync();
+        const result = await manipulatedImage.saveAsync({ base64: true });
+
+        const html = `
+          <html>
+            <img
+              src="data:image/png;base64,${result.base64}"
+              style="width: 90vw;" />
+          </html>
+        `;
+
+        await printAsync({ html });
+      } catch (error) {
+        console.error('错误：', error);
+      }
+    }
+
+    generateAndPrint();
+  }, [context]);
+
+  return <>{/* 渲染 UI */}</>;
+}
+```
+
+## 页面边距
+
+**在 iOS 上**，你可以使用 `margins` 选项设置页面边距：
+
+```js
+const { uri } = await Print.printToFileAsync({
+  html: '该页面已使用边距进行打印',
+  margins: {
+    left: 20,
+    top: 50,
+    right: 20,
+    bottom: 100,
+  },
+});
+```
+
+如果 `useMarkupFormatter` 设置为 `true`，设置边距可能会导致打印结果末尾出现空白页。为避免这种情况，请确保你的 HTML 字符串是一个格式良好的文档，并在字符串开头包含 `<!DOCTYPE html>`。
+
+**在 Android 上**，如果你在 `printAsync` 或 `printToFileAsync` 中使用 `html` 选项，生成的打印内容可能会包含页面边距（这取决于 WebView 引擎）。
+它们由 `@page` 样式块设置，你可以在 HTML 代码中覆盖它们：
+
+```html
+<style>
+  @page {
+    margin: 20px;
+  }
+</style>
+```
+
+有关更多细节，请参阅 MDN 上的 [`@page` 文档](https://developer.mozilla.org/en-US/docs/Web/CSS/@page)。
+
+## 纸张尺寸
+
+**在 iOS 上**，打印对话框初始使用打印机的默认纸张，通常是 US Letter 或 A4，并缩放每一页以适应纸张。要以其他纸张开始，例如 4 × 6 英寸卡片，请将 `preferredPaperSize` 设为以点（1/72 英寸）为单位的纸张尺寸。用户选择打印机时，对话框会选取该打印机最匹配该尺寸的纸张，用户仍可以选择其他纸张。如果用户改选其他打印机，对话框就不再使用 `preferredPaperSize`。
+
+同时将 `width` 和 `height` 设为与纸张形状相同的页面尺寸。否则，HTML 会先渲染为 US Letter 页面，然后缩小以适合纸张。
+
+```js
+await Print.printAsync({
+  html,
+  width: 576,
+  height: 384,
+  margins: { top: 0, right: 0, bottom: 0, left: 0 },
+  preferredPaperSize: { width: 432, height: 288 },
+});
+```
+
+用户选择打印机前，对话框会提供固定的标准纸张列表，并保留其默认纸张。
+
+传入 `printerUrl` 后，`printAsync` 会直接打印，不打开对话框。作业会使用打印机上最匹配 `preferredPaperSize` 的纸张。
+
+**在 Android 上**，打印对话框也初始使用打印机的默认纸张。提供 `preferredPaperSize` 时，对话框会初始使用与该尺寸最匹配的 [标准纸张尺寸](https://developer.android.com/reference/android/print/PrintAttributes.MediaSize)，即尺寸相差不超过一点的纸张，或能容纳指定尺寸的最小纸张。例如，`{ width: 595, height: 842 }` 会选择 A4。Android 应用无法读取打印机的纸张列表。如果打印机没有所选纸张，对话框会保留打印机的默认纸张。

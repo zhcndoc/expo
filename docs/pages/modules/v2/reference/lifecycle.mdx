@@ -1,0 +1,141 @@
+---
+title: 'Expo Modules API 2.0：生命周期和应用上下文'
+sidebar_title: 生命周期和应用上下文
+description: 了解 Expo Modules API 2.0 中模块何时创建与销毁，以及如何获取应用上下文、其他模块和平台对象。
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { LanguageSupport } from '~/components/plugins/modules-v2-support';
+
+模块的有效期与应用上下文相同。应用会在重新加载等情况下销毁并重建上下文。模块可以在创建和销毁时执行代码，也可通过应用上下文获取平台对象及其他模块。
+
+<a id="lifecycle-hooks" />
+
+## 生命周期钩子
+
+Swift 模块重写 `Module` 的生命周期钩子。Kotlin 模块重写 `onDestroy()`：
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@ExpoModule("MyModule")
+class MyModule : Module() {
+  override fun onDestroy() {
+    // Release native resources.
+  }
+}
+```
+
+```swift
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  public override func didCreate() {
+    // Set up the module.
+  }
+
+  public override func willDestroy() {
+    // Release native resources.
+  }
+}
+```
+
+</CodeBlocksTable>
+
+| 钩子 | Kotlin | Swift |
+| ------------------------------------ | ------------------------------- | --------------------------- |
+| 创建模块后 | 不支持 | `didCreate()` |
+| 销毁模块前 | `onDestroy()` | `willDestroy()` |
+| 添加事件的第一个监听器后 | 事件的 `onStartObserving` | `didStartListening(event:)` |
+| 移除事件的最后一个监听器后 | 事件的 `onStopObserving` | `didStopListening(event:)` |
+| 应用即将进入前台 | 不支持 | `appWillEnterForeground()` |
+| 应用已进入活动状态 | 不支持 | `appDidBecomeActive()` |
+| 应用已进入后台 | 不支持 | `appDidEnterBackground()` |
+
+在 Swift 中，将初始化代码放在 `didCreate()` 中。`didCreate()` 会在应用上下文注册模块后运行，此时比初始化方法更晚。
+
+在 Kotlin 中，模块会在构造函数运行后获得上下文。因此，在 `init` 块中访问 `androidContext` 和其他上下文属性会抛出错误。请在函数中或使用 `by lazy` 的属性中访问它们：
+
+```kotlin
+private val preferences by lazy {
+  androidContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+}
+```
+
+在 Kotlin 中，每个事件有单独的观察函数。详见[开始与停止观察事件](/modules/v2/reference/events/#start-and-stop-observing)。
+
+<a id="app-context" />
+
+## 应用上下文
+
+### Kotlin
+
+模块和共享对象具有以下属性。上下文属性来自 `io.github.expo.modules.v2.react` 包。
+
+| 属性 | 类型 | 说明 |
+| ---------------------- | -------------------------- | -------------------------------------------------------------------------------- |
+| `androidContext` | `Context` | 应用的 Android 上下文。模块未绑定到上下文时抛出错误。 |
+| `androidContextOrNull` | `Context?` | 同上，模块未绑定时返回 `null`。 |
+| `reactContext` | `ReactApplicationContext` | React Native 上下文。模块未绑定到上下文时抛出错误。 |
+| `reactContextOrNull` | `ReactApplicationContext?` | 同上，模块未绑定时返回 `null`。 |
+| `currentActivity` | `Activity?` | 当前 Activity，或 `null`。 |
+| `context` | `ExpoContext` | 模块的 Expo 上下文。模块未绑定到上下文时抛出错误。 |
+
+要获取其他模块，请调用 `io.github.expo.modules.v2` 包中的 `context.module<T>()`。如果应用没有该模块，将返回 `null`。与其他上下文属性一样，请在构造函数运行后调用：
+
+```kotlin
+private val otherModule by lazy {
+  context.module<OtherModule>() ?: throw IllegalStateException("OtherModule isn't installed")
+}
+```
+
+要获取 `expo-modules-core` 的 `AppContext`，请使用 `expo.modules.v2` 包中的 `legacyAppContext` 属性。它还提供上下文属性没有的 API，例如：
+
+- 使用 `legacyAppContext.permissions` 获取权限
+- 使用 `legacyAppContext.persistentFilesDirectory` 和 `legacyAppContext.cacheDirectory` 获取应用的文件目录和缓存目录
+- 使用 `legacyAppContext.service<T>()` 获取服务
+
+当模块没有应用上下文时，`legacyAppContext` 会抛出错误，`legacyAppContextOrNull` 则返回 `null`。与其他上下文属性一样，请在构造函数运行后使用它们：
+
+```kotlin
+import expo.modules.v2.legacyAppContext
+
+@JS
+fun getCacheDirectory(): String = legacyAppContext.cacheDirectory.path
+```
+
+### Swift
+
+模块与共享对象具有 `appContext` 属性。它是对应用上下文的弱引用，因此是可选值。可用它访问：
+
+- 通过 `appContext?.moduleRegistry.get(moduleWithName:)` 获取其他模块
+- 通过 `appContext?.config.documentDirectory` 和 `appContext?.config.cacheDirectory` 获取应用的文档和缓存目录
+- 通过 `appContext?.utilities?.currentViewController()` 获取当前视图控制器
+
+<a id="app-and-activity-events" />
+
+## 应用与 Activity 事件
+
+<LanguageSupport feature="app-lifecycle-hooks" />
+
+在 Swift 中，模块可重写 `Module` 的应用生命周期钩子。钩子在主线程运行：
+
+```swift
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  public override func appWillEnterForeground() {
+    // The app is about to enter the foreground.
+  }
+
+  public override func appDidBecomeActive() {
+    // The app became active.
+  }
+
+  public override func appDidEnterBackground() {
+    // The app entered the background.
+  }
+}
+```
+
+这些钩子替代[模块定义领域特定语言（DSL）](/modules/module-api/)的 `OnAppEntersForeground`、`OnAppBecomesActive` 和 `OnAppEntersBackground` 组件。对于其他组件，带有 `@ExpoModule` 的 Swift 模块类也可以定义 `definition()` 函数。
+
+在 Kotlin 中，没有用于 Activity 结果、新 Intent 或应用前后台切换的钩子。可使用 React Native 的监听器，例如通过 `reactContext.addLifecycleEventListener` 添加 `LifecycleEventListener`。

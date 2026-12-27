@@ -284,6 +284,8 @@ test(
 
 <Step label="1">
 
+<a id="add-an-ios-simulator-build-profile" />
+
 ### 添加 iOS Simulator 构建配置文件
 
 将 iOS Simulator 构建配置文件添加到 **eas.json**：
@@ -464,12 +466,12 @@ Expo Simulators 使用 Expo Build 构建产物将应用安装到远程 iOS 模�
 
 ### 为 Expo Simulators 创建 e2e 配置
 
-创建 **e2e.eas.config.ts**。它会复用包含代理的 **e2e.config.ts**，并将目标替换为一个 iOS 目标，通过 `easSimulators()` 从 Expo Simulators 获取设备：
+创建 **e2e.eas.config.ts**。它复用 **e2e.config.ts** 及其中的智能体，并将目标替换为一个通过 `expoSimulators()` 从 Expo Simulators 获取设备的 iOS 目标：
 
 ```ts e2e.eas.config.ts
 import type { E2EConfig } from 'e2e';
 import { mobile } from '@e2e-dev/mobile';
-import { easSimulators } from '@e2e-dev/eas';
+import { expoSimulators } from '@e2e-dev/eas';
 
 import config from './e2e.config';
 
@@ -480,10 +482,7 @@ export default {
       name: 'ios',
       engine: mobile({
         platform: 'ios',
-        device: easSimulators({
-          projectId: '<your-eas-project-id>',
-          buildId: process.env.IOS_SIMULATOR_BUILD_ID,
-        }),
+        device: expoSimulators({ buildId: process.env.IOS_SIMULATOR_BUILD_ID }),
         videoTouches: false,
       }),
       app: { bundleId: 'com.example.e2e' },
@@ -492,7 +491,7 @@ export default {
 } satisfies E2EConfig;
 ```
 
-将 `<your-eas-project-id>` 替换为应用配置中的 `extra.eas.projectId` 值。Expo Simulators 会在会话就绪前安装并启动 `buildId` 对应的构建产物。
+每次会话就绪前，Expo Simulators 会从 `buildId` 安装并启动构建。
 
 `videoTouches: false` 会关闭视频录制中的触摸指示器。在远程 iOS Simulator 上，绘制该指示器需要几分钟，因此 e2e 不会保存视频。
 

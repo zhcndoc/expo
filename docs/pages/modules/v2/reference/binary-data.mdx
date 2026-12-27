@@ -1,0 +1,116 @@
+---
+title: 'Expo Modules API 2.0：二进制数据'
+sidebar_title: 二进制数据
+description: 了解如何用 Expo Modules API 2.0 在 JavaScript 和原生代码之间传递字节数组、数组缓冲区和类型化数组。
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { LanguageSupport } from '~/components/plugins/modules-v2-support';
+
+JavaScript 在 `ArrayBuffer` 中保存二进制数据，并通过视图读取数据，例如 `Uint8Array`、`Float32Array` 等类型化数组和 `DataView`。模块可以通过两种方式接收和返回二进制数据：
+
+- **作为副本：** Kotlin 用字节数组，Swift 用 `Data`。字节归原生代码所有，其更改不会传给 JavaScript。对于 Swift 的 `ArrayBuffer`，只有 JavaScript 缓冲区位于 JavaScript 堆上时才会复制。详见[数组缓冲区](#array-buffers)。
+- **作为 JavaScript 对象：** 使用类型化数组。原生代码直接读写 JavaScript 数组的内存，无需复制。
+
+<a id="byte-arrays" />
+
+## 字节数组
+
+<LanguageSupport feature="byte-arrays" />
+
+Kotlin 的 `ByteArray` 和 Swift 的 `Data` 保存字节副本。
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS
+fun reverse(bytes: ByteArray): ByteArray = bytes.reversedArray()
+```
+
+```swift
+@JS
+func reverse(bytes: Data) -> Data {
+  Data(bytes.reversed())
+}
+```
+
+</CodeBlocksTable>
+
+两种语言中的字节数组与不同的 JavaScript 类型互相转换：
+
+| 方向 | Kotlin `ByteArray` | Swift `Data` |
+| --------------- | ------------------------------------------------ | -------------- |
+| 来自 JavaScript | `ArrayBuffer`、类型化数组或 `DataView` | `Uint8Array` |
+| 传给 JavaScript | `ArrayBuffer` | `Uint8Array` |
+
+因此，要在两个平台上使用同一种 TypeScript 类型，请向模块传入 `Uint8Array`。对于结果，请用 `new Uint8Array(result)` 包装，它同时适用于 `ArrayBuffer` 和 `Uint8Array`。
+
+<a id="array-buffers" />
+
+## 数组缓冲区
+
+<LanguageSupport feature="array-buffers" />
+
+在 Swift 中，`ArrayBuffer` 可与 JavaScript 的 `ArrayBuffer` 相互转换。用作参数时，也可接收类型化数组。`ArrayBuffer` 不依赖 JavaScript 运行时，因此原生代码可以在任何线程上创建。
+
+```swift
+@JS
+func makeBuffer(size: Int) -> ArrayBuffer {
+  ArrayBuffer(size: size)
+}
+
+@JS
+func checksum(_ buffer: ArrayBuffer) -> Int {
+  buffer.withUnsafeBytes { bytes in
+    bytes.reduce(0) { $0 &+ Int($1) }
+  }
+}
+```
+
+数组缓冲区参数使用原生内存。JavaScript 缓冲区位于 JavaScript 堆上时，转换会复制它。如果 JavaScript 缓冲区已经使用原生内存，则原生缓冲区会共享这块内存，无需复制。可通过 `isNativeBacked` 属性判断具体情况。
+
+要避免复制 `Data`，请用 `ArrayBuffer.wrap(dataWithoutCopy:)` 返回。这样会在缓冲区整个生命周期内保持 `Data` 的内存有效。JavaScript 可更改 `Data` 的字节，因此返回之后，请勿再在原生代码使用 `Data`。
+
+```swift
+@JS
+func readFile(path: String) throws -> ArrayBuffer {
+  let data = try Data(contentsOf: URL(fileURLWithPath: path))
+  return ArrayBuffer.wrap(dataWithoutCopy: data)
+}
+```
+
+在 Kotlin 中用 `ByteArray` 表示数组缓冲区。它接受 `ArrayBuffer` 并返回 `ArrayBuffer`。
+
+<a id="typed-arrays" />
+
+## 类型化数组
+
+<LanguageSupport feature="typed-arrays" />
+
+`TypedArray` 参数是 JavaScript 中的原类型化数组。原生代码直接读写 JavaScript 数组内存，JavaScript 可以看到更改。`TypedArray` 结果会返回同一个 JavaScript 对象。
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS
+fun getRandomValues(typedArray: TypedArray) {
+  val bytes = ByteArray(typedArray.byteLength)
+  secureRandom.nextBytes(bytes)
+  typedArray.write(bytes, 0, bytes.size)
+}
+```
+
+```swift
+@JS
+func fill(_ array: Float32Array, value: Float32) {
+  for index in 0..<array.length {
+    array[index] = value
+  }
+}
+```
+
+</CodeBlocksTable>
+
+在 Kotlin 中，`TypedArray` 可接收任何类型化数组或 `DataView`，普通的 `ArrayBuffer` 无法传入。用 `byteLength`、`read` 和 `write` 访问字节，或用 `toDirectBuffer()` 获取覆盖同一内存的 `ByteBuffer`。`TypedArray` 是密封类，其参数为对应类型的实例，因此可用 `is` 或 `when` 判断类型。具体类只接受自身的类型，遇到其他类型会抛出错误。具体类包括 `Int8Array`、`Int16Array`、`Int32Array`、`Uint8Array`、`Uint8ClampedArray`、`Uint16Array`、`Uint32Array`、`Float32Array`、`Float64Array`、`BigInt64Array`、`BigUint64Array` 和 `DataView`。除了 `DataView`，具体类都可以按索引读写元素，且提供 `size` 和 `indices` 属性。`fill` 会设置全部元素，`toFloatArray()` 等函数会将元素复制到 Kotlin 数组，`copyFrom` 会将 Kotlin 数组复制到这些元素中。
+
+在 Swift 中，`TypedArray` 可接收任意类型化数组，可用 `kind` 属性查看其类型。具体类只接受自身的类型，遇到其他类型会抛出错误。具体类包括 `Int8Array`、`Int16Array`、`Int32Array`、`Uint8Array`、`Uint8ClampedArray`、`Uint16Array`、`Uint32Array`、`Float32Array`、`Float64Array`、`BigInt64Array` 和 `BigUint64Array`。具体类可按索引读写元素，并通过 `rawPointer` 获取首个字节的地址。

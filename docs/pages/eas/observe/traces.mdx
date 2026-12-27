@@ -16,8 +16,6 @@ Expo Observe 记录两种 span：
 
 每个 span 占用一个事件配额。完整 API 请参阅 [`expo-observe` API 参考](/versions/latest/sdk/observe/#startspanname-options)。
 
-<a id="measure-an-operation" />
-
 ## 测量操作
 
 使用 `Observe.withSpan` 包裹操作：
@@ -34,8 +32,6 @@ async function checkout(cart: Cart) {
 ```
 
 span 在回调运行前开始，在回调返回或其 Promise 敲定时结束。如果回调抛出错误或其 Promise 被拒绝，span 会以 `'error'` 状态结束，`withSpan` 也会以相同的错误拒绝。
-
-<a id="start-and-end-a-span" />
 
 ## 开始和结束 span
 
@@ -59,8 +55,6 @@ async function upload(photo: Photo) {
 
 调用 `end()` 时，Expo Observe 保存 span。只有调用 `end()` 后才会发送 span。对同一 span 只有第一次调用 `end()` 有效。
 
-<a id="record-a-measured-operation" />
-
 ## 记录已测量的操作
 
 如果代码已测量某个操作，请使用 `Observe.recordSpan` 记录。以 Unix 纪元毫秒数传入起止时间，例如 `Date.now()` 返回的值：
@@ -75,8 +69,6 @@ Observe.recordSpan('image.decode', { startTime, endTime: Date.now() });
 
 起止时间必须齐全，且必须使用 Unix 纪元毫秒数，`endTime` 也须等于或晚于 `startTime`，Expo Observe 才会记录 span。`performance.now()` 返回相对时间。
 
-<a id="nest-spans" />
-
 ## 嵌套 span
 
 要呈现操作的各个步骤，请将操作的 span 作为每个步骤的 `parent` 选项传入。子 span 与其父 span 使用同一跟踪记录 ID：
@@ -89,8 +81,6 @@ await Observe.withSpan('checkout', async checkout => {
 ```
 
 必须通过 `parent` 显式嵌套 span。省略时，即使位于另一个 span 的回调内，也会开始一条新的跟踪记录。
-
-<a id="add-attributes-and-events" />
 
 ## 添加属性和事件
 
@@ -109,8 +99,6 @@ span.end();
 
 每个 span 最多有 32 个事件会发送到服务器。调用 `end()` 后，`setAttributes` 和 `addEvent` 会失效。
 
-<a id="mark-a-failed-operation" />
-
 ## 标记失败的操作
 
 要将操作标记为失败，请用 `'error'` 状态及说明失败原因的消息结束 span：
@@ -121,14 +109,28 @@ span.end({ status: 'error', message: 'The server rejected the payment.' });
 
 操作成功时可以省略状态。仅在需要明确标为成功时设置 `'ok'`。Expo Observe 仅在状态为 `'error'` 时发送消息。`withSpan` 的回调失败时会自动设置 `'error'` 状态和消息。
 
+<a id="spans-in-the-background" />
+
+## 后台的跨度
+
+应用进入后台时，Expo Observe 不会结束跨度。跨度会继续运行，持续时间也会包含后台运行时间。若要在应用进入后台时停止测量，请在 [`AppState`](https://reactnative.dev/docs/appstate) 监听器内自行结束跨度：
+
+```tsx
+import { AppState } from 'react-native';
+
+AppState.addEventListener('change', state => {
+  if (state === 'background') {
+    span.end({ status: 'error', message: 'canceled' });
+  }
+});
+```
+
 ## 命名规范
 
 - 使用小写且以点号分隔的名称，例如 `checkout`、`feed.load` 或 `photo.upload`。
 - 保持名称稳定。ID 和计数等会变化的值应放在属性中。
 - span 和事件的名称必须非空，长度不得超过 256 个字符，并避免以 `expo.` 开头，否则 Expo Observe 不会记录它。
 - span 名称、事件名称及属性中应避免包含个人身份信息（PII），Expo Observe 会将它们发送到设备之外。
-
-<a id="when-spans-are-sent" />
 
 ## span 的发送时间
 
@@ -142,8 +144,6 @@ span 与指标遵循同样的 [配置](/eas/observe/configuration/)：
 设备最多保留 2,000 个尚未发送的 span。保存新 span 且超过上限时，会删除最早的 span。自定义 span 和网络 span 共用此上限。
 
 配置 [自定义端点](/eas/observe/configuration/#custom-endpoint) 时，Expo Observe 会将 span 发送到 `<endpointUrl>/<project-id>/v1/traces`。
-
-<a id="view-traces" />
 
 ## 查看跟踪记录
 

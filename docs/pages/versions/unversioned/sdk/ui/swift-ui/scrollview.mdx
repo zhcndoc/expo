@@ -55,7 +55,11 @@ export default function ScrollViewVerticalExample() {
 
 ### 水平滚动视图
 
-使用 `axes` 属性进行水平滚动。
+使用 `axes="horizontal"` 实现横向滚动。将 `scrollTargetBehavior('viewAligned')` 应用在 `ScrollView` 上，并在堆叠布局上使用 `scrollTargetLayout()`，这样滚动视图就会吸附到单项。
+
+`scrollTargetBehavior` 的 `limitBehavior` 选项控制滑动后滚动视图可以移动的距离。使用 `'alwaysByOne'` 将目标限制为相邻项，或用 `'never'` 允许跳过更多项。在 iOS 17 和 tvOS 17 上，`'alwaysByOne'` 和 `'alwaysByFew'` 会回退到 `'always'`。
+
+> **info** 两种修饰符从 iOS 17 和 tvOS 17 起可用，在更早的版本中不起作用。
 
 <ComponentExample
   title="ScrollViewHorizontalExample.tsx"
@@ -73,13 +77,21 @@ import {
 import {
   frame,
   foregroundStyle,
+  scrollTargetBehavior,
+  scrollTargetLayout,
 } from '@expo/ui/swift-ui/modifiers';
 
 export default function ScrollViewHorizontalExample() {
   return (
     <Host style={{ flex: 1 }}>
-      <ScrollView axes="horizontal">
-        <HStack spacing={8}>
+      <ScrollView
+        axes="horizontal"
+        modifiers={[
+          scrollTargetBehavior('viewAligned', {
+            limitBehavior: 'alwaysByOne',
+          }),
+        ]}>
+        <HStack spacing={8} modifiers={[scrollTargetLayout()]}>
           {Array.from({ length: 20 }, (_, i) => (
             <RoundedRectangle
               key={i}

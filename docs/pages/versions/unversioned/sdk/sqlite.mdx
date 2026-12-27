@@ -24,11 +24,11 @@ import { Step } from '~/ui/components/Step';
 
 <APIInstallSection />
 
-<a id="agent-skill" />
-
 ### 智能体技能
 
 <AgentSkillSection />
+
+<a id="configuration-in-app-config" />
 
 ## 在应用配置中进行配置
 
@@ -67,24 +67,25 @@ import { Step } from '~/ui/components/Step';
   properties={[
     {
       name: 'customBuildFlags',
-      description: '传递给 SQLite 构建过程的自定义构建标志。',
+      description:
+        'Custom build flags to be passed to the SQLite build process. On iOS with Swift Package Manager, only `-D` and `-U` flags are supported, in the form `-DNAME`, `-DNAME=VALUE`, or `-UNAME`, where `VALUE` is a decimal integer or a C identifier. Other flags are ignored with a warning.',
     },
     {
       name: 'enableFTS',
       description:
-        '是否启用 [FTS3、FTS4](https://www.sqlite.org/fts3.html) 和 [FTS5](https://www.sqlite.org/fts5.html) 扩展。',
+        'Whether to enable the [FTS3, FTS4](https://www.sqlite.org/fts3.html) and [FTS5](https://www.sqlite.org/fts5.html) extensions.',
       default: 'true',
     },
     {
       name: 'useSQLCipher',
       description:
-        '使用 [SQLCipher](https://www.zetetic.net/sqlcipher/) 的实现，而不是默认的 SQLite。',
+        'Use the [SQLCipher](https://www.zetetic.net/sqlcipher/) implementations rather than the default SQLite.',
       default: 'false',
     },
     {
       name: 'withSQLiteVecExtension',
       description:
-        '将 [sqlite-vec](https://github.com/asg017/sqlite-vec) 扩展包含到 [`bundledExtensions`](#sqlitebundledextensions) 中。',
+        'Include the [sqlite-vec](https://github.com/asg017/sqlite-vec) extension to [`bundledExtensions`](#sqlitebundledextensions).',
       default: 'false',
     },
   ]}
@@ -120,8 +121,6 @@ import { Step } from '~/ui/components/Step';
 }
 ```
 
-<a id="use-a-custom-webassembly-build" />
-
 ### 使用自定义 WebAssembly 构建
 
 `enableFTS` 等配置插件属性仅适用于 Android 和 iOS。在 Web 上，`expo-sqlite` 使用不含全文搜索（FTS）的 SQLite 预构建 WebAssembly。要为 Web 启用 FTS 或其他编译选项，请使用 [Emscripten](https://emscripten.org/) 从 [`expo/wa-sqlite`](https://github.com/expo/wa-sqlite) 构建自己的 WebAssembly 文件：
@@ -152,17 +151,17 @@ if (process.env.EXPO_OS === 'web') {
 
 从 `expo-sqlite` 导入模块。
 
-```js 从 expo-sqlite 导入模块
+```js Import the module from expo-sqlite
 import * as SQLite from 'expo-sqlite';
 ```
 
 ### 基本 CRUD 操作
 
-```js 基本 CRUD 操作
+```js Basic CRUD operations
 const db = await SQLite.openDatabaseAsync('databaseName');
 
-// `execAsync()` 适用于需要一次性执行的批量查询。
-// 注意 `execAsync()` 不会转义参数，可能导致 SQL 注入。
+// `execAsync()` is useful for bulk queries when you want to execute altogether.
+// Note that `execAsync()` does not escape parameters and may lead to SQL injection.
 await db.execAsync(`
 PRAGMA journal_mode = WAL;
 CREATE TABLE IF NOT EXISTS test (id INTEGER PRIMARY KEY NOT NULL, value TEXT NOT NULL, intValue INTEGER);
@@ -171,28 +170,30 @@ INSERT INTO test (value, intValue) VALUES ('test2', 456);
 INSERT INTO test (value, intValue) VALUES ('test3', 789);
 `);
 
-// `runAsync()` 适用于执行一些写操作。
+// `runAsync()` is useful when you want to execute some write operations.
 const result = await db.runAsync('INSERT INTO test (value, intValue) VALUES (?, ?)', 'aaa', 100);
 console.log(result.lastInsertRowId, result.changes);
-await db.runAsync('UPDATE test SET intValue = ? WHERE value = ?', 999, 'aaa'); // 从可变参数中绑定无名参数
-await db.runAsync('UPDATE test SET intValue = ? WHERE value = ?', [999, 'aaa']); // 从数组中绑定无名参数
-await db.runAsync('DELETE FROM test WHERE value = $value', { $value: 'aaa' }); // 从对象中绑定命名参数
+await db.runAsync('UPDATE test SET intValue = ? WHERE value = ?', 999, 'aaa'); // Binding unnamed parameters from variadic arguments
+await db.runAsync('UPDATE test SET intValue = ? WHERE value = ?', [999, 'aaa']); // Binding unnamed parameters from array
+await db.runAsync('DELETE FROM test WHERE value = $value', { $value: 'aaa' }); // Binding named parameters from object
 
-// `getFirstAsync()` 适用于从数据库中获取单行结果。
+// `getFirstAsync()` is useful when you want to get a single row from the database.
 const firstRow = await db.getFirstAsync('SELECT * FROM test');
 console.log(firstRow.id, firstRow.value, firstRow.intValue);
 
-// `getAllAsync()` 适用于将所有结果作为对象数组获取。
+// `getAllAsync()` is useful when you want to get all results as an array of objects.
 const allRows = await db.getAllAsync('SELECT * FROM test');
 for (const row of allRows) {
   console.log(row.id, row.value, row.intValue);
 }
 
-// `getEachAsync()` 适用于遍历 SQLite 查询游标。
+// `getEachAsync()` is useful when you want to iterate SQLite query cursor.
 for await (const row of db.getEachAsync('SELECT * FROM test')) {
   console.log(row.id, row.value, row.intValue);
 }
 ```
+
+<a id="prepared-statements" />
 
 ### 预编译语句
 
@@ -200,7 +201,7 @@ for await (const row of db.getEachAsync('SELECT * FROM test')) {
 
 > **注意：** 记得在使用完语句后调用 [`finalizeAsync()`](#finalizeasync) 或 [`finalizeSync()`](#finalizesync) 方法来释放预编译语句。推荐使用 `try-finally` 代码块，以确保预编译语句会被最终释放。
 
-```ts 预编译语句
+```ts Prepared statements
 const statement = await db.prepareAsync(
   'INSERT INTO test (value, intValue) VALUES ($value, $intValue)'
 );
@@ -223,23 +224,23 @@ try {
     $intValue: 100,
   });
 
-  // `getFirstAsync()` 适用于从数据库中获取单行结果。
+  // `getFirstAsync()` is useful when you want to get a single row from the database.
   const firstRow = await result.getFirstAsync();
   console.log(firstRow.id, firstRow.value, firstRow.intValue);
 
-  // 将 SQLite 查询游标重置到开头，以便下一次调用 `getAllAsync()`。
+  // Reset the SQLite query cursor to the beginning for the next `getAllAsync()` call.
   await result.resetAsync();
 
-  // `getAllAsync()` 适用于将所有结果作为对象数组获取。
+  // `getAllAsync()` is useful when you want to get all results as an array of objects.
   const allRows = await result.getAllAsync();
   for (const row of allRows) {
     console.log(row.value, row.intValue);
   }
 
-  // 将 SQLite 查询游标重置到开头，以便下一次 `for-await-of` 循环。
+  // Reset the SQLite query cursor to the beginning for the next `for-await-of` loop.
   await result.resetAsync();
 
-  // 结果对象本身也是一个异步可迭代对象。你可以在 `for-await-of` 循环中使用它来遍历 SQLite 查询游标。
+  // The result object is also an async iterable. You can use it in `for-await-of` loop to iterate SQLite query cursor.
   for await (const row of result) {
     console.log(row.value, row.intValue);
   }
@@ -252,7 +253,7 @@ try {
 
 为了方便并提升开发体验，`expo-sqlite` 通过 `db.sql` 属性提供了受 Bun 启发的标签模板字面量 API。该 API 会自动转义参数以防止 SQL 注入攻击，并根据查询类型提供自动类型推断。
 
-```ts 标签模板字面量 API
+```ts Tagged template literals API
 interface User {
   id: number;
   name: string;
@@ -264,33 +265,35 @@ const sql = db.sql;
 
 const age = 21;
 const users = await sql<User>`SELECT * FROM users WHERE age > ${age}`;
-// 类型：User[]
+// Type: User[]
 console.log(users[0].name);
 
-// 可变查询（如 INSERT/UPDATE/DELETE）返回 SQLiteRunResult 元数据
+// Mutable queries like INSERT/UPDATE/DELETE return SQLiteRunResult metadata
 const result =
   (await sql`INSERT INTO users (name, age) VALUES (${'Alice'}, ${30})`) as SQLite.SQLiteRunResult;
 console.log(result.lastInsertRowId, result.changes);
 
-// 只获取第一行
+// Get first row only
 const user = await sql<User>`SELECT * FROM users WHERE id = ${1}`.first();
 if (user) {
   console.log(user.name);
 }
 
-// 遍历结果
+// Iterate over results
 for await (const user of sql<User>`SELECT * FROM users`.each()) {
   console.log(user.name);
 }
 
-// 同步 API
+// Synchronous API
 const syncUsers = sql<User>`SELECT * FROM users WHERE age > ${21}`.allSync();
 const syncUser = sql<User>`SELECT * FROM users WHERE id = ${1}`.firstSync();
 ```
 
+<a id="usesqlitecontext-hook" />
+
 ### `useSQLiteContext()` 钩子
 
-```tsx useSQLiteContext() 钩子
+```tsx useSQLiteContext() hook
 import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
@@ -320,7 +323,7 @@ export function Header() {
   }, []);
   return (
     <View style={styles.headerContainer}>
-      <Text style={styles.headerText}>SQLite 版本：{version}</Text>
+      <Text style={styles.headerText}>SQLite version: {version}</Text>
     </View>
   );
 }
@@ -369,14 +372,14 @@ CREATE TABLE todos (id INTEGER PRIMARY KEY NOT NULL, value TEXT NOT NULL, intVal
     await db.runAsync('INSERT INTO todos (value, intValue) VALUES (?, ?)', 'world', 2);
     currentDbVersion = 1;
   }
-  // 如果 (currentDbVersion === 1) {
-  //   添加更多迁移
+  // if (currentDbVersion === 1) {
+  //   Add more migrations
   // }
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
 }
 
 const styles = StyleSheet.create({
-  // 你的样式...
+  // Your styles...
 });
 ```
 
@@ -384,7 +387,7 @@ const styles = StyleSheet.create({
 
 与 [`useSQLiteContext()`](#usesqlitecontext-hook) 钩子一样，您也可以将 [`SQLiteProvider`](#sqlitesqliteprovider) 与 [`React.Suspense`](https://react.dev/reference/react/Suspense) 集成，以便在数据库准备就绪之前显示回退组件。要启用此集成，请将 `useSuspense` 属性传递给 `SQLiteProvider` 组件。
 
-```tsx 带有 React.Suspense 的 useSQLiteContext() 钩子
+```tsx useSQLiteContext() hook with React.Suspense
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { Suspense } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
@@ -405,7 +408,7 @@ export default function App() {
 
 ### 在异步事务中执行查询
 
-```js 在异步事务中执行查询
+```js Executing queries within an async transaction
 const db = await SQLite.openDatabaseAsync('databaseName');
 
 await db.withTransactionAsync(async () => {
@@ -447,7 +450,7 @@ Promise.all([
 
 ### 执行 PRAGMA 查询
 
-```js 执行 PRAGMA 查询
+```js Executing PRAGMA queries
 const db = await SQLite.openDatabaseAsync('databaseName');
 await db.execAsync('PRAGMA journal_mode = WAL');
 await db.execAsync('PRAGMA foreign_keys = ON');
@@ -455,11 +458,13 @@ await db.execAsync('PRAGMA foreign_keys = ON');
 
 > **信息** **提示：** 在创建新数据库时启用 [WAL 日志模式](https://www.sqlite.org/wal.html)，通常可以提升性能。
 
+<a id="import-an-existing-database" />
+
 ### 导入现有数据库
 
 要使用已有的 **.db** 文件打开一个新的 SQLite 数据库，可以将 [`SQLiteProvider`](#sqlitesqliteprovider) 与 [`assetSource`](#assetsource) 一起使用。
 
-```tsx 使用现有数据库的 useSQLiteContext()
+```tsx useSQLiteContext() with existing database
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { View, Text, StyleSheet } from 'react-native';
 
@@ -502,7 +507,7 @@ export default function App() {
 
 使用 [`expo-file-system`](filesystem/) 库中的 [`Paths.appleSharedContainers`](filesystem/#applesharedcontainers) 来获取共享容器的路径：
 
-```tsx 在 iOS 上为 SQLite 数据库使用共享容器
+```tsx Using Shared Container for SQLite Database on iOS
 import { SQLiteProvider, defaultDatabaseDirectory } from 'expo-sqlite';
 import { Paths } from 'expo-file-system';
 import { useMemo } from 'react';
@@ -512,7 +517,7 @@ export default function App() {
   const dbDirectory = useMemo(() => {
     if (Platform.OS === 'ios') {
       return Object.values(Paths.appleSharedContainers)?.[0]?.uri;
-      // 或使用 `Paths.appleSharedContainers['group.com.myapp']?.uri` 来选择特定容器
+      // or `Paths.appleSharedContainers['group.com.myapp']?.uri` to choose specific container
     }
     return defaultDatabaseDirectory;
   }, []);
@@ -534,7 +539,7 @@ export default function App() {
 
 使用 [`Uint8Array`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array) 向数据库传递二进制数据：
 
-```ts 传递二进制数据
+```ts Passing binary data
 await db.execAsync(`
 DROP TABLE IF EXISTS blobs;
 CREATE TABLE IF NOT EXISTS blobs (id INTEGER PRIMARY KEY NOT NULL, data BLOB);
@@ -564,8 +569,8 @@ expect(row.data).toEqual(blob);
 
 [`Storage`](#sqlitestorage) 提供与 `@react-native-async-storage/async-storage` 相同的 API：
 
-```ts 使用存储
-// 存储 API 是默认导出，你可以将其命名为 Storage、AsyncStorage 或任何你喜欢的名称。
+```ts Using the Store
+// The storage API is the default export, you can call it Storage, AsyncStorage, or whatever you prefer.
 import Storage from 'expo-sqlite/kv-store';
 
 await Storage.setItem('key', JSON.stringify({ entity: 'value' }));
@@ -576,8 +581,8 @@ console.log(entity); // { entity: 'value' }
 
 使用 `expo-sqlite/kv-store` 的一个主要优势是它还提供同步 API，使用起来更方便:
 
-```ts 使用带同步 API 的存储
-// 存储 API 是默认导出，你可以将其命名为 Storage、AsyncStorage 或任何你喜欢的名称。
+```ts Using the Store with synchronous APIs
+// The storage API is the default export, you can call it Storage, AsyncStorage, or whatever you prefer.
 import Storage from 'expo-sqlite/kv-store';
 
 Storage.setItemSync('key', 'value');
@@ -597,7 +602,7 @@ const value = Storage.getItemSync('key');
 
 > **注意：** `import 'expo-sqlite/localStorage/install';` 在 web 上不会产生任何效果，并且会被排除在生产环境的 JS 包之外。
 
-```ts 安装 globalThis.localStorage
+```ts Install globalThis.localStorage
 import 'expo-sqlite/localStorage/install';
 
 globalThis.localStorage.setItem('key', 'value');
@@ -620,7 +625,7 @@ SQL 注入是一类漏洞，攻击者会诱使你的应用将用户输入当作 
 
 ### Knex.js
 
-[Knex.js](https://knexjs.org/) 是一个 SQL 查询构建器，它“灵活、可移植，而且使用起来很有趣！”([`expo-sqlite` 集成指南](https://github.com/expo/knex-expo-sqlite-dialect))
+[Knex.js](https://knexjs.org/) 是一个 SQL 查询构建器，它[灵活、可移植，易于使用](https://github.com/knex/knex)。 ([`expo-sqlite` 集成指南](https://github.com/expo/knex-expo-sqlite-dialect))
 
 查看 [`expo-sqlite` 集成指南](https://github.com/expo/knex-expo-sqlite-dialect) 以了解更多详情。
 
@@ -632,7 +637,7 @@ SQL 注入是一类漏洞，攻击者会诱使你的应用将用户输入当作 
 
 在你打开数据库之后，需要使用 `PRAGMA key = 'password'` 语句为数据库设置密码。
 
-```ts 给数据库添加密码
+```ts Add a password to the database
 const db = await SQLite.openDatabaseAsync('databaseName');
 await db.execAsync(`PRAGMA key = 'password'`);
 ```

@@ -1,0 +1,426 @@
+---
+title: 用户反馈
+sidebar_title: 用户反馈
+description: 使用 Observe.reportFeedback 收集用户反馈，并在 Expo Observe 中查看。
+isPreview: true
+---
+
+import { Collapsible } from '~/ui/components/Collapsible';
+import { ConfigReactNative } from '~/ui/components/ConfigSection';
+import { FileTree } from '~/ui/components/FileTree';
+import { Terminal } from '~/ui/components/Snippet';
+
+> **important** Expo Observe 的用户反馈功能处于[预览阶段](/more/release-statuses/#preview)，需要 `expo-observe` 58.1.0 或更高版本。
+
+在 Android 和 iOS 上，可通过 `Observe.reportFeedback` 收集反馈。这是一个无需界面的 API，可在自己的表单中调用。API 会将每次提交作为 `expo.feedback` 事件发送，可在 [**Observe > Feedback**](https://expo.dev/accounts/[account]/projects/[project]/observe/feedback) 中查看报告。
+
+<a id="report-feedback" />
+
+## 提交反馈
+
+调用 `Observe.reportFeedback` 时传入 `id`，并传入 `message`、`rating` 中的至少一项：
+
+```tsx
+import { Observe } from 'expo-observe';
+
+Observe.reportFeedback({
+  id: 'checkout',
+  message: 'The pay button is hard to find.',
+  rating: 6,
+  attributes: { cartSize: 3 },
+});
+```
+
+| 字段 | 说明 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id` | 应用收集反馈的位置，例如 `checkout`。多份报告可以使用同一个 `id`，以 `expo.feedback.id` 发送。 |
+| `message` | 用户填写的文本，会作为事件正文发送。`expo-observe` 会截断超过 4096 个字符的文本。 |
+| `rating` | 介于 `scale.min` 和 `scale.max` 之间的整数，以 `expo.feedback.rating` 发送。 |
+| `scale` | 界面允许的最低与最高评分，是 0 到 10 之间的整数，例如 `{ min: 1, max: 5 }`。默认值为 `{ min: 0, max: 10 }`，分别以 `expo.feedback.scale.min` 和 `expo.feedback.scale.max` 发送。 |
+| `attributes` | 附加上下文，适用与 [`logEvent` 属性](/eas/observe/events/#attach-attributes)相同的规则。如果事件中属性总数超过 128，`expo-observe` 会优先保留 `expo.*` 属性。 |
+
+控制台按评分范围对评分分组。请将 `scale` 设为与你的界面一致，并将用户所选值作为 `rating` 发送。
+
+<a id="sampling-and-configuration" />
+
+## 采样与配置
+
+每个安装实例都会发送反馈。[`sampleRate` 和 `errorSampleRate`](/eas/observe/configuration/#sampling) 不影响反馈，因此即使其他事件经过采样，你也会收到全部反馈。
+
+其他选项对反馈的作用与对其他事件相同：
+
+- 如需停止发送反馈，请将 `expo.feedback` 加入 [`ignoredEvents`](/eas/observe/configuration/#ignore-metrics-and-events)。
+- 当 `dispatchingEnabled` 为 `false` 时，`expo-observe` 会丢弃反馈，不发出警告，也不会保留反馈供稍后发送。
+- 在调试构建中，只有 `dispatchInDebug` 为 `true` 时，`expo-observe` 才会发送反馈。
+
+<a id="feedback-ui-examples" />
+
+## 反馈界面示例
+
+<Collapsible summary="使用 Expo Router 构建反馈页面">
+
+此示例添加了一个悬浮按钮，用于在表单面板中打开反馈页面。每份报告都包含来源页面的路由模式，例如 `/(tabs)/sessions/[sessionId]`。因此，无需收集路由参数值便可知道用户在哪里打开了表单。
+
+<FileTree
+  files={[
+    ['src/app/_layout.tsx', 'Registers the feedback sheet'],
+    ['src/app/feedback.tsx', 'Feedback form'],
+    ['src/components/FeedbackButton.tsx', 'Floating button'],
+  ]}
+/>
+
+将反馈页面注册为表单面板，并在根 `Stack` 组件旁渲染按钮：
+
+```tsx src/app/_layout.tsx
+import { Stack } from 'expo-router';
+
+import { FeedbackButton } from '@/components/FeedbackButton';
+
+export default function RootLayout() {
+  return (
+    <>
+      <Stack>
+        <Stack.Screen name="feedback" options={{ presentation: 'formSheet', title: 'Feedback' }} />
+      </Stack>
+      <FeedbackButton />
+    </>
+  );
+}
+```
+
+按钮通过 `useSegments()` 读取路由模式。由于反馈页面上的 `usePathname()` 和 `useSegments()` 返回的是反馈页面自己的路由，按钮会把来源页面的路由模式放入 `from` 参数，再传给反馈页面：
+
+```tsx src/components/FeedbackButton.tsx
+import { useRouter, useSegments } from 'expo-router';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+export function FeedbackButton() {
+  const router = useRouter();
+  const segments = useSegments();
+  const insets = useSafeAreaInsets();
+
+  if (segments[0] === 'feedback') {
+    return null;
+  }
+
+  const from = `/${segments.join('/')}`;
+
+  return (
+    <Pressable
+      style={[styles.button, { bottom: insets.bottom + 16 }]}
+      onPress={() => router.push({ pathname: '/feedback', params: { from } })}>
+      <Text style={styles.label}>Feedback</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    position: 'absolute',
+    right: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: '#000',
+  },
+  label: { color: '#fff', fontWeight: '600' },
+});
+```
+
+反馈页面通过 `useLocalSearchParams()` 读取 `from`，校验输入后发送报告。
+
+```tsx src/app/feedback.tsx
+import { Observe } from 'expo-observe';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Button, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+const RATINGS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+export default function FeedbackScreen() {
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const router = useRouter();
+  const [message, setMessage] = useState('');
+  const [rating, setRating] = useState<number>();
+  const [error, setError] = useState<string>();
+
+  function send() {
+    const text = message.trim();
+    if (!text && rating === undefined) {
+      setError('Add a message or a rating.');
+      return;
+    }
+    Observe.reportFeedback({
+      id: 'feedback-button',
+      message: text || undefined,
+      rating,
+      attributes: { route: from ?? 'unknown' },
+    });
+    router.back();
+  }
+
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.container}>
+      <View style={styles.ratings}>
+        {RATINGS.map(value => (
+          <Pressable
+            key={value}
+            onPress={() => {
+              setRating(value);
+              setError(undefined);
+            }}
+            style={[styles.rating, rating === value && styles.selected]}>
+            <Text style={rating === value && styles.selectedText}>{value}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <TextInput
+        multiline
+        placeholder="Tell us what you think"
+        value={message}
+        onChangeText={text => {
+          setMessage(text);
+          setError(undefined);
+        }}
+        style={styles.input}
+      />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Button title="Send" onPress={send} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 16, gap: 12 },
+  ratings: { flexDirection: 'row', gap: 4 },
+  rating: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#ccc',
+  },
+  selected: { backgroundColor: '#000', borderColor: '#000' },
+  selectedText: { color: '#fff' },
+  input: {
+    minHeight: 120,
+    textAlignVertical: 'top',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    padding: 8,
+  },
+  error: { color: '#c00' },
+});
+```
+
+</Collapsible>
+
+<Collapsible summary="使用 React Navigation 构建反馈页面">
+
+使用 React Navigation 时，请将当前屏幕的路由名称纳入报告。
+
+<FileTree files={[['App.tsx', 'Root stack and floating button']]} />
+
+```tsx App.tsx
+import { createNavigationContainerRef } from '@react-navigation/native';
+import { ObserveNavigationContainer } from 'expo-observe/integrations/react-navigation';
+import { Pressable, Text } from 'react-native';
+
+import { RootStack } from './navigation';
+
+type RootStackParamList = {
+  Home: undefined;
+  Feedback: { from?: string };
+};
+
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+export default function App() {
+  function openFeedback() {
+    if (!navigationRef.isReady()) return;
+    const from = navigationRef.getCurrentRoute()?.name;
+    navigationRef.navigate('Feedback', { from });
+  }
+
+  return (
+    <ObserveNavigationContainer ref={navigationRef}>
+      <RootStack />
+      <Pressable onPress={openFeedback} style={{ position: 'absolute', right: 16, bottom: 48 }}>
+        <Text>Feedback</Text>
+      </Pressable>
+    </ObserveNavigationContainer>
+  );
+}
+```
+
+在堆栈中注册 `Feedback` 屏幕，并配置 `presentation: 'formSheet'`。在该屏幕内，通过 `useRoute().params` 读取 `from`，并采用与 [Expo Router 示例](#feedback-screen-with-expo-router)相同的表单。关闭屏幕时，调用 `navigation.goBack()` 即可替代 `router.back()`。
+
+</Collapsible>
+
+<Collapsible summary="点赞或点踩">
+
+此示例只有一道是非题，评分范围为 0 到 1。点踩会发送评分 0，点赞会发送评分 1。
+
+<FileTree files={[['src/components/ThumbsFeedback.tsx', 'Thumbs up and down buttons']]} />
+
+```tsx src/components/ThumbsFeedback.tsx
+import { Observe } from 'expo-observe';
+import { Button, View } from 'react-native';
+
+export function ThumbsFeedback() {
+  function send(rating: number) {
+    Observe.reportFeedback({ id: 'article-helpful', rating, scale: { min: 0, max: 1 } });
+  }
+
+  return (
+    <View style={{ flexDirection: 'row', gap: 12 }}>
+      <Button title="Thumbs down" onPress={() => send(0)} />
+      <Button title="Thumbs up" onPress={() => send(1)} />
+    </View>
+  );
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="五星评分">
+
+此示例显示五颗星。评分范围为 1 到 5，评分值为所选的星数。
+
+<FileTree files={[['src/components/StarFeedback.tsx', 'Five-star rating buttons']]} />
+
+```tsx src/components/StarFeedback.tsx
+import { Observe } from 'expo-observe';
+import { Pressable, Text, View } from 'react-native';
+
+const STARS = [1, 2, 3, 4, 5];
+
+export function StarFeedback() {
+  function send(stars: number) {
+    Observe.reportFeedback({ id: 'order-rating', rating: stars, scale: { min: 1, max: 5 } });
+  }
+
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {STARS.map(stars => (
+        <Pressable key={stars} accessibilityLabel={`${stars} stars`} onPress={() => send(stars)}>
+          <Text style={{ fontSize: 32 }}>★</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+```
+
+</Collapsible>
+
+<a id="view-feedback" />
+
+## 查看反馈
+
+控制台的 [**Observe > Feedback**](https://expo.dev/accounts/[account]/projects/[project]/observe/feedback) 页按 `id` 列出反馈。你可以查看每个 `id` 的用户评分。
+
+选择一个 `id` 可查看汇总数据、评分分布和报告。选择一份报告可查看完整消息、评分、设备与应用详情。也可在单独的页面中打开报告。
+
+每份报告的初始状态为 **New**。可以标为 **Reviewed** 或 **Done** 并添加备注。
+
+从命令行查看：
+
+<Terminal
+  cmd={[
+    '# List feedback IDs with report counts and average ratings',
+    '$ eas observe:feedback',
+    '',
+    '# List the reports of one feedback ID',
+    '$ eas observe:feedback checkout',
+    '',
+    '# Show one report with its full message and attributes',
+    '$ eas observe:feedback:view <report-id>',
+    '',
+    '# Mark a report as done, with notes',
+    '$ eas observe:feedback:set-status <report-id> done --notes "Fixed in 1.2.0"',
+  ]}
+/>
+
+运行 `eas observe:feedback --help` 可查看全部筛选选项，例如 `--status`、`--rating` 和 `--attribute`。其他 `eas observe` 命令请参阅[使用 EAS CLI 查询](/eas/observe/eas-cli/)。
+
+<a id="privacy" />
+
+## 隐私
+
+用户输入的自由文本可能含有姓名、电子邮件地址或电话号码等个人数据。与其他记录一样，Expo Observe 会在 90 天后删除反馈。详见[数据保留](/eas/observe/reference/metrics/#data-retention)。
+
+收集反馈前：
+
+- 告知用户你收集哪些数据以及如何使用。
+- 在 Google Play 的数据安全表单和 App Store 隐私详情中声明数据。详见[应用商店隐私声明](/eas/observe/reference/store-privacy-declarations/)。
+- 在 iOS 上，请在应用的隐私清单中声明数据。详见[隐私清单条目](#privacy-manifest-entry)。
+
+<a id="privacy-manifest-entry" />
+
+### 隐私清单条目
+
+`expo-observe` 附带的隐私清单未声明反馈，因为适用的数据类型和数据关联取决于你的应用。请在应用的[隐私清单](/guides/apple-privacy/)中添加以下条目：
+
+- `NSPrivacyCollectedDataType`：使用 `NSPrivacyCollectedDataTypeOtherUserContent`。只有表单收集的是客户支持请求时，才使用 `NSPrivacyCollectedDataTypeCustomerSupport`。
+- `NSPrivacyCollectedDataTypeLinked`：如果发送反馈时同时发送用户 ID 或其他账户信息，例如通过 `attributes` 或 `Observe.setGlobalAttributes` 添加的值，请设置为 `true`。否则设置为 `false`。
+- `NSPrivacyCollectedDataTypePurposes`：选择符合实际反馈用途的选项。Apple 的 **Analytics** 用途包括评估产品功能，**App Functionality** 用途包括客户支持。
+
+你可以在[应用配置](/workflow/configuration/)中通过 `ios.privacyManifests` 字段添加该条目：
+
+```json app.json
+{
+  "expo": {
+    "ios": {
+      "privacyManifests": {
+        "NSPrivacyCollectedDataTypes": [
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeOtherUserContent",
+            "NSPrivacyCollectedDataTypeLinked": false,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAnalytics"]
+          }
+        ]
+      }
+    }
+  }
+}
+```
+
+<ConfigReactNative>
+
+将同一条目添加到应用目标的 **PrivacyInfo.xcprivacy** 文件中的 `NSPrivacyCollectedDataTypes` 数组：
+
+```xml PrivacyInfo.xcprivacy
+<key>NSPrivacyCollectedDataTypes</key>
+<array>
+  <dict>
+    <key>NSPrivacyCollectedDataType</key>
+    <string>NSPrivacyCollectedDataTypeOtherUserContent</string>
+    <key>NSPrivacyCollectedDataTypeLinked</key>
+    <false/>
+    <key>NSPrivacyCollectedDataTypeTracking</key>
+    <false/>
+    <key>NSPrivacyCollectedDataTypePurposes</key>
+    <array>
+      <string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+    </array>
+  </dict>
+</array>
+```
+
+</ConfigReactNative>
+
+提交隐私清单后，仍须在 App Store Connect 中填写相关内容。还要在 [App Store 隐私详情](/eas/observe/reference/store-privacy-declarations/#app-store-privacy-details)中添加 **Other User Content**。
+
+数据满足 Apple 可选披露的全部条件时，可以省略。请参阅 [Apple 的应用隐私详情](https://developer.apple.com/app-store/app-privacy-details/)中的 **Optional disclosure**。如果反馈符合全部条件，则可省略该条目。
+
+在 iOS 开发构建中，如果应用的隐私清单缺少 `NSPrivacyCollectedDataTypeOtherUserContent` 或 `NSPrivacyCollectedDataTypeCustomerSupport` 条目，`reportFeedback` 会发出一次警告。此警告不会阻止报告提交。生产构建不检查隐私清单。

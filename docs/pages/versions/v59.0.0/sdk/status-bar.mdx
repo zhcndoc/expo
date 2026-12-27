@@ -1,0 +1,159 @@
+---
+id: statusbar
+title: 状态栏
+description: 一个提供与 React Native StatusBar API 相同接口的库，但默认值略有不同，以便在 Expo 环境中更好地工作。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-status-bar'
+packageName: 'expo-status-bar'
+iconUrl: '/static/images/packages/expo-status-bar.png'
+platforms: ['android', 'ios', 'tvos', 'web', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import {
+  ConfigReactNative,
+  ConfigPluginExample,
+  ConfigPluginProperties,
+} from '~/ui/components/ConfigSection';
+import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
+import { SnackInline } from '~/ui/components/Snippet';
+
+`expo-status-bar` 为你提供了一个组件和命令式接口，用于控制应用状态栏，更改其文字颜色、隐藏它，并对这些更改应用动画。你能够使用 `StatusBar` 组件实现的具体功能取决于你所使用的平台。
+
+> **tvOS 和 web 支持**
+>
+> 对于 **tvOS**，`expo-status-bar` 的代码可以编译并运行，但不会显示状态栏。
+>
+> 对于 **web**，没有可用的 API 来控制操作系统的状态栏，因此 `expo-status-bar` 不会执行任何操作，也不会抛出错误。
+
+<ContentSpotlight videoId="_ogZuukmZa8" />
+
+## 安装
+
+<APIInstallSection />
+
+## 在 app config 中配置
+
+如果你在项目中使用 config plugins（[Continuous Native Generation (CNG)](/workflow/continuous-native-generation/)），可以使用 `expo-status-bar` 内置的 [config plugin](/config-plugins/introduction/) 进行配置。该插件允许你配置一些无法在运行时设置、并且需要重新构建应用二进制文件才会生效的属性。如果你的应用**没有**使用 CNG，那么你需要手动配置该库。
+
+<ConfigPluginExample>
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-status-bar",
+        {
+          "hidden": false,
+          "style": "dark"
+        }
+      ]
+    ]
+  }
+}
+```
+
+</ConfigPluginExample>
+
+<ConfigPluginProperties
+  properties={[
+    {
+      name: 'hidden',
+      description:
+        '确定状态栏是否在启动时隐藏。接受 `true` 和 `false` 作为值。',
+      default: 'undefined',
+    },
+    {
+      name: 'style',
+      description:
+        '确定状态栏启动时使用的样式。接受 `light` 和 `dark` 作为值。',
+      default: 'undefined',
+    },
+  ]}
+/>
+
+<ConfigReactNative>
+
+如果你没有使用 Continuous Native Generation ([CNG](/workflow/continuous-native-generation/))，或者你是手动使用原生项目，那么你需要将以下配置添加到你的原生项目中：
+
+- 要在 **Android** 上隐藏状态栏，请将 `expoStatusBarHidden` 添加到 **android/app/src/main/res/values/styles.xml**：
+
+  ```xml
+  <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <!-- ... -->
+    <item name="expoStatusBarHidden">true</item>
+  </style>
+  ```
+
+- 要在 **iOS** 上隐藏状态栏，请在你的 **ios/&lt;project&gt;/Info.plist** 中设置以下键：
+
+  ```xml
+  <key>UIStatusBarHidden</key>
+  <true/>
+  ```
+
+</ConfigReactNative>
+
+## 使用
+
+<SnackInline dependencies={["expo-status-bar"]}>
+
+```jsx collapseHeight=310
+import { StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+
+export default function App() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.text}>请注意状态栏文字是浅色的！</Text>
+      <StatusBar style="light" />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  text: {
+    color: '#fff',
+  },
+});
+```
+
+</SnackInline>
+
+### iPhone Duo 上的垂直状态栏
+
+> **important** 垂直状态栏 API 需要 iOS 27.1 或更高版本，且应用须使用 Xcode 27.1 或更高版本构建。在较早的构建和系统上，`useVerticalBarEdgeIOS` 返回 `null`，`verticalBarBehaviorIOS` 不生效。
+
+iPhone Duo 默认在内容旁边的垂直栏中显示状态栏。使用 `useVerticalBarEdgeIOS` 查找垂直栏所在的边，例如为自定义控件留出间距。它返回 `'leading'`、`'trailing'` 或 `null`。在没有垂直栏的设备和方向上，包括 iPhone Duo 的部分方向，返回 `null`。设备旋转或展开时会更新此值。
+
+```tsx
+import { useVerticalBarEdgeIOS } from 'expo-status-bar';
+
+export default function Screen() {
+  const verticalBarEdge = useVerticalBarEdgeIOS();
+  // 'leading' | 'trailing' | null
+}
+```
+
+要让状态栏及其他系统栏保持水平，请在已挂载的 `StatusBar` 上设置 `verticalBarBehaviorIOS="disabled"`。仅将其用于更适合水平状态栏的页面，例如全屏视频播放器。垂直栏禁用时，`useVerticalBarEdgeIOS` 报告的边保持不变。
+
+```tsx
+<StatusBar verticalBarBehaviorIOS="disabled" />
+```
+
+多个已挂载的 `StatusBar` 组件设置此属性时，以最后挂载者为准。
+
+## API
+
+```js
+import { StatusBar } from 'expo-status-bar';
+```
+
+<APISection packageName="expo-status-bar" apiName="StatusBar" />

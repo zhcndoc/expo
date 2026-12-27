@@ -83,6 +83,8 @@ metadata: goes here
 - `hasVideoLink`：对于包含视频教程链接的页面，是否在侧边栏中显示视频链接图标。默认为 `false`。
 - `cliVersion`：对于包含 CLI 徽标的页面，要显示的 CLI 版本。目前，此字段用于 EAS CLI 参考页面，并由 `pnpm eas-cli-sync` 自动填充。
 
+`isNew`、`isAlpha`、`isBeta` 和 `isPreview` 徽标也可用于侧栏分组。在 **constants/navigation.js** 中，将这些值作为 `makeSection` 的选项传入，例如 `makeSection('Section name', [...], { isBeta: true })`。
+
 ### 编辑代码
 
 文档使用 Next.js 和 TypeScript 编写。如果需要更改代码，请按照[在开发模式下本地运行](#to-run-locally-in-development-mode)部分中的步骤操作，然后打开另一个终端并以监听模式运行 TypeScript 编译器，它会监视代码更改并通知你错误。
@@ -168,6 +170,8 @@ This is some text that will be ignored by Vale.
 curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-environment/
 ```
 
+如果 `Accept` 请求头列出的类型均未受本站支持，例如只接受 `application/json`，Worker 会对页面请求返回 `406 Not Acceptable`。响应正文列出页面的 HTML 和 Markdown URL。如果请求方接受 JSON，正文会使用 JSON。未提供 `Accept` 请求头时，返回 HTML。
+
 ### 3. 通过 `_redirects` 提供同级 `.md` URL
 
 有些智能体习惯在 URL 后附加 `.md` 以获取 Markdown。`public/_redirects` 中的三条规则支持这种写法。
@@ -178,7 +182,9 @@ curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-en
 /*.md /:splat/index.md 200
 ```
 
-前两条规则会保留每个页面的规范 `index.md` 路径。第三条规则会将 `/<slug>.md` 重写为构建时实际写入的文件 `/<slug>/index.md`。这样，智能体就能通过 `.md` 后缀获取 Markdown 内容，这是 Markdown 文件的常见惯例。
+前两条规则保留各页面规范的 `index.md` 路径。第三条将 `/<slug>.md` 重写到构建实际生成的 `/<slug>/index.md`，让智能体可以通过常见的 `.md` 后缀获取 Markdown。当 `.md` URL 返回 404，而且其 HTML 路径在 `_redirects` 中有同源页面重定向时，`public/_worker.js` 会将该跳转映射到目标页面的 `.md` URL。如果构建仍生成被重定向隐藏的页面，例如跳转到较旧 SDK 的 `/versions/latest/` 页面，它的 `.md` URL 不会返回 404，因此需要为其添加显式的 `.md` 规则。
+
+Markdown 文件无法包含 `<link rel="canonical">` 标签，因此 Worker 为每个页面的 `Link: <canonical URL>; rel="canonical"` 副本发送 `.md` 响应头。它从 HTML 页面读取 URL，确保版本页面的 Markdown 与 HTML 指向同一个 `/versions/latest/` URL。没有对应 HTML 的 `.md` 文件，例如用于辅助升级的一对 Markdown 文件，不会获得规范 URL。搜索引擎由此可以识别出这些 Markdown 是原页面的副本。
 
 ### 4. HTML 中的发现提示
 
@@ -195,7 +201,7 @@ curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-en
 单个页面（例如，`/get-started/set-up-your-environment/`）可通过以下四种方式以 Markdown 格式访问：
 
 | 请求                                             | 提供方                         |
-| ------------------------------------------------ | ------------------------------ |
+| ------------------------------------------------ | ----------------------------- |
 | 在规范 URL 上使用 `Accept: text/markdown`        | `_worker.js`                   |
 | `/get-started/set-up-your-environment.md`        | `_redirects` 同级规则          |
 | `/get-started/set-up-your-environment/index.md`  | 静态资源（规范路径）           |
@@ -211,7 +217,7 @@ curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-en
 | ------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | `search_docs` | `query`，可选 `limit` | 搜索当前 SDK 版本的 Algolia 索引，为每条结果返回标题和路径。 | 是 |
 | `get_page_markdown` | 可选 `path`，可选 `section` | 返回页面的 Markdown。省略 `path` 时返回当前页面。提供 `section` 时，仅返回匹配标题下的内容和各自的上级标题。 | 是 |
-| `get_page_info` | 可选 `path` | 以 JSON 返回页面的 frontmatter 字段和标题，省略正文。 | 是 |
+| `get_page_info` | 可选的 `path` | 返回页面的前置元数据和标题，不包含正文。 | 是 |
 | `get_site_overview` | 无 | 返回 `/llms.txt`。 | 是 |
 | `list_sections` | 可选 `area`，可选 `section` | 省略输入时返回各个侧边栏区域及其分区名称。提供 `area` 时，返回该区域或其中某个分区的页面。 | 是 |
 | `read_skill` | `skill_name` | 返回 `/.well-known/agent-skills/index.json` 中所列技能的 `SKILL.md`。 | 是 |
@@ -219,9 +225,11 @@ curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-en
 | `navigate_page` | `path` | 在当前标签页打开文档页面。 | 否 |
 | `send_feedback` | `feedback`，可选 `path` | 向页脚反馈表单所用的端点发送页面反馈。智能体只会发送具体且可处理的反馈，例如错误、误导性信息或过时信息。 | 否 |
 
+`search_docs`、`get_page_info`、`list_sections` 和 `ask_docs` 声明 `outputSchema`，并返回符合该模式的对象，让智能体知道能向下一个工具传入哪些字段，例如 `path` 和 `headings[].text`。其他工具按 [Chrome 指南](https://developer.chrome.com/docs/ai/webmcp/imperative-api#output_schema_optional)中对范围较窄的读取、操作和导航工具的建议，返回文本而不声明 `outputSchema`。失败时，所有工具都返回 `{ "error": "<message>" }`，因为 Chrome 会将抛出的异常替换为 `OperationError: Tool execution failed.`。每个 `outputSchema` 都使用 MCP 客户端要求的根类型 `"type": "object"`，并把错误对象列为 `oneOf` 的一个分支，使按模式校验结果的智能体也能接受错误结果。
+
 接受 `path` 的工具支持以 `/` 开头的路径，或以 `https://docs.expo.dev` 开头的完整 URL。它们会在当前站点读取或打开该路径，因此相同的输入可在预览和本地开发环境中使用。发出请求或导航前会拒绝其他源。
 
-每次调用都会通过 `providers/Analytics.tsx` 中的 `reportWebMcpToolCall` 向 Google Analytics 发送 `webmcp_tool_call` 事件。该事件有三个参数，分别是 `webmcp_tool_name`、`webmcp_outcome`（`success`、`invalid_input`、`not_found`、`error` 或 `cancelled`）和 `webmcp_tool_page`（发起调用的页面路径）。`invalid_input` 表示输入未通过检查，例如 schema 或源检查。`not_found` 表示页面、标题、分区或技能不存在。`error` 表示请求失败等其他故障。事件不会包含搜索查询、反馈文字等工具输入，并遵循与其他分析事件相同的 Cookie 同意规则。
+每次调用都通过 `providers/Analytics.tsx` 中的 `reportWebMcpToolCall` 向 Google Analytics 发送 `webmcp_tool_call` 事件。事件携带 `webmcp_tool_name`、`webmcp_outcome`（`success`、`invalid_input`、`not_found`、`error` 或 `cancelled`）及 `webmcp_tool_page`，即调用开始时的页面路径。结果为 `not_found` 或 `error` 时，还会携带 `webmcp_error`，其中写入固定的原因代码（例如 `http_404`、`heading`、`skill`、`sidebar_section`、`http_500`、`feedback_rejected`、`kapa_timeout` 或 `kapa_error`）或抛出的错误名称（例如 `TypeError`）。`invalid_input` 表示输入未通过模式或工具校验，`not_found` 表示页面、标题、分组或技能不存在，`error` 表示其他故障，例如请求失败。事件不会包含搜索词或反馈文本等工具输入。它与其他分析事件遵循相同的 Cookie 同意规则。
 
 ## 搜索
 
@@ -278,112 +286,48 @@ curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-en
 
 ### 更新 API 参考文档
 
-API 参考文档由 TypeScript 源代码生成。
-
-本节介绍如何更新 Expo 包的文档。以下内容将以更新 `expo-constants` 中属性的 TypeDoc 定义为例。
-
-> 如需详细了解 TypeDoc/JSDoc 如何解析注释，请参阅 [**Doc comments in TypeDoc documentation**](https://typedoc.org/documents/Doc_Comments.html)。
-
 <a id="which-data-to-update-and-when"></a>
 
 #### 何时更新哪些数据
 
-`et generate-docs-api-data` 命令（别名 `et gdad`）读取当前检出分支中的软件包 **src** 目录，并为每个软件包在 **public/static/data** 下写入一个 JSON 文件。
+公开类型或 [TSDoc 注释](https://typedoc.org/documents/Doc_Comments.html)改变后，需要重新生成展示它的参考文档。没有参考文档使用该类型时，应更新软件包文档。即使 JSON 没有变化，也要检查说明和示例是否反映了行为变化。
 
-| 参考文档 | 数据目录 | 更新方式 |
-| ---------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 下一个 SDK（`unversioned`） | **public/static/data/unversioned** | 部署工作流从 `main` 部署时会重新生成数据，生成的文件不会提交。拉取请求预览使用已提交的文件。 |
-| 已发布的 SDK（例如 SDK 58） | **public/static/data/v58.0.0** | 工作流不会重新生成这些数据。只有拉取请求提交新的 JSON 文件时才会变更。 |
+1. 在 [pages](./pages/) 中找到页面的 `APISection`。将 `packageName` 字符串或数组中的名称逐个对应到 [`PACKAGES_MAPPING`](../tools/src/commands/GenerateDocsAPIData.ts) 的键。每个键对应一个生成的 JSON 文件。SDK 参考文档以外的页面也可使用这些数据，参见[类型生成参考](./pages/modules/type-generation-reference.mdx)。
+2. 查看映射到的源文件及其重新导出的类型。例如，[Expo](../packages/expo/src/Expo.ts) 会重新导出 `expo-modules-core` 的类型。只有映射键与软件包目录相同，且存在 `plugin/tsconfig.json` 时，`plugin/src/index.ts` 的命名导出才会出现在主入口中。
+3. 选择受影响的映射键。例如，[Accelerometer](./pages/versions/unversioned/sdk/accelerometer.mdx) 使用 `expo-accelerometer`。`-p` 也会精确匹配映射项中的值。选择 `expo-sensors` 等共享源目录会包含其所有页面。关于 Expo UI，请参阅[组件与修饰符检查清单](../packages/expo-ui/CONTRIBUTING.md#before-opening-a-pr)。
 
-请遵循以下规则。
+<a id="update-the-next-sdk-reference" />
 
-- 如果拉取请求修改了软件包的 TSDoc 注释或公开类型，请运行 `et gdad`，并在同一个拉取请求中提交 JSON 文件。文档团队只在 SDK 发布时重新生成所有软件包的数据。
-- 文档网站只从 `main` 部署。仅提交到 `sdk-NN` 分支的 JSON 文件不会出现在网站上。
-- `--sdk` 选项选择输出目录，源代码始终来自当前检出的分支。
-- MDX 页面也按此方式组织。下一个 SDK 的页面在 **pages/versions/unversioned** 下编辑，已发布 SDK 的页面在 **pages/versions/vNN.0.0** 下编辑。
+#### 更新下一版 SDK 参考文档
 
-#### 先决条件
+[设置 Expotools](../CONTRIBUTING.md#set-up-for-development)，并在仓库根目录运行 `et generate-docs-api-data -p <key>`。此示例在修改 [Constants.types.ts](../packages/expo-constants/src/Constants.types.ts) 中 `expoConfig` 的注释后，使用了 `et gdad` 别名。
 
-继续之前，请确保你：
-
-- 已在本机克隆 [**expo/**](https://github.com/expo/expo) 仓库
-- 已[安装 `direnv`](https://direnv.net/docs/installation.html)，并在 **expo/** 仓库根目录运行 `direnv allow`。
-- 已完成[**贡献指南中的“下载与设置”**](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-download-and-setup)所述步骤。
-- 可以在本地运行 **expo/docs** 应用（**[本地运行](https://github.com/expo/expo/tree/main/docs#to-run-locally-in-development-mode)**）。
-- 可以在本地运行 [`et`（Expotools）](https://github.com/expo/expo/blob/main/tools/README.md) 命令。
-
-确认开发环境已准备就绪后，继续下一节：
-
-#### 步骤 1：更新包的 TypeDoc
-
-- 确定要更新哪个包的文档后，打开终端窗口并导航至该包的目录。例如：
-
-```shell
-# Navigate to expo-constants package directory inside expo/ repo
-cd expo/packages/expo-constants
+```sh
+et gdad -p expo-constants
 ```
 
-- 然后，在代码编辑器/IDE 中打开要进行更改/更新的 **.ts** 文件。
-- 修改文档。例如，要更新 [`expoConfig` 属性](https://docs.expo.dev/versions/latest/sdk/constants/#nativeconstants)的 TypeDoc 描述，可以执行以下步骤。
-  - 在 **src/** 目录中打开 **Constants.types.ts** 文件。
-  - 搜索 `expoConfig` 属性。
-  - 编辑属性上方的 TSDoc 注释。API 参考会显示该注释的文本。
+生成器读取当前检出的源文件。如果通过 `--ignore-scripts` 安装后生成失败，请检查缺少哪些构建产物，并仅构建所需的依赖。[部署工作流](../.github/workflows/docs.yml)会构建 expotools，并在 API 数据缓存未命中时构建 `expo-task-manager`。
 
-  ```ts
-  /**
-   * The description of the property.
-   */
-  expoConfig: ...
-  ```
+未知选择器只会产生警告。检查生成的文件名，并查看 [public/static/data/unversioned](./public/static/data/unversioned/) 中的差异。选择未版本化的 SDK，[在本地预览该页面](#to-run-locally-in-development-mode)。
 
-- `et generate-docs-api-data` 命令直接读取 **src** 目录，无需构建软件包。
+将相关 JSON 与源文件更改一起提交。[PR 预览](../.github/workflows/docs-pr.yml)使用已提交的数据。多数仅涉及软件包的推送不会触发部署。符合条件的 `main` 构建在缓存未命中时会重新生成未版本化的数据，无需另外提交。
 
-#### 步骤 2：将 TypeDoc 更新应用到 expo/docs 仓库
-
-在终端中运行以下命令，为软件包生成 JSON 数据文件。
-
-```shell
-# Next SDK: writes docs/public/static/data/unversioned/expo-constants.json
-et generate-docs-api-data --packageName expo-constants
-
-# Released SDK: writes docs/public/static/data/v58.0.0/expo-constants.json
-et gdad -p expo-constants --sdk 58
-
-# For more information about et command, run: et gdad --help
-```
-
-如果是新变更，只更新 `unversioned` 即可。变更会在下一个 SDK 版本中发布。要更新已发布 SDK 的参考文档，请参阅[更新已发布 SDK 的参考文档](#update-the-reference-of-a-released-sdk)。
-
-#### 步骤 3：查看 docs 仓库中的更改
-
-现在，在终端窗口中导航至 **expo/docs** 仓库，并运行命令 `pnpm dev`，查看已应用的更改
-
-- 在浏览器中打开 [http://localhost:3002/](http://localhost:3002/)，然后前往 API 文档查看你所做的更改。请确保在左侧边栏中选择正确的 SDK 版本，以查看相应更改。
+仅修改 TSDoc 与生成的 JSON 时，[无需 changeset](../CONTRIBUTING.md#-recording-package-changes)。
 
 <a id="update-the-reference-of-a-released-sdk"></a>
 
 #### 更新已发布 SDK 的参考文档
 
-如果变更在发布后被拣选到 `sdk-NN` 分支，且 `vNN.0.0` 参考文档需要反映这一变更，请按以下步骤操作。SDK 团队决定要拣选哪些变更。
+对于 SDK 团队挑选到 `sdk-NN` 分支的改动，应从该分支生成已发布的参考文档。`--sdk` 指定输出目录，当前检出分支提供源文件。站点使用已提交到 `main` 的 JSON，工作流不会重新生成已发布 SDK 的数据。
 
 1. 确认代码变更已同时存在于 `main` 和 `sdk-NN` 分支中。
-2. 检出 `sdk-NN` 分支并运行 `et gdad -p expo-library --sdk NN`。例如，在 `sdk-58` 分支中运行 `et gdad -p expo-font --sdk 58`。
-3. 使用 `git stash` 暂存生成的 **docs/public/static/data/vNN.0.0/expo-library.json** 文件。
-4. 从 `main` 创建分支，并通过 `git stash pop` 应用保存的文件。
-5. 如果 `unversioned` 参考文档也已过时，请在此分支上运行 `et gdad -p expo-library`。
+2. 检出 `sdk-NN` 分支并运行 `et gdad -p <key> --sdk NN`。例如，在 `sdk-58` 分支上运行 `et gdad -p expo-font --sdk 58`。
+3. 检查 `docs/public/static/data/vNN.0.0/` 下的差异和新增文件。如果有改动，用 `git stash push -u -- <paths>` 仅暂存受影响的文件。
+4. 从 `main` 创建分支。只有在上一步创建了暂存记录时，才运行 `git stash pop`。
+5. 如果 `unversioned` 参考文档也需要更新，在当前分支运行 `et gdad -p <key>`。
 6. 创建拉取请求时，将目标分支设为 `main`。`sdk-NN` 分支保留 SDK 对应的代码。
 
-#### 提示
-
-<a id="changesets"></a>
-
-##### 变更集
-
-仅更新 TSDoc 注释和生成的 JSON 数据的拉取请求无需变更集。其他仅涉及文档的修改也无需变更集。参阅[记录软件包变更](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-recording-package-changes)。
-
-##### 使用正确的包名称
-
-有些软件包的文档分布在多个页面上。例如，`expo-sensors` 软件包在 Expo Sensors 参考中有单独的概览页，其余信息位于 `Accelerometer`、`Gyroscope` 和 `Magnetometer` 等组件页面。对于此类软件包，运行 `et` 命令前，请在 [`PACKAGES_MAPPING`](https://github.com/expo/expo/blob/main/tools/src/commands/GenerateDocsAPIData.ts) 中确认包名。
+编辑 `pages/versions/vNN.0.0/` 下已发布的 MDX 页面，并将适用的改动同步到 `pages/versions/unversioned/`。
 
 ### 将应用配置与 schema 同步
 
@@ -427,7 +371,7 @@ import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 ```
 
 | 参数      | 描述                                                                                                                                                   |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `variant` | 设置为 `"component"` 以渲染 SDK UI 预览框架。默认值为 `"screenshot"`，会保留其他位置使用的原始点击后打开灯箱的行为。                                   |
 | `aspect`  | 当 `variant="component"` 时为**必填**。宽屏预览使用 `"landscape"`（3:2，宽 540px），手机形状的模拟图使用 `"portrait"`（9:16，宽 220px）。                 |
 | `src`     | **必填**。浅色主题图片的路径。将资源放在 `/public/static/images/expo-ui/<component>/` 下，并通过 `/static/images/...` 引用。                              |

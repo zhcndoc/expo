@@ -1,0 +1,140 @@
+---
+title: 'Expo Modules API 2.0：事件'
+sidebar_title: 事件
+description: 了解如何通过 Expo Modules API 2.0 将模块或共享对象的事件发送到 JavaScript。
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { LanguageSupport } from '~/components/plugins/modules-v2-support';
+
+事件从原生代码向 JavaScript 监听器发送值。用 `@Event` 将属性声明为事件，调用该属性即可发送事件。
+
+<a id="declare-and-send-an-event" />
+
+## 声明与发送事件
+
+<LanguageSupport feature="events" />
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@Record
+data class ProgressEvent(val percent: Double)
+
+@ExpoModule("MyModule")
+class MyModule : Module() {
+  @Event(name = "progress")
+  private val onProgress = event<ProgressEvent>()
+
+  private fun reportProgress(percent: Double) {
+    onProgress(ProgressEvent(percent))
+  }
+}
+```
+
+```swift
+@Record
+struct ProgressEvent {
+  var percent: Double
+}
+
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  @Event
+  var onProgress: (ProgressEvent) -> Void
+
+  private func reportProgress(percent: Double) {
+    onProgress(ProgressEvent(percent: percent))
+  }
+}
+```
+
+</CodeBlocksTable>
+
+调用的参数就是载荷。它可以使用任何能转换为 JavaScript 的类型。
+
+事件在 JavaScript 中的名称为去掉 `on` 前缀后的属性名，因此 `onProgress` 会发送 `progress` 事件。要换用其他名称，请将名称传给 `@Event`，例如在 Kotlin 中用 `@Event(name = "didProgress")`，或在 Swift 中用 `@Event("didProgress")`。可以从任何线程发送事件。
+
+在 Kotlin 中，`event<T>()` 创建事件，`T` 为载荷类型。事件和 `@JS` 成员使用同一个 JavaScript 名称会导致构建失败。
+
+在 Swift 中，属性是函数类型，其参数类型就是载荷类型。`() -> Void` 表示无载荷事件。无载荷事件的监听器会收到 `undefined`。同一个类的两个事件使用相同的 JavaScript 名称时，宏会给出警告。也支持包含 `Any` 的载荷类型，例如 `[String: Any]`。此类类型不符合 `Sendable`，因此需用 `sending` 修饰，例如 `@Event var onInfo: (sending [String: Any]) -> Void`。未添加 `sending` 时，宏会发出警告并提供修复方式。
+
+在 Swift 中，该属性不会延长模块或共享对象的生命周期。如果共享对象在拥有 JavaScript 对象前就发送事件，例如在初始化方法中发送，事件会被丢弃。
+
+JavaScript 用 `addListener` 监听事件：
+
+```ts
+const subscription = MyModule.addListener('progress', event => {
+  console.log(event.percent);
+});
+
+// Later, to stop listening:
+subscription.remove();
+```
+
+<a id="start-and-stop-observing" />
+
+## 开始与停止观察事件
+
+在 Swift 中，模块可重写 `didStartListening(event:)` 和 `didStopListening(event:)`。JavaScript 为事件添加第一个监听器和移除最后一个监听器时会分别调用它们。`event` 参数为事件的 JavaScript 名称：
+
+```swift
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  @Event("batteryLevelDidChange")
+  var onBatteryLevelChange: (BatteryLevelEvent) -> Void
+
+  public override func didStartListening(event: String) {
+    if event == "batteryLevelDidChange" {
+      // Start the native work that sends the event.
+    }
+  }
+
+  public override func didStopListening(event: String) {
+    if event == "batteryLevelDidChange" {
+      // Stop the native work.
+    }
+  }
+}
+```
+
+在 Kotlin 中，`event()` 接收两个可选函数 `onStartObserving` 和 `onStopObserving`。可借此仅在 JavaScript 监听事件时执行原生工作，例如注册广播接收器：
+
+```kotlin
+@Event(name = "batteryLevelDidChange")
+private val onBatteryLevelChange = event<BatteryLevelEvent>(
+  onStartObserving = ::registerBroadcastReceivers,
+  onStopObserving = ::unregisterBroadcastReceivers
+)
+```
+
+事件的 `isObserved` 属性表示 JavaScript 是否正在监听此事件。
+
+<a id="inline-and-blocking-events" />
+
+## 内联事件和阻塞事件
+
+<LanguageSupport feature="inline-and-blocking-events" />
+
+在 Kotlin 中，从 JavaScript 线程发送事件时，监听器会在调用返回前运行。从其他线程发送时，会调度到 JavaScript 线程。Kotlin 没有事件配置选项。
+
+在 Swift 中，默认会将事件调度到 JavaScript 线程，之后再运行监听器。即使从 JavaScript 线程发送，例如在同步函数中发送，也采用此行为。可以通过两个选项改变这一行为：
+
+- 从 JavaScript 线程发送事件时，`.inline` 会在调用返回前运行监听器。从其他线程发送时，仍按默认方式调度事件。它始终不会阻塞。
+- 无论在哪个线程调用，`.blocking` 都会在调用返回前运行监听器。其他线程会一直等待 JavaScript 线程执行完监听器。
+
+```swift
+@Event(.inline)
+var onChange: (String) -> Void
+
+@Event("tick", .blocking)
+var onTick: () -> Void
+```
+
+使用这两个选项时，当前事件可能先于此前未设置选项的事件送达监听器。监听器也可能在调用返回前回调模块，因此应在模块状态更新完毕后再发送事件。
+
+除非调用者必须等监听器执行完，否则优先使用 `.inline`。`.blocking` 事件有以下风险：
+
+- 从主线程调用时，JavaScript 线程忙碌会造成界面卡住。
+- 如果 JavaScript 线程在等待调用线程，调用会发生死锁。例如，当主线程发送事件时，JavaScript 线程正在执行 `DispatchQueue.main.sync`。
+- 在 `async` 函数中调用会阻塞协作式线程池中的线程。编译器不会报告此问题，请勿从 `async` 函数发送 `.blocking` 事件。

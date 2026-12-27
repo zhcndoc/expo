@@ -1,0 +1,111 @@
+---
+title: 'Expo Modules API 2.0：错误'
+sidebar_title: 错误
+description: 了解 Expo Modules API 2.0 如何将原生代码抛出的错误传递到 JavaScript。
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+
+`@JS` 函数通过抛出错误来报告错误。JavaScript 会收到一个 `Error` 对象，其中 `message` 为原生错误消息，`code` 属性为错误的标识。
+
+<a id="throw-an-error" />
+
+## 抛出错误
+
+在 Kotlin 中抛出 `CodedException` 的子类，在 Swift 中抛出 `Exception` 的子类：
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+import expo.modules.kotlin.exception.CodedException
+
+class InvalidPathException(path: String) :
+  CodedException("ERR_INVALID_PATH", "Invalid path: $path", null)
+
+@ExpoModule("MyModule")
+class MyModule : Module() {
+  @JS
+  fun open(path: String) {
+    if (path.isEmpty()) {
+      throw InvalidPathException(path)
+    }
+    // ...
+  }
+}
+```
+
+```swift
+final class InvalidPathException: GenericException<String> {
+  override var code: String {
+    "ERR_INVALID_PATH"
+  }
+
+  override var reason: String {
+    "Invalid path: \(param)"
+  }
+}
+
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  @JS
+  func open(path: String) throws {
+    if path.isEmpty {
+      throw InvalidPathException(path)
+    }
+    // ...
+  }
+}
+```
+
+</CodeBlocksTable>
+
+在 JavaScript 中，检查 `code` 属性以处理错误：
+
+```ts
+try {
+  MyModule.open('');
+} catch (error) {
+  if (error.code === 'ERR_INVALID_PATH') {
+    // ...
+  }
+}
+```
+
+<a id="synchronous-and-asynchronous-functions" />
+
+## 同步和异步函数
+
+- 同步函数会在 JavaScript 中抛出错误。
+- 异步函数会用错误拒绝其 Promise。这包括 Kotlin 的 `suspend` 函数和返回 `Promise` 的函数，以及 Swift 的 `async` 函数和带 `.withAsync` 的函数。
+
+在 Swift 中，参数有误时，异步函数也会拒绝 Promise，例如参数类型不符。Kotlin 异步函数的部分参数错误会在 JavaScript 中抛出，例如参数数量错误。
+
+在 Kotlin 中，`suspend` 函数的协程取消时，Promise 会以 `ERR_CANCELED` 错误码拒绝。
+
+<a id="error-codes" />
+
+## 错误码
+
+未设置错误码时，根据类名生成：
+
+- 在 Kotlin 中，没有设置错误码的 `CodedException` 会用 `ERR_` 加上转为大写蛇形格式并移除 `Exception` 后缀的类名。例如，`InvalidPathException` 会得到 `ERR_INVALID_PATH`。其他 `Throwable`（如 `IllegalStateException`）使用类的全名作为错误码，例如 `java.lang.IllegalStateException`。
+- 在 Swift 中，没有设置错误码的 `Exception` 会用 `ERR_` 加上转为大写蛇形格式并移除 `Exception` 或 `Error` 后缀的类名。既不属于 `Exception` 又不遵循 `JavaScriptThrowable` 的其他 Swift 错误会产生没有 `code` 的 `Error`。
+
+若要为某个错误类设置统一的错误码，在 Kotlin 中传给 `CodedException` 构造函数，或在 Swift 中重写 `code` 属性。
+
+<a id="messages-and-causes" />
+
+## 错误消息和原因
+
+JavaScript 错误的 `message` 为原生错误的消息：
+
+- 在 Kotlin 中，取异常的 `message`。
+- 在 Swift 中，取 `Exception` 的 `reason`。如果异常有原因，消息也会包含原因，每项各占一行，以 `→ Caused by:` 开头。要添加原因，请对异常调用 `causedBy(_:)`。
+
+在 Kotlin 中，JavaScript 错误还包含 `nativeStack` 属性，记录异常的堆栈跟踪。
+
+<a id="custom-error-types" />
+
+## 自定义错误类型
+
+也可以不继承 `CodedException` 或 `Exception`。在 Kotlin 中，`io.github.expo.modules.v2` 中 `JavaScriptThrowable` 的子类可以重写 `code`。在 Swift 中，任何遵循 `JavaScriptThrowable` 协议的类型，例如 `struct`，都可提供 `message` 与 `code`。

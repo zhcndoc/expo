@@ -32,10 +32,47 @@ import { Terminal } from '~/ui/components/Snippet';
 如果带有 [`on` 触发器](/eas/workflows/syntax/#on) 的工作流始终未启动，请检查以下内容：
 
 - **GitHub 连接**：`push`、`pull_request` 和 `ref_delete` 等触发器要求你的 Expo Services 项目已[关联到 GitHub 仓库](/eas/workflows/get-started/#automate-workflows-with-github-events)。
-- **工作流文件位置和引用**。文件必须位于 **.eas/workflows** 目录内。对于 `push` 和 `pull_request` 事件，Expo Workflows 从触发运行的提交读取工作流文件，因此文件必须存在于该分支。对于 `schedule` 和 `ref_delete` 事件，Expo Workflows 从默认分支读取文件。
+- **工作流文件的位置和引用**：文件必须位于 **.eas/workflows** 目录。对于 `push` 和 `pull_request` 事件，Expo Workflows 会从触发运行的提交读取工作流文件，因此文件必须存在于该分支。对于 `schedule`、`ref_delete` 和 `issue_comment` 事件，Expo Workflows 从默认分支读取文件。
 - **触发器筛选条件**：`branches`、`tags`、`paths`、`types` 和 `labels` 筛选条件必须与事件匹配。例如，`on.push.branches: ['main']` 会忽略对其他所有分支的推送。
 - **提交消息跳过标记**：由 `push` 和 `pull_request` 事件触发的运行，在提交消息包含 `[eas skip]`、`[skip eas]` 或 `[no eas]` 时会被跳过。
 - **计划工作流**：`on.schedule` 工作流仅从仓库的默认分支运行，使用 GMT 时区运行，并且在高负载期间可能会延迟。
+
+<a id="step-cant-find-your-project-files" />
+
+## 步骤找不到项目文件
+
+自定义作业的工作目录在 [`eas/checkout`](/eas/workflows/syntax/#eascheckout) 步骤运行前为空。在 `eas/checkout` 前运行的步骤会由于没有项目文件而失败。例如，`npm test` 会报告「Could not read package.json」。请在任何使用项目文件的步骤前添加 `eas/checkout`：
+
+```yaml .eas/workflows/test.yml
+jobs:
+  test:
+    steps:
+      # @info #
+      - uses: eas/checkout
+      # @end #
+      - uses: eas/install_node_modules
+      - run: npm test
+```
+
+<a id="step-fails-with-command-not-found-on" />
+
+## macOS 工作器中的步骤报告「command not found」
+
+macOS 工作器不包含 `timeout` 等 GNU coreutils 命令，Linux 工作器则自带 GNU coreutils。步骤调用缺失命令时，日志会显示类似 `timeout: command not found` 的信息，随后步骤会因为「exited with non-zero code: 127」而失败。
+
+若要在 macOS 工作器使用 `timeout`，请提前用 Homebrew 安装 coreutils，然后以 `gtimeout` 调用该命令：
+
+```yaml .eas/workflows/test.yml
+jobs:
+  test:
+    runs_on: macos-medium
+    steps:
+      - uses: eas/checkout
+      # @info #
+      - run: brew install coreutils
+      - run: gtimeout 900 ./scripts/run-tests.sh
+      # @end #
+```
 
 ## 构建任务失败，提示“在 eas.json 中缺少构建配置文件”
 

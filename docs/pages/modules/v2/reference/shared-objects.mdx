@@ -1,0 +1,202 @@
+---
+title: 'Expo Modules API 2.0：共享对象'
+sidebar_title: 共享对象
+description: 了解如何使用 Expo Modules API 2.0 将原生对象作为类实例共享给 JavaScript。
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { LanguageSupport } from '~/components/plugins/modules-v2-support';
+
+共享对象是在 JavaScript 中用作 JavaScript 类实例的原生对象。
+
+<a id="declare-a-shared-object" />
+
+## 声明共享对象
+
+<LanguageSupport feature="shared-objects" />
+
+共享对象是 `SharedObject` 的直接或间接子类，例如 `SharedRef<T>` 的子类。在 Kotlin 中为类添加 `@ExpoSharedObject`，在 Swift 中添加 `@SharedObject`，并为 JavaScript 可用的成员添加 `@JS`。模块在 `@ExpoModule` 的 `classes` 参数中导出该类：
+
+<CodeBlocksTable tabs={['Cache.kt', 'Cache.swift']}>
+
+```kotlin
+@ExpoSharedObject
+class Cache @JS constructor(name: String) : SharedObject() {
+  private val values = mutableMapOf<String, String>()
+
+  @JS
+  fun get(key: String): String? = values[key]
+}
+
+@ExpoModule("MyModule", classes = [Cache::class])
+class MyModule : Module()
+```
+
+```swift
+@SharedObject
+public final class Cache: SharedObject {
+  private var values: [String: String] = [:]
+
+  @JS
+  init(name: String) {
+    // ...
+  }
+
+  @JS
+  func get(_ key: String) -> String? {
+    values[key]
+  }
+}
+
+@ExpoModule("MyModule", classes: [Cache.self])
+public final class MyModule: Module {
+  // ...
+}
+```
+
+</CodeBlocksTable>
+
+在 Swift 中，像[模块类](/modules/v2/reference/modules/#declare-a-module)一样，将共享对象类设为 `public`。如果 Swift 类没有父类，构建会报错，宏会提示添加 `: SharedObject` 来修复。
+
+JavaScript 类是模块对象的一个属性。它使用原生类的名称。要改用其他名称，请将其传给注解或宏，例如 `@ExpoSharedObject("NativeCache")` 或 `@SharedObject("NativeCache")`。
+
+```ts
+const MyModule = requireNativeModule('MyModule');
+
+const cache = new MyModule.Cache('images');
+cache.get('logo');
+```
+
+共享对象可以作为 `@JS` 函数的参数或结果，因此 JavaScript 可以将它传回原生代码。
+
+<a id="constructor" />
+
+## 构造函数
+
+Kotlin 的 `@JS constructor` 或 Swift 的 `@JS init` 是 JavaScript 类的构造函数。每个类可以向 JavaScript 提供一个构造函数。
+
+在 Kotlin 中，如果没有构造函数带 `@JS`，则使用该类唯一的公开构造函数作为 JavaScript 构造函数。`classes` 参数中的类必须有 JavaScript 可用的构造函数。在 Swift 中，没有 `@JS init` 的类无法在 JavaScript 中创建，但原生函数仍可返回其实例。
+
+在 Swift 中，`@JS init` 可以抛出错误，此时 JavaScript 的 `new` 也会抛出错误。与函数一样，JavaScript 可以省略末尾具有默认值或可选类型的参数。详见[可选参数](/modules/v2/reference/modules/#optional-parameters)。可失败的初始化方法（`init?`）和 `async` 初始化方法都会导致构建错误。要异步创建对象，请使用 `static` `async` 函数。详见[静态成员](#static-members)。
+
+<a id="subclasses" />
+
+## 子类
+
+在 Swift 中，`@SharedObject` 类对应的 JavaScript 类会继承最近的带 `@SharedObject` 标签的父类所对应的 JavaScript 类。因此，实例对继承链上的每个类都满足 `instanceof`，子类也继承父类的 `@JS` 成员。同名的子类成员会遮蔽继承的 JavaScript 成员。
+
+JavaScript 始终获得与原生对象类型相符的类。例如，函数声明返回父类但返回的是子类实例时，JavaScript 得到的是子类实例。
+
+JavaScript 无法用父类的 `@JS init` 来创建子类实例。因此，请给每个需要在 JavaScript 中创建实例的子类定义自己的 `@JS init`。
+
+<a id="release" />
+
+## 释放
+
+当 JavaScript 不再使用共享对象，或调用其 `release()` 方法时，原生对象会被释放。要在此时释放原生资源，请重写 `sharedObjectDidRelease()`。在 Swift 中，移除对象之前还会调用 `sharedObjectWillRelease()`。
+
+<CodeBlocksTable tabs={['Database.kt', 'Database.swift']}>
+
+```kotlin
+override fun sharedObjectDidRelease() {
+  super.sharedObjectDidRelease()
+  connection.close()
+}
+```
+
+```swift
+override public func sharedObjectDidRelease() {
+  connection.close()
+}
+```
+
+</CodeBlocksTable>
+
+<a id="static-members" />
+
+## 静态成员
+
+<LanguageSupport feature="shared-object-static-members" />
+
+在 Swift 中，`@JS` 会把 `static` 或 `class` 成员绑定到 JavaScript 类本身：
+
+```swift
+@SharedObject
+public final class EncryptionKey: SharedObject {
+  @JS
+  static func generate(size: KeySize?) async -> EncryptionKey {
+    // ...
+  }
+}
+```
+
+```ts
+const key = await MyModule.EncryptionKey.generate(256);
+```
+
+静态成员和实例成员绑定到不同的 JavaScript 对象，所以可以同名。
+
+<a id="main-actor" />
+
+## 主 Actor
+
+在 Swift 中，共享对象的 `@JS` 函数可以在主 Actor 上运行。请为函数添加 `@MainActor`：
+
+```swift
+@SharedObject
+public final class Player: SharedObject {
+  @JS
+  @MainActor
+  func play() {
+    // Runs on the main thread.
+  }
+}
+```
+
+`@MainActor` 函数即使是同步函数，在 JavaScript 中也会返回 Promise。参数在 JavaScript 线程转换，函数在主线程运行，结果再在 JavaScript 线程转换。因此，参数与结果类型必须是 `Sendable`，闭包参数必须为 `@Sendable`。
+
+也可将 `@MainActor` 添加到类上。类的各个 `@JS` 函数会在主 Actor 上运行，其 `@JS` 属性仍在 JavaScript 线程上同步使用。由于 JavaScript 同步创建对象，`@JS init` 必须标为 `nonisolated`。
+
+`@MainActor` 属性、`@MainActor` 初始化方法以及给 `@MainActor` 函数添加 `.withAsync`，都会导致构建失败。`@MainActor` 函数也不能接收 JavaScript 运行时或 JavaScript 值。
+
+<a id="javascript-classes-without-a-shared-object" />
+
+## 不使用共享对象的 JavaScript 类
+
+<LanguageSupport feature="js-classes" />
+
+在 Swift 中，`@JSClass` 会为类提供对应的 JavaScript 类，但不会让它成为共享对象。该类不需要父类，其实例也没有事件。与共享对象类似，模块可在 `@ExpoModule` 的 `classes` 参数中导出该类：
+
+```swift
+@JSClass
+public final class Point {
+  let x: Double
+  let y: Double
+
+  @JS
+  init(x: Double, y: Double) {
+    self.x = x
+    self.y = y
+  }
+
+  @JS
+  func distance(to other: Point) -> Double {
+    ((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y)).squareRoot()
+  }
+}
+
+@ExpoModule("MyModule", classes: [Point.self])
+public final class MyModule: Module {
+  // ...
+}
+```
+
+JavaScript 只能通过构造函数获得实例。`@JS` 函数可以接收实例参数，但原生代码不能返回实例给 JavaScript，因此返回此类的 `@JS` 成员会导致构建错误。继承另一个 `@JSClass` 类的子类，其 JavaScript 类会继承父类对应的 JavaScript 类。`SharedObject` 的子类不能使用 `@JSClass`，应改用 `@SharedObject`。
+
+<a id="thread-safety" />
+
+## 线程安全
+
+原生代码可能从多个线程使用共享对象，因此请用锁或 Actor 保护各线程共享的状态。在 Swift 中，`@SharedObject` 和 `@JSClass` 与 `@ExpoModule` 一样，都会添加 `@unchecked Sendable` 遵循声明。详见 [Swift 模块和共享对象的线程安全](/modules/v2/reference/concurrency/#thread-safety-of-modules-and-shared-objects-in-swift)。
+
+在 Swift 中，只有当类具有 `.availableInWorklets` 选项时，Worklet 获得的实例才具有该类的 `@JS` 成员，例如 `@SharedObject(.availableInWorklets)`。详见 [Worklet 运行时](/modules/v2/reference/concurrency/#worklet-runtimes)。

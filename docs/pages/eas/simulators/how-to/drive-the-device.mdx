@@ -12,8 +12,6 @@ import { Terminal } from '~/ui/components/Snippet';
 
 要直接操作 iOS，请使用 [`eas simulator:control`](/eas/simulators/how-to/control-with-eas-cli/)。它也适用于 iOS 的 `web-preview-only` 会话。
 
-<a id="how-simulatorexec-works" />
-
 ## `simulator:exec` 的工作原理
 
 `simulator:exec` 读取 **.env.eas-simulator**，将其中的值添加到环境，然后运行后续命令。设备操作由控制工具完成。可通过控制工具的命令执行点击。`simulator:tap` 不可用。
@@ -30,8 +28,6 @@ import { Terminal } from '~/ui/components/Snippet';
 
 [agent-device](/agents/agent-device/) 是 Callstack 提供的开源命令行控制工具。使用 `npx` 按需运行，无需全局安装。
 
-<a id="open-an-app" />
-
 ### 打开应用
 
 <Terminal
@@ -42,8 +38,6 @@ import { Terminal } from '~/ui/components/Snippet';
 />
 
 `apps` 会列出你安装的应用。添加 `--all` 可包括系统应用。
-
-<a id="read-the-screen-and-press-an-element" />
 
 ### 读取屏幕并按下元素
 
@@ -64,8 +58,6 @@ import { Terminal } from '~/ui/components/Snippet';
 
 在 iOS 上，获取快照可能需要数十秒。如果操作超时，请在重试前获取新快照。即使响应延迟，首次操作也可能已经到达设备，重复尝试可能使操作执行两次。
 
-<a id="enter-text-and-scroll" />
-
 ### 输入文字并滚动
 
 <Terminal
@@ -76,8 +68,6 @@ import { Terminal } from '~/ui/components/Snippet';
   ]}
 />
 
-<a id="open-a-deep-link" />
-
 ### 打开深度链接
 
 <Terminal
@@ -87,8 +77,6 @@ import { Terminal } from '~/ui/components/Snippet';
 首次打开某个 scheme 时，iOS 可能会显示 **打开方式** 对话框。使用 `alert accept` 确认。也可以通过 `--open-url` 启动会话，Expo Simulators 会尝试预先批准该 scheme，从而跳过对话框。`--open-url` 需要应用来源，例如 `--build-id`。参阅 [在远程 Android 或 iOS 模拟器上安装应用](/eas/simulators/how-to/install-your-app/)。
 
 请在浏览器中打开浏览器预览 URL。此 URL 只供人员观看设备的实时画面，应用需要使用深度链接。
-
-<a id="read-the-full-command-list" />
 
 ### 查看完整的命令列表
 
@@ -134,15 +122,13 @@ Argent 工具需要显式提供 `--udid`。使用 `list-devices` 返回的已启
 
 详情请参阅 [在远程 Android 或 iOS 模拟器上运行 Appium 测试](/eas/simulators/works-with/appium/)。
 
-<a id="control-the-device-from-a-browser" />
-
 ## 从浏览器控制设备
 
-每种会话类型都包含实时浏览器预览。打开启动命令输出的浏览器预览 URL，或在 expo.dev 的会话页面选择 **打开预览**，即可查看设备。在 iOS 上还可以与设备交互。`--json` 输出中的 URL 为 `remoteConfig.webPreviewUrl`，对于 `web-preview-only` 会话则为 `remoteConfig.previewUrl`。该 URL 默认要求登录有权访问项目的 Expo 账户。参阅 [分享正在运行的 Expo Simulators 会话或从链接启动会话](/eas/simulators/how-to/hand-off-a-session/)。
+各种会话都提供实时浏览器预览。打开启动输出中的浏览器预览 URL，或在 expo.dev 的会话页选择 **Open preview**，即可查看和控制设备。在 `--json` 输出中，URL 字段为 `remoteConfig.webPreviewUrl`，`web-preview-only` 会话则用 `remoteConfig.previewUrl` 字段。默认情况下，打开 URL 需要登录有项目访问权限的 Expo 账户。详见[共享运行中的 Expo Simulators 会话，或通过链接启动会话](/eas/simulators/how-to/hand-off-a-session/)。
 
 expo.dev 上的会话页面显示 **打开预览** 按钮，点击后会在新的标签页中打开浏览器预览。
 
-在 iOS 上，预览中的浏览器输入会重置空闲计时器。仅观看预览，或在 Android 上通过浏览器输入时，计时器会继续运行。参阅 [Expo Simulators 会话的运行时长](/eas/simulators/how-it-works/session-lifetime/)。
+在浏览器预览中输入会重置空闲计时器，仅观看不会重置。详见 [Expo Simulators 会话可以运行多久](/eas/simulators/how-it-works/session-lifetime/)。
 
 ## 常见问题
 
@@ -151,12 +137,6 @@ expo.dev 上的会话页面显示 **打开预览** 按钮，点击后会在新�
 <Collapsible summary="为什么控制工具的命令提示远程守护进程不可用？">
 
 控制工具连接断开或会话已停止。连接断开也会清除已安装应用的状态及快照引用。如果会话仍处于活动状态，请将其停止。启动新会话，并重复安装、打开和操作应用的步骤。参阅 [排查 Expo Simulators 问题](/eas/simulators/troubleshooting/)。
-
-</Collapsible>
-
-<Collapsible summary="能否在一个会话中控制两台设备？">
-
-iOS 会话支持此操作。agent-device 可以在同一个会话中启动和控制多个 iOS 模拟器。为第二台设备使用单独命名的 agent-device 会话。启动时传入 `--session <name>` 和 `--device "<name>"`。随后向用于该设备的每条命令传入 `--session <name>`。agent-device 的 `--device` 标志只接受设备名称。要通过唯一设备标识符（UDID）选择设备，请使用 `--udid <UDID>`。参阅 [在同一个会话中使用第二台设备](/eas/simulators/reference/devices/#use-a-second-device-in-the-same-session)。
 
 </Collapsible>
 

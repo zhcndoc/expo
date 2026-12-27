@@ -10,8 +10,6 @@ import { Terminal } from '~/ui/components/Snippet';
 
 如需无障碍快照或按标签选择元素，请使用 [agent-device、Argent 或 Appium](/eas/simulators/how-to/drive-the-device/)。直接控制适用于无需无障碍树的操作。Android 会话使用上述控制工具。
 
-<a id="select-the-session-and-discover-its-actions" />
-
 ## 选择会话并查看可用操作
 
 [安装或更新 EAS CLI](/eas/cli/)，然后在已关联的项目目录中运行命令。传入运行中的 iOS 会话 ID：
@@ -30,7 +28,28 @@ import { Terminal } from '~/ui/components/Snippet';
 
 直接控制支持私有预览链接，无需使用 `--public-link`。
 
-<a id="tap-and-enter-text" />
+<a id="change-settings-and-app-permissions" />
+
+## 更改设置和应用权限
+
+<Terminal
+  cmd={[
+    '$ eas simulator:control appearance.set dark --id <session-id>',
+    '$ eas simulator:control hardwareKeyboard.set off --id <session-id>',
+    '$ eas simulator:control reduceMotion.set on --id <session-id>',
+    '$ eas simulator:control permissions.set grant camera com.example.app --id <session-id>',
+  ]}
+/>
+
+使用对应的 `get` 操作（例如 `appearance.get`）读取设置。权限更改仅适用于传入的捆绑包标识符对应的应用。
+
+使用 serve-sim 0.14.7 或更高版本时，即使应用仍在运行也可以更改权限状态。部分框架会缓存其状态直到重新启动。更改后可以读取模拟器的服务授权：
+
+<Terminal
+  cmd={['$ eas simulator:control permissions.list com.example.app --id <session-id> --json']}
+/>
+
+在 iOS 27.1 上，对于从未请求通知权限的应用，即使已授权，可能仍需走正常的请求流程。可在应用中调用 `UNUserNotificationCenter.requestAuthorization` 或使用 [expo-notifications](/versions/latest/sdk/notifications/) 的 `Notifications.requestPermissionsAsync()`，从而初始化通知功能。只重启应用不会初始化通知。服务授权也无法证明通知已经送达。
 
 ## 点击并输入文字
 
@@ -54,8 +73,6 @@ import { Terminal } from '~/ui/components/Snippet';
 
 写入剪贴板后还需要执行粘贴。请在粘贴前聚焦目标字段。请避免在命令参数和 shell 历史记录中包含密码或访问令牌。
 
-<a id="swipe-and-drag" />
-
 ## 滑动和拖动
 
 `tap` 发送一次触摸。要滑动或拖动，请向 `gesture` 传入触摸事件的 JSON 数组。数组从一个 `begin` 事件开始，接着是 `move` 事件，最后是一个 `end` 事件。与 `tap` 一样，坐标取值为 0 到 1。此示例从屏幕下部向上滑动：
@@ -70,8 +87,6 @@ import { Terminal } from '~/ui/components/Snippet';
 />
 
 事件默认间隔 40 毫秒。要更改某个事件前的等待时间，为其添加 0 到 1000 之间的 `delayMs`。一个手势包含 2 到 256 个事件，持续时间最长为 30 秒。命令会等待模拟器完成手势输入。
-
-<a id="simulate-location-rotation-and-button-presses" />
 
 ## 模拟位置、旋转和按键
 
@@ -108,13 +123,11 @@ import { Terminal } from '~/ui/components/Snippet';
 
 ## 安装应用
 
-`app.install` 从计算机上传文件并将其安装到模拟器。请传入包含 iOS 模拟器构建的 **.ipa** 文件：
+`app.install` 会从电脑上传 iOS Simulator 构建，并安装到模拟器。传入 **.app** 文件夹或它的 **.tar.gz** 或 **.tgz** 归档：
 
-<Terminal cmd={['$ eas simulator:control app.install ./MyApp.ipa --id <session-id>']} />
+<Terminal cmd={['$ eas simulator:control app.install ./MyApp.app --id <session-id>']} />
 
-上传仅接受文件。要安装 **.app** 目录，请将其放入 **Payload** 目录，再将该目录压缩为 **.ipa** 文件：
-
-<Terminal cmd={['$ mkdir Payload && cp -R MyApp.app Payload/', '$ zip -qry MyApp.ipa Payload']} />
+EAS CLI 会在上传前压缩 **.app** 文件夹。**.ipa** 和 **.zip** 文件无法直接上传，即使 **.ipa** 中包含 iOS Simulator 构建。要安装这类 **.ipa**，请先解压，再传入其 **Payload** 文件夹内的 **.app** 文件夹。
 
 控制工具也可以安装 **.app** 目录。参阅 [安装本地构建](/eas/simulators/how-to/install-your-app/#install-a-local-build)。
 
@@ -170,8 +183,6 @@ import { Terminal } from '~/ui/components/Snippet';
 
 应用会先启动，再打开 URL。如果打开 URL 失败，应用可能继续使用新参数运行。请先检查设备再重试。
 
-<a id="open-a-deep-link-without-a-restart" />
-
 ### 打开深度链接并保持应用运行
 
 使用 `app.openUrl` 发送深度链接，无需重启应用：
@@ -208,8 +219,6 @@ import { Terminal } from '~/ui/components/Snippet';
 
 添加 `--json` 可返回包含 `id`、`action`、`output` 和 `file` 的操作结果。对于下载的文件，`file` 是本地路径。有关录屏和会话产物，参阅 [收集证据](/eas/simulators/how-to/capture-evidence/)。
 
-<a id="capture-both-iphone-duo-screens" />
-
 ### 分别截取 iPhone Duo 的两块屏幕
 
 在 iPhone Duo 上，使用 `display=1` 选择外屏，使用 `display=3` 选择内屏。请将两张截图保存为不同文件：
@@ -227,8 +236,6 @@ import { Terminal } from '~/ui/components/Snippet';
 />
 
 两次截图依次执行。`display` 选择屏幕但保持其激活状态。截取该屏幕上的应用前，可使用 [`hinge.set`](#fold-iphone-duo) 或在预览中折叠或展开 iPhone Duo。
-
-<a id="transfer-a-file" />
 
 ## 传输文件
 

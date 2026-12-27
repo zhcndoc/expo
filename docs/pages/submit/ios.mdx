@@ -48,6 +48,8 @@ import { CODE } from '~/ui/components/Text';
   </Requirement>
 </Prerequisites>
 
+<a id="build-a-production-app" />
+
 ## 构建生产应用
 
 你需要一个用于提交的生产 **.ipa** 文件。使用 [Expo Build](/build/introduction/) 创建一个：
@@ -111,7 +113,7 @@ import { CODE } from '~/ui/components/Text';
 
 ## 使用 Expo Workflows 自动化
 
-[Expo Workflows](/eas/workflows/introduction/) 在 Expo 基础设施上运行相同的提交步骤，可由 Git 推送触发或从 CLI 手动运行。首先配置 App Store Connect API 密钥，使工作流能够以非交互方式向 Apple 验证身份。
+[Expo Workflows](/eas/workflows/introduction/) 在 Expo 基础设施上运行相同的提交步骤，可通过 Git 推送触发，也可从 CLI 手动运行。请先配置 App Store Connect API 密钥，以便工作流以非交互方式向 Apple 认证：
 
 <Terminal cmd={['$ eas credentials --platform ios']} />
 
@@ -120,9 +122,11 @@ import { CODE } from '~/ui/components/Text';
 3. 选择 **App Store Connect：管理 API Key**。
 4. 选择 **设置项目以使用 API Key 进行 Expo Submit**。
 
+无法创建团队密钥时，可以使用个人密钥。详见[选择 API 密钥类型](#choose-an-api-key-type)。
+
 <Collapsible summary="更希望使用你自己的凭据？">
 
-**App Store Connect API Key：** 创建你自己的 [API Key](https://expo.fyi/creating-asc-api-key)，并在 **eas.json** 中使用 `ascApiKeyPath`、`ascApiKeyIssuerId` 和 `ascApiKeyId` 字段进行设置。
+**App Store Connect API 密钥：** 创建自己的 [API 密钥](https://expo.fyi/creating-asc-api-key)，并在 **eas.json** 中通过 `ascApiKeyPath`、`ascApiKeyIssuerId` 和 `ascApiKeyId` 字段设置。有关个人密钥，请参阅[选择 API 密钥类型](#choose-an-api-key-type)。
 
 **App 专用密码：** 通过 `EXPO_APPLE_APP_SPECIFIC_PASSWORD` 环境变量提供你的 [App 专用密码](https://expo.fyi/apple-app-specific-password)，并在 **eas.json** 中使用 `appleId` 字段设置你的 Apple ID。
 
@@ -159,6 +163,22 @@ jobs:
 
 请参阅[工作流示例指南](/eas/workflows/examples/introduction/)，了解更多模式。
 
+<a id="choose-an-api-key-type" />
+
+## 选择 API 密钥类型
+
+App Store Connect 提供团队密钥和个人密钥两种 API 密钥。EAS CLI 代为生成的是团队密钥。
+
+个人密钥归一个 App Store Connect 用户所有，具有该用户的访问权限和角色。仅在无法创建团队密钥时使用个人密钥。只有 **Account Holder** 或 **Admin** 能创建团队密钥。具有 **Generate Individual API Keys** 权限的用户可创建个人密钥。详见 App Store Connect 帮助的 [App Store Connect API](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/)。
+
+个人密钥仅适用于 Expo Submit 和 Expo Metadata，无法管理证书、预置描述文件或设备，也无法用于项目的 [App Store Connect 连接](/eas/workflows/get-started/#trigger-workflows-from-app-store-connect-events)。
+
+在 Expo Workflows 中，如果 `submit` 或 `testflight` 作业使用个人密钥，需要 SDK 56 或更高版本的镜像。如果作业没有设置 [`image`](/eas/workflows/syntax/#jobsjob_idimage) 且工作流没有设置 [`defaults.image`](/eas/workflows/syntax/#defaultsimage)，Expo Workflows 会按项目的 SDK 或 React Native 版本选择镜像。SDK 55 及更早的镜像使用的 fastlane 不支持个人密钥。如果项目使用 SDK 55 或更早版本，或 React Native 0.84 或更早版本，请将作业的 `image` 或工作流的 `defaults.image` 设为 `sdk-56` 或更高版本的 SDK 镜像。
+
+要使用个人密钥，请上传自己的 **.p8** 文件。`eas credentials` 询问密钥类型时，选择 **Individual key (submissions only)**。在 Expo 控制台上传密钥时，在 **Key type** 下选择 **Individual key**。
+
+使用自有凭据时，请在 **eas.json** 中设置 `ascApiKeyPath` 和 `ascApiKeyId`，并省略 `ascApiKeyIssuerId`。
+
 <a id="use-other-cicd-services" />
 
 ## 使用其他 CI/CD 服务
@@ -169,7 +189,7 @@ jobs:
 
 这需要使用[个人访问令牌](/accounts/programmatic-access/#personal-access-tokens)向您的 Expo 账户进行身份验证。在 CI 服务中设置 `EXPO_TOKEN` 环境变量，这样 `eas submit` 就可以以非交互方式运行。
 
-使用 `--non-interactive` 时，`eas submit` 和 `eas build --auto-submit` 无法提示你输入 App Store Connect API 密钥。如果没有提供自己的凭据，命令会使用分配给应用的密钥。应用没有密钥时，命令会报以下错误。
+使用 `--non-interactive` 时，`eas submit` 和 `eas build --auto-submit` 无法提示你输入 App Store Connect API 密钥。如果未提供自有凭据，则使用分配给应用的密钥。应用没有密钥时，会报以下错误：
 
 ```text
 App Store Connect API Keys cannot be set up in --non-interactive mode.

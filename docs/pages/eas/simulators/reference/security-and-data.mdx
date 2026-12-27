@@ -17,18 +17,16 @@ import { FAQ } from '~/ui/components/FAQ';
 
 | 操作 | 所需角色 |
 | ------------------------------- | ------------------------------------------------------- |
-| 启动会话 | Developer 或更高角色 |
-| 停止会话 | Developer 或更高角色 |
+| 启动会话 | Runner 或更高角色 |
+| 停止会话 | Runner 或更高角色 |
 | 删除已结束的会话 | Developer 或更高角色 |
 | 查看会话及其详情 | 任何可以查看项目的角色，包括 View Only |
 
 > **warning** 会话的读取权限包括查看运行中的连接详情。拥有 View Only 角色的成员可以通过 REST API 或 Expo GraphQL API 读取运行中会话的控制工具令牌。
 
-如需自动化操作，请创建拥有 [Developer 角色](/accounts/account-types/#manage-access) 的 [机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)。Developer 是可以创建和停止会话的最低角色。
+对于自动化应用，请创建具有 [Runner 角色](/accounts/account-types/#manage-access) 的 [机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)。Runner 是创建和停止会话所需的最低角色。
 
 启动会话的用户被删除时，Expo Simulators 会停止会话。
-
-<a id="session-tokens" />
 
 ## 会话令牌
 
@@ -66,8 +64,6 @@ https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<sessi
 
 使用 `--frame-ancestor` 或 `--cors-origin` 启动会话时，EAS CLI 会输出带预览令牌的预览主机 URL。若通过 `frameAncestors` 或 `corsOrigins` 创建会话，REST API 会将 URL 作为 `previewApiUrl`、令牌作为 `webPreviewToken` 返回。受允许来源的网页使用此令牌显示会话。任何可读取此网页的人都能获取令牌并控制设备。参阅 [在自己的网页上显示 Expo Simulators 会话](/eas/simulators/how-to/embed-a-session/)。
 
-<a id="network-access" />
-
 ## 网络访问
 
 - **Metro 隧道：** `npx expo start --tunnel` 生成的 Metro URL 在隧道运行期间可公开访问，无需身份验证。使用完毕后请停止 Metro。
@@ -75,8 +71,6 @@ https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<sessi
 - **本地出站访问：** 使用 `--egress local` 后，设备流量由你的计算机发出，包括 Android 上的所有 TCP 流量和 iOS 上遵从系统代理的流量。出站访问客户端会拒绝本地地址、私有地址、链路本地地址和组播地址。只有通过 `--egress-allow` 传入、且完全匹配的 `host:port` 条目例外。
 
 参阅 [Expo Simulators 中的网络流量与本地出站访问](/eas/simulators/how-it-works/network-inspection/)。
-
-<a id="data-that-expo-simulators-stores" />
 
 ## Expo Simulators 存储的数据
 
@@ -87,13 +81,14 @@ https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<sessi
 | 屏幕录制 | 录屏播放器和 **产物** |
 | 跟踪记录、性能指标、原生性能分析及 React 性能分析 | 会话页面的 **产物** |
 | 会话活动事件 | `eas simulator:events` 和会话页面 |
+| 应用日志、已保存的网络捕获与崩溃报告 | 会话页的 **Artifacts** |
 | 作业日志 | 会话页面的日志区域 |
+
+如需在会话停止后保存网络捕获，请[启用网络捕获录制](/eas/simulators/how-it-works/network-inspection/#record-network-traffic)。
 
 单个产物最多约 5 GiB。
 
 Expo Simulators 会记录客户端在创建会话时发送的请求来源和智能体标识符。这些值仅用于分析。
-
-<a id="artifact-downloads" />
 
 ## 下载产物
 
@@ -106,7 +101,7 @@ Expo Simulators 会记录客户端在创建会话时发送的请求来源和智�
 ## 保留与删除
 
 - 会话页面上的作业日志自会话创建起保留 30 天。
-- Expo Simulators 会保留截图、录屏等会话产物，直到你删除会话。
+- Expo Simulators 会在上传后的 30 天内保留截屏与录制文件等会话产物。请下载要保留的文件。
 - 会话结束后即可删除。
 - 删除会话时，Expo Simulators 也会永久删除其录屏和截图。
 - 删除项目时，Expo Simulators 也会删除该项目的会话和产物。
@@ -117,7 +112,7 @@ Expo Simulators 会记录客户端在创建会话时发送的请求来源和智�
 
 <Collapsible summary="拥有 View Only 角色的成员能启动会话吗？">
 
-启动会话需要 Developer 或更高角色。
+不可以。启动会话需要 Runner 或更高角色。
 
 </Collapsible>
 

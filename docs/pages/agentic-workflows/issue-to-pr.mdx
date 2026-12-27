@@ -16,8 +16,6 @@ import { IssueToPrDiagram } from '~/scenes/eas/agentic-workflows/AgenticWorkflow
 
 Issue to PR 是一种自动化工作流，编码智能体会根据 GitHub 议题修改代码并发起拉取请求（PR）。然后，[Agentic CI](/agentic-workflows/agentic-ci/) 会在远程 Android 或 iOS 模拟器上测试 PR。你可以在审阅 PR 时查看测试结论和证据。
 
-<a id="how-issue-to-pr-works" />
-
 ## Issue to PR 的运行方式
 
 有人给议题添加 `agent` 标签时，会运行以下步骤。高亮步骤在 Expo Workflows 和 Expo Simulators 上运行：
@@ -53,13 +51,9 @@ Add the Issue to PR workflow to my Expo project. Use https://docs.expo.dev/agent
 
 Issue to PR 需要 [Agentic CI](/agentic-workflows/agentic-ci/)，以便测试智能体发起的每个 PR。请先添加 Agentic CI。
 
-<a id="add-the-issue-to-pr-workflow" />
-
 ## 添加 Issue to PR 工作流
 
 <Step label="1">
-
-<a id="add-the-github-helper" />
 
 ### 添加 GitHub 辅助文件
 
@@ -162,8 +156,6 @@ switch (command) {
 
 <Step label="2">
 
-<a id="add-the-job-script" />
-
 ### 添加作业脚本
 
 ```sh .eas/agents/make-change.sh
@@ -196,7 +188,7 @@ mkdir -p "$APP_DIR/agent-output"
 } > "$APP_DIR/agent-output/prompt.md"
 
 cd "$APP_DIR"
-env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+env -u EXPO_TOKEN -u GITHUB_TOKEN \
   timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md change || true
 
 if [ -n "$(git -C "$WORK_DIR" status --porcelain -- "${APP_PATH}.eas" .github)" ]; then
@@ -244,8 +236,6 @@ node "$GITHUB_HELPER" comment "$ISSUE_NUMBER" /tmp/comment.md
 
 <Step label="3">
 
-<a id="add-the-prompt" />
-
 ### 添加提示
 
 作业脚本会将议题及其评论添加到此提示末尾：
@@ -281,6 +271,10 @@ on:
         type: string
         required: true
 
+permissions:
+  account:
+    role: developer
+
 jobs:
   change:
     environment: preview
@@ -302,8 +296,6 @@ jobs:
 </Step>
 
 <Step label="5">
-
-<a id="add-the-github-action" />
 
 ### 添加 GitHub Action
 
@@ -344,11 +336,11 @@ Action 使用 `npm ci` 安装依赖，因为 EAS CLI 会读取应用配置。如
 
 <Step label="6">
 
-<a id="add-the-secret-and-the-label" />
-
 ### 添加 Secret 和标签
 
-GitHub Action 需要 Expo 令牌。为设置过程中创建的机器人用户再创建一个令牌，并将它添加为仓库 Secret。命令会提示输入该值：
+GitHub Action 在 GitHub 上运行，该作业不会从 Expo Workflows 获得 `EXPO_TOKEN`，需要提供[机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)的访问令牌。
+
+在项目所属账户中打开 [**访问令牌**](https://expo.dev/accounts/[account]/settings/access-tokens)。在**机器人用户**下，创建具有[开发者角色](/accounts/account-types/#manage-access)的机器人用户。工作流的 [`permissions`](/eas/workflows/syntax/#permissions) 设为开发者，因此启动它的机器人用户须具备开发者或更高的角色。为该用户创建令牌并添加为仓库密文。命令会提示输入其值：
 
 <Terminal cmd={['$ gh secret set EXPO_TOKEN']} />
 
@@ -359,8 +351,6 @@ GitHub Action 需要 Expo 令牌。为设置过程中创建的机器人用户再
 </Step>
 
 <Step label="7">
-
-<a id="push-the-workflow" />
 
 ### 推送工作流
 
@@ -373,8 +363,6 @@ GitHub Action 需要 Expo 令牌。为设置过程中创建的机器人用户再
 />
 
 </Step>
-
-<a id="start-the-agent-on-an-issue" />
 
 ## 启动智能体处理议题
 
@@ -391,8 +379,6 @@ GitHub Action 需要 Expo 令牌。为设置过程中创建的机器人用户再
 <Terminal cmd={['$ gh issue edit <number> --add-label agent']} />
 
 GitHub Action 会在 Expo Workflows 上启动 Issue to PR 工作流。
-
-<a id="read-the-result" />
 
 ## 查看结果
 
@@ -413,8 +399,6 @@ GitHub Action 会在 Expo Workflows 上启动 Issue to PR 工作流。
     '$ gh issue edit <number> --add-label agent',
   ]}
 />
-
-<a id="next-steps" />
 
 ## 下一步
 

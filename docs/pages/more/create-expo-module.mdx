@@ -104,7 +104,7 @@ import { BoxLink } from '~/ui/components/BoxLink';
 独立模块包含以下脚本：
 
 | 脚本           | 说明                                             |
-| -------------- | ------------------------------------------------ |
+| -------------- | ---------------------------------------------------- |
 | `build`        | 编译 TypeScript 源文件。                         |
 | `clean`        | 删除生成的构建输出。                             |
 | `test`         | 运行模块测试。                                   |
@@ -124,7 +124,7 @@ import { BoxLink } from '~/ui/components/BoxLink';
 
 ### `--local`
 
-在当前 Expo 项目中创建本地模块。本地模块会跳过安装模块依赖，并且不会创建示例应用。
+在当前 Expo 项目中创建本地模块。本地模块使用应用的依赖，无需附带示例应用。此版本的命令默认要求本地模块运行在 SDK 56 或更高版本上。
 
 ### `--platform`
 
@@ -143,7 +143,7 @@ import { BoxLink } from '~/ui/components/BoxLink';
 可用的功能示例如下：
 
 | 功能             | 说明                                                                 |
-| ---------------- | -------------------------------------------------------------------- |
+| ----------------- | ---------------------------------------------------------------------------------- |
 | `Constant`      | 添加一个由模块导出的原生常量。                                       |
 | `Function`      | 添加一个同步原生函数。                                               |
 | `AsyncFunction` | 添加一个异步原生函数。                                               |
@@ -151,12 +151,16 @@ import { BoxLink } from '~/ui/components/BoxLink';
 | `View`          | 添加一个原生视图组件示例。                                           |
 | `ViewEvent`     | 添加一个从原生视图发出的事件。这也包含 `View` 示例。                 |
 | `SharedObject`  | 添加一个与 JavaScript 共享的原生对象示例。                           |
+| `SwiftUIView` | 添加支持 Apple 平台 Expo UI 修饰符的 SwiftUI 视图。 |
+| `SwiftUIModifier` | 为 Apple 平台上的 Expo UI 添加自定义 SwiftUI 修饰符。 |
+| `ComposeView` | 为 Android 上的 Expo UI 添加 Jetpack Compose 视图。 |
+| `ComposeModifier` | 为 Android 上的 Expo UI 添加自定义 Jetpack Compose 修饰符。 |
 
 例如：
 
 <Terminal cmd={['$ npx create-expo-module@latest my-module --features Function AsyncFunction']} />
 
-使用 `all` 可包含所有功能示例：
+用 `all` 可包含除 SwiftUI 和 Jetpack Compose 外的所有示例。要包含这四项中的任意一个，请直接列出功能名称并省略 `all`。对于本地模块，请先在应用中用 `npx expo install @expo/ui` 安装 `@expo/ui`，再使用这些示例。
 
 <Terminal cmd={['$ npx create-expo-module@latest my-module --features all']} />
 
@@ -164,7 +168,27 @@ import { BoxLink } from '~/ui/components/BoxLink';
 
 ### `--full-example`
 
-包含所有可用的功能示例。这等同于传递 `--features all`。
+等同于 `--features all`。此选项不会纳入 SwiftUI 和 Jetpack Compose 示例。
+
+### `--modules-api`
+
+选择所生成原生代码使用的 Expo Modules API 版本，取值为 `v2` 和 `v1`，默认为 `v2`。
+
+- `v2` 使用 Expo Modules API 2.0。原生模块是带有 `@ExpoModule` 特性的类，函数、属性和事件会带有 `@JS` 或 `@Event` 等特性。原生视图是带有 `@ExpoView` 特性的类。
+- `v1` 使用 Expo Modules API 1.0（Module DSL）。原生模块返回 `ModuleDefinition` 来声明函数、属性、事件和视图。
+
+Expo Modules API 2.0 尚不支持下列功能示例。如果选择其中之一，命令会发出警告，并仅在受影响的平台改用 Module DSL。显式传入 `--modules-api v2` 时也采用此行为。
+
+- Android：`ViewEvent`、`ComposeView` 和 `ComposeModifier`
+- Apple 平台：`SwiftUIView`
+
+例如，`--features all` 会包含 `ViewEvent`。在 SDK 59 的默认 API 下，这会为 Android 生成 `v1` 代码，为 Apple 平台生成 `v2` 代码。
+
+Expo Modules API 2.0 模板需要 Expo SDK 59 或更高版本。如果本地模块使用的是 SDK 56 至 58，命令会发出警告并默认使用 `v1`。模板缺少 2.0 文件时也会这样回退。如果遇到这两种情况中的任意一种且显式传入了 `--modules-api v2`，命令会失败。API 版本不影响 Web 代码。
+
+例如，要使用 Module DSL 创建模块：
+
+<Terminal cmd={['$ npx create-expo-module@latest my-module --modules-api v1']} />
 
 ### `--package-manager`
 
@@ -264,7 +288,7 @@ import { BoxLink } from '~/ui/components/BoxLink';
 
 > **注意：** 该命令会扫描现有的原生模块定义，并尝试检测诸如 `Function`、`AsyncFunction`、`View` 和 `SharedObject` 等功能示例。功能检测仅尽力而为。它对遵循常规 Expo Modules API 模式的模块效果很好，但对于不常见的模块、包含生成代码的模块，或定义分散在多个文件中的大型模块，可能无法正确检测功能。使用 `--features` 可覆盖检测到的功能示例。
 
-对于原生模块，现有实现需要使用 Expo Modules API DSL，这样命令才能找到模块定义文件。不支持旧版模块格式。
+对于原生模块，已有实现须使用 Expo Modules API，以便命令找到模块定义文件，包括带有 `@ExpoModule` 特性的类或 `ModuleDefinition`。旧版模块格式不受支持。
 
 从模块根目录运行命令：
 
@@ -302,6 +326,28 @@ import { BoxLink } from '~/ui/components/BoxLink';
 
 如果未检测到或未提供任何功能，命令会为新平台生成最小骨架。
 
+### `add-platform-support --modules-api`
+
+为新增的原生平台选择 `v2` 或 `v1`。命令会保留现有的原生实现。
+
+默认情况下，命令与已有原生代码采用相同版本。如果类具有 `@ExpoModule` 特性，则使用 `v2`；如果模块只有 `ModuleDefinition`，则使用 `v1`。
+
+如果命令检测到 `v2`，但已安装的 Expo SDK 或模板不支持它，添加原生平台时会失败。传入 `--modules-api v1` 可以在新平台使用 Module DSL。如果模块没有原生代码，命令默认用 `v2`，在 SDK 或模板不支持时回退到 `v1`。
+
+如果 Expo Modules API 2.0 在新增平台上尚不支持某项功能示例，新生成的原生代码会使用 Module DSL，这与 [`--modules-api`](#--modules-api) 的行为相同。
+
+例如，如需为 iOS 代码使用 Module DSL 的模块添加采用 Expo Modules API 2.0 的 Android 代码：
+
+<Terminal
+  cmd={['$ npx create-expo-module@latest add-platform-support --platform android --modules-api v2']}
+/>
+
+如需为 Android 使用 Expo Modules API 2.0 的模块添加采用 Module DSL 的 Apple 平台支持，请从模块根目录运行此命令。
+
+<Terminal
+  cmd={['$ npx create-expo-module@latest add-platform-support --platform apple --modules-api v1']}
+/>
+
 ### `add-platform-support --source`
 
 使用本地模板目录，而不是从 npm 下载 **expo-module-template**。
@@ -310,7 +356,7 @@ import { BoxLink } from '~/ui/components/BoxLink';
 
 默认情况下，`create-expo-module` 会从 npm 下载 **expo-module-template**。
 
-独立模块使用最新模板。本地模块会尝试使用与当前项目中安装的 Expo SDK 版本匹配的模板版本；如果无法检测到 SDK 版本，则回退到最新模板。
+独立模块的模板版本与 `create-expo-module` 的主版本一致，本地模块则与已安装的 Expo SDK 匹配。例如，SDK 59 使用 `sdk-59` 标签。如果无法确定版本或下载所选模板，命令会回退到 `latest`。
 
 要测试 beta 版本，请在运行命令前设置 `EXPO_BETA=1`：
 

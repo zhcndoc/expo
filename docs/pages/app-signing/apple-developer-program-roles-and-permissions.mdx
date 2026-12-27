@@ -43,6 +43,8 @@ CLI 会提示选择用于 Expo Build 的 [构建配置文件](/build/eas-json/#b
 
 > 对于已有凭据的项目，请参阅 [使用现有凭据](/app-signing/existing-credentials/)，了解如何将凭据同步到 Expo Services 或手动管理。
 
+<a id="steps-for-the-team-developer" />
+
 ## 团队开发者的步骤
 
 作为团队中的开发者，在终端窗口中运行 `eas build -p ios` 时，EAS CLI 会要求你登录 Apple Developer 账号。
@@ -55,9 +57,26 @@ CLI 会提示选择用于 Expo Build 的 [构建配置文件](/build/eas-json/#b
   ]}
 />
 
-按 <kbd>N</kbd> 可在没有访问权限时跳过登录 Apple Developer 账号（并避免登录你的个人 Apple Developer 账号，如果有的话）。CLI 会显示关于跳过 provisioning profile 验证和其他 app signing credential 验证的提示，并将继续使用现有凭据创建 Expo Build。
+EAS CLI 需要登录才能生成应用签名凭据，或在 Apple 服务器上验证已保存的凭据。如果此前已在 Expo 账户保存凭据，则无需登录。
+
+如果没有 Apple Developer 账户的访问权限，可按 <kbd>N</kbd> 跳过登录。如有个人 Apple Developer 账户，也无需使用它。CLI 会显示已跳过预置描述文件等签名凭据验证，随后继续使用现有凭据创建 Expo Build。
 
 EAS CLI 需要使用与 Expo 账号关联的 provisioning profile 来创建 iOS 构建。当你跳过登录时，Expo Build 将使用你组织的 Expo 账号中由 Apple Developer 账号授权用户更新的最新 provisioning profile 和其他凭据。
+
+<a id="skip-the-apple-account-prompt" />
+
+### 跳过 Apple 账户登录提示
+
+要跳过提示，请用 `--non-interactive` 标志运行构建：
+
+<Terminal cmd={['$ eas build --platform ios --non-interactive']} />
+
+此标志关闭该命令的所有交互提示。EAS CLI 无需登录 Apple 账户，会使用保存在 Expo 账户中的凭据，不验证分发证书，并显示警告 `Distribution Certificate is not validated for non-interactive builds.`。
+
+以下情形会导致非交互式构建失败：
+
+- **尚未保存应用凭据**。EAS CLI 会显示 `Credentials are not set up. Run this command again in interactive mode.`。必须先由获得授权的 Apple Developer 账户用户生成凭据。
+- **预置描述文件无效**。EAS CLI 需要团队 App Store Connect（ASC）API 密钥才能更新描述文件。仅当环境变量中找不到此密钥，且项目也未配置用于 Expo Submit 的密钥时，构建才会失败。参见[为 Apple 团队提供 ASC API 令牌](/build/building-on-ci/#optional-provide-an-asc-api-token-for-your-apple-team)。
 
 ## 其他信息
 
@@ -77,8 +96,8 @@ EAS CLI 需要使用与 Expo 账号关联的 provisioning profile 来创建 iOS 
 
 EAS CLI 只能接受 Apple 账号的邮箱和密码来登录你的 Apple Developer 账号。你无法登录 [Federated Apple Developer account](https://support.apple.com/en-in/guide/apple-business-manager/axmb19317543/web) 并对 distribution certificate 或 provisioning profile 进行更新。如果你的构建凭据不需要任何更改，你可以跳过登录。然后你就可以继续构建，EAS CLI 将继续使用你当前上传的凭据。
 
-但是，你可以在运行 `eas build` 命令时提供具有 Admin 访问权限的 Apple Store Connect (ASC) API token，以检查和更新 Apple 凭据。按照[为你的 Apple 团队提供 ASC API token](/build/building-on-ci/#optional-provide-an-asc-api-token-for-your-apple-team)中的步骤，通过向 `eas build` 命令传递所需的 token 值来创建构建。
+也可提供具有 Admin 访问权限的团队 App Store Connect（ASC）API 密钥，检查和更新 Apple 凭据。按[在 CI 中提供 ASC API 密钥](/build/building-on-ci/#optional-provide-an-asc-api-token-for-your-apple-team)的步骤设置，再将密钥值提供给 `eas build` 命令。
 
 #### Expo Submit
 
-Expo Submit 使用 ASC API token 提交到 TestFlight。如果你有联邦 Apple Developer 账号，可以按照标准的 Expo Submit 设置来配置。它允许你使用 `eas build --auto-submit` 自动提交你的构建。
+Expo Submit 使用 ASC API 密钥提交到 TestFlight。如果使用联合 Apple Developer 账户，可遵循标准的 Expo Submit 配置流程，通过 `eas build --auto-submit` 自动提交构建。

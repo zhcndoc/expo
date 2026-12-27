@@ -1,0 +1,157 @@
+---
+title: NavigationDrawer
+description: Jetpack Compose 导航抽屉组件，用于在主内容旁或上方显示目的地列表。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android']
+isAlpha: true
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+
+> **important** 导航抽屉组件为 [Alpha](/more/release-statuses/#alpha) API。`@expo/ui` 的次版本发布可能会引入破坏性更改。
+
+Expo UI 导航抽屉与 Material 3 [导航抽屉](https://developer.android.com/develop/ui/compose/components/drawer) API 对应。抽屉共有三种类型：
+
+- `ModalNavigationDrawer` 打开时覆盖在内容上方，并在内容上显示遮罩。
+- `DismissibleNavigationDrawer` 打开时会将内容推到一旁。
+- `PermanentNavigationDrawer` 会一直显示在内容旁边。
+
+在 `DrawerContent` 插槽中放入相同类型的抽屉面板（`ModalDrawerSheet`、`DismissibleDrawerSheet` 或 `PermanentDrawerSheet`），再将 `NavigationDrawerItem` 组件放入面板。
+
+<a id="installation" />
+
+## 安装
+
+<APIInstallSection />
+
+<a id="usage" />
+
+## 用法
+
+<a id="modal-drawer" />
+
+### 模态抽屉
+
+通过 ref 打开和关闭抽屉。每次抽屉打开或关闭时会调用 `onCurrentValueChange`，例如响应滑动操作或调用 ref 方法时。挂载时不会调用。为匹配 Material 3 布局，请将 `NavigationDrawerItem.ItemPadding` 传给各项目的 `padding` 修饰符。
+
+```tsx
+import {
+  Button,
+  Column,
+  Host,
+  ModalDrawerSheet,
+  ModalNavigationDrawer,
+  NavigationDrawerItem,
+  type NavigationDrawerRef,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import { padding } from '@expo/ui/jetpack-compose/modifiers';
+import { useState } from 'react';
+
+const { start, top, end, bottom } =
+  NavigationDrawerItem.ItemPadding;
+
+export default function ModalDrawerExample() {
+  const [drawer, setDrawer] = useState<NavigationDrawerRef | null>(
+    null
+  );
+  const [selected, setSelected] = useState('Inbox');
+
+  return (
+    <Host style={{ flex: 1 }}>
+      <ModalNavigationDrawer
+        ref={setDrawer}
+        onCurrentValueChange={value => console.log(value)}>
+        <ModalNavigationDrawer.DrawerContent>
+          <ModalDrawerSheet>
+            {['Inbox', 'Sent'].map(item => (
+              <NavigationDrawerItem
+                key={item}
+                selected={selected === item}
+                onClick={() => {
+                  setSelected(item);
+                  drawer?.close();
+                }}
+                modifiers={[padding(start, top, end, bottom)]}>
+                <NavigationDrawerItem.Label>
+                  <Text>{item}</Text>
+                </NavigationDrawerItem.Label>
+              </NavigationDrawerItem>
+            ))}
+          </ModalDrawerSheet>
+        </ModalNavigationDrawer.DrawerContent>
+        <ModalNavigationDrawer.Content>
+          <Column>
+            <Text>{selected}</Text>
+            <Button onClick={() => drawer?.open()}>
+              <Text>Open drawer</Text>
+            </Button>
+          </Column>
+        </ModalNavigationDrawer.Content>
+      </ModalNavigationDrawer>
+    </Host>
+  );
+}
+```
+
+<a id="back-gesture" />
+
+### 返回手势
+
+应用需要处理模态及可关闭抽屉的系统返回操作。若要在返回前关闭已打开的抽屉，可以通过 React Native 的 [`BackHandler`](https://reactnative.dev/docs/backhandler) 注册 `hardwareBackPress` 监听器。通过 `initialValue` 和 `onCurrentValueChange` 跟踪抽屉是否打开。如果已打开，请在 ref 上调用 `close()`，并返回 `true` 消费该事件。屏幕失去焦点时应移除监听器，让当前活动的屏幕可以处理返回操作。
+
+在 Expo Router 中，请在抽屉打开期间通过 [`useFocusEffect`](/router/reference/focus-handling/#run-an-effect-when-a-screen-is-focused) 回调注册监听器。如果初始屏幕上的抽屉已打开，可用 `setTimeout` 推迟注册，并在焦点 effect 清理时清除定时器。这样路由器可以先注册自己的监听器。`BackHandler` 会先调用最近注册的监听器。
+
+<a id="swipe-gestures" />
+
+### 滑动手势
+
+将 `gesturesEnabled` 设为 `false` 可禁止用户通过滑动打开和关闭抽屉，ref 方法仍然可用。
+
+```tsx
+<ModalNavigationDrawer ref={setDrawer} gesturesEnabled={false}>
+  {/* ... */}
+</ModalNavigationDrawer>
+```
+
+<a id="permanent-drawer" />
+
+### 固定抽屉
+
+`PermanentNavigationDrawer` 没有打开或关闭状态，因此没有 ref。请用修饰符设置面板宽度。
+
+```tsx
+import { width } from '@expo/ui/jetpack-compose/modifiers';
+
+<PermanentNavigationDrawer>
+  <PermanentNavigationDrawer.DrawerContent>
+    <PermanentDrawerSheet modifiers={[width(240)]}>
+      {/* items */}
+    </PermanentDrawerSheet>
+  </PermanentNavigationDrawer.DrawerContent>
+  <PermanentNavigationDrawer.Content>
+    {/* content */}
+  </PermanentNavigationDrawer.Content>
+</PermanentNavigationDrawer>;
+```
+
+## API
+
+```tsx
+import {
+  DismissibleDrawerSheet,
+  DismissibleNavigationDrawer,
+  ModalDrawerSheet,
+  ModalNavigationDrawer,
+  NavigationDrawerItem,
+  PermanentDrawerSheet,
+  PermanentNavigationDrawer,
+} from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/navigationdrawer"
+  apiName="NavigationDrawer"
+/>

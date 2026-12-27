@@ -20,14 +20,18 @@ import { Tab, Tabs } from '~/ui/components/Tabs';
 ## 命令
 
 | 命令                                               | 用途                                  |
-| -------------------------------------------------- | ------------------------------------------------------------------------ |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | [`simulator:availability`](#simulatoravailability) | 检查当前项目的账户是否可以使用 Expo Simulators |
+| [`simulator:devices`](#simulatordevices) | 列出 Expo 建议使用的设备，以及对应的 `--device` 值 |
 | [`simulator:start`](#simulatorstart)               | 创建会话并等待其控制器配置              |
 | [`simulator`](#simulatorstart) | 与 `simulator:start` 相同 |
 | [`simulator:control`](#simulatorcontrol) | 在运行中的 iOS 会话上执行受支持的设备操作 |
+| [`simulator:control:connection`](#keep-the-control-connection-open) | 打开、检查或关闭保持打开的控制连接 |
 | [`simulator:exec`](#simulatorexec)                 | 在加载 **.env.eas-simulator** 的情况下运行另一个命令 |
 | [`simulator:events`](#simulatorevents)             | 显示已记录的活动，或跟踪运行中会话的活动    |
-| [`simulator:logs`](#simulatorlogs) | 显示 iOS 会话的应用日志，或在会话停止后下载 |
+| [`simulator:logs`](#simulatorlogs) | 显示 iOS 会话的应用日志，或在会话停止后下载所保存的日志 |
+| [`simulator:network-requests`](#simulatornetwork-requests) | 查看捕获的 iOS 网络请求，或下载捕获结果 |
+| [`simulator:crashes`](#simulatorcrashes) | 读取 iOS 崩溃报告，或下载所保存的报告 |
 | [`simulator:egress`](#simulatoregress) | 为使用 `--egress local` 启动的会话运行本地出站访问客户端 |
 | [`simulator:get`](#simulatorget)                   | 获取状态、连接详细信息、仪表板 URL、时间戳和构建产物 |
 | [`simulator:list`](#simulatorlist)                 | 列出并筛选当前项目的会话                  |
@@ -38,6 +42,12 @@ import { Tab, Tabs } from '~/ui/components/Tabs';
 <Terminal cmd={['$ eas simulator:availability --json']} />
 
 `--json` 是可选标志。它为智能体和自动化输出稳定的机器可读结果。省略时输出人类可读内容。JSON 对象包含 `available` 和 `accountName`。账户没有访问权限时还会包含 `billingUrl`，即账户的账单页面 URL。此命令不会创建会话或消耗模拟器用量。
+
+## `simulator:devices`
+
+<Terminal cmd={['$ eas simulator:devices --platform android']} />
+
+列出 Expo 推荐用于会话的设备。输出会显示各设备的名称以及可传给 `simulator:start --device` 的值，并标出各平台的默认设备。省略 `--platform` 则列出两个平台的设备。使用 `--json` 时，输出为以平台为键的对象，每个平台的值是由设备对象组成的数组，每个设备对象包含 `identifier`、`displayName` 和 `isDefault`。此命令不需要项目，也不会创建会话。详见 [Expo Simulators 设备](/eas/simulators/reference/devices/)。
 
 ## `simulator:start`
 
@@ -98,11 +108,12 @@ import { Tab, Tabs } from '~/ui/components/Tabs';
 重要标志：
 
 | 标志                        | 描述                                                                                                                                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--import` | 保存了启动选项与控制操作的 JSON 文件。命令行传入的同名选项会覆盖文件中的值。详见[从保存的文件启动](#start-from-a-saved-file)。 |
 | `-p, --platform`            | `android` 或 `ios`。在非交互模式下为必填项；在交互式终端中会提示输入                                                                                  |
 | `--name`                    | 人类可读的会话名称，会显示在 `simulator:list`、`simulator:get` 和 expo.dev 中                                                                                           |
 | `--tag` | 为会话分组的标签，例如每个应用变体一个标签。需要多个标签时重复传入。以小写保存 |
-| `--device` | Android 虚拟设备硬件配置，或 iOS 模拟器的名称或唯一设备标识符（UDID）。省略时由运行器选择设备 |
+| `--device` | Android 虚拟设备硬件配置，或者 iOS Simulator 名称或唯一设备标识符（UDID）。省略时由运行器选择。运行 `simulator:devices` 可查看建议值。 |
 | `--system-image` | Android SDK 系统镜像包，例如 `system-images;android-35-ext15;google_apis_playstore;x86_64`。仅限 Android。值包含分号，需要用引号括起来。省略时使用运行器的默认镜像。参阅 [设备](/eas/simulators/reference/devices/) |
 | `--build-id`                | 在会话就绪前安装并启动的 Expo Build                                                                                                                    |
 | `--build-fingerprint` | Expo Build 构建的指纹哈希。安装具有此指纹、已完成且模拟器可以安装的最新构建产物 |
@@ -112,16 +123,18 @@ import { Tab, Tabs } from '~/ui/components/Tabs';
 | `--launch-arg`              | 应用启动时传递给已安装应用的参数。多个参数需重复使用该标志                                                                                  |
 | `--open-url`                | 启动后在已安装应用中打开的 Expo 或开发客户端 URL                                                                                                       |
 | `--type` | 会话类型。默认为 `agent-device`。每种类型都包含浏览器预览。使用 `agent-device`、`appium` 或 `argent` 可进行程序化控制，使用 `web-preview-only` 仅提供浏览器预览 |
-| `--public-link` | 输出包含预览令牌的公开浏览器预览链接，预览中的 **分享** 也会复制此链接。任何获得链接的人都可以查看模拟器，在 iOS 上还可控制设备。省略时，预览链接要求登录有项目访问权限的 Expo 账户。参阅 [浏览器预览链接](#browser-preview-links) |
+| `--public-link` | 输出带有预览令牌的公共浏览器预览链接。预览中的 **Share** 会复制该链接。获得链接的人都可查看与控制模拟器。省略该选项时，需要登录有项目访问权限的 Expo 账户才能打开预览链接。详见[浏览器预览链接](#browser-preview-links)。 |
 | `--frame-ancestor` | 可以在 iframe 中嵌入浏览器预览的网页来源，例如 `https://app.example.com` 或 `https://*.example.com`。可重复传入，最多 10 个来源。也会输出带预览令牌的预览主机 URL。参阅 [在自己的网页上显示 Expo Simulators 会话](/eas/simulators/how-to/embed-a-session/) |
 | `--cors-origin` | 可以调用预览主机 API 的网页来源，例如使用 `@expo/hub-client` 渲染设备画面的网页。规则与 `--frame-ancestor` 相同。也会输出带预览令牌的预览主机 URL |
 | `--package-version`         | 控制器软件包版本。默认为服务的最新版本                                                                                                           |
 | `--max-duration-minutes` | 自动停止会话的时长，最高为付费套餐限制的 115 分钟。默认为 115 分钟 |
 | `--egress` | `local` 将设备网络流量经此计算机发出。在 Android 上包括模拟器的所有 TCP 流量。在 iOS 上包括遵从系统代理或代理环境变量的 HTTP(S) 和 WebSocket 流量，例如 gRPC 和 libcurl。参阅 [Expo Simulators 中的网络流量与本地出站访问](/eas/simulators/how-it-works/network-inspection/) |
 | `--egress-allow` | 模拟器可通过本地出站访问连接的本机或本地网络上的精确 `host:port`，例如 `localhost:3000`。需要多个目的地时重复传入。须与 `--egress local` 同时使用 |
-| `--network-capture` | 将 iOS 设备上应用的 HTTP(S) 流量记录为 HTTP Archive（HAR）。仅限 iOS。与 `--egress local` 互斥。参阅 [记录网络流量](/eas/simulators/how-it-works/network-inspection/#record-network-traffic) |
+| `--network-capture` | 将 iOS 设备上应用的 HTTP(S) 流量记录为 HTTP Archive（HAR）。仅适用于 iOS。详见[记录网络流量](/eas/simulators/how-it-works/network-inspection/#record-network-traffic)。 |
+| `--network-capture-recording` | 将网络捕获保存为 HAR 产物，供会话停止后下载。需要 `--network-capture`。 |
 | `--network-capture-field` | 记录中额外保留的内容，可选 `header`、`query`、`request-body` 或 `response-body`。可重复传入，或传入用逗号分隔的列表。须与 `--network-capture` 同时使用 |
-| `--max-idle-time-minutes` | 会话持续无活动达到指定分钟数时停止。省略时会话会运行到最长时长。Android 的 `web-preview-only` 会话不支持此标志 |
+| `--log-source` | 会话停止后要记录并上传的 Android 日志，可选择 `emulator-output`、`device-logcat` 或两者。若要同时记录两者，请重复传入此选项。默认 `emulator-output`。仅适用于 Android。`device-logcat` 会记录整个设备的日志，可能包含 Expo Simulators 未脱敏的凭据和个人数据。 |
+| `--max-idle-time-minutes` | 会话无活动达到此分钟数后停止。省略时无空闲超时，会话将一直运行到最长时限。 |
 | `--out-config-type` | `dotenv`（默认）会写入 **.env.eas-simulator**，`env` 会输出 shell 导出语句 |
 | `--[no-]force`              | 当环境中已存在会话 ID 时，是否创建新会话。默认为 `true`                                                                        |
 | `--non-interactive`         | 会话就绪后返回，而不是保持连接                                                                                                                  |
@@ -129,7 +142,7 @@ import { Tab, Tabs } from '~/ui/components/Tabs';
 
 `--build-id`、`--build-fingerprint`、`--application-archive-url` 和 `--expo-go` 是互斥的应用来源。`--launch-arg` 和 `--open-url` 需要其中一个应用来源，因为启动命令需要有已安装的应用才能启动。
 
-即使传入 `--json`，默认的 `dotenv` 输出仍会写入配置。要省略文件，请使用 `--out-config-type env`。`env` 输出省略 `EAS_SIMULATOR_SESSION_ID`，因此请为 `simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs` 和 `simulator:control` 传入 `--id <session-id>`。
+即使传入 `--json`，默认的 `dotenv` 输出也会写入配置。如果明确不希望写入文件，请用 `--out-config-type env`。`env` 输出不含 `EAS_SIMULATOR_SESSION_ID`，因此要向需要会话 ID 的命令传入 `--id <session-id>`。
 
 常见 JSON 输出字段的格式如下。`remoteConfig` 中的字段取决于所选控制器：
 
@@ -147,6 +160,26 @@ import { Tab, Tabs } from '~/ui/components/Tabs';
 
 `remoteConfig` 包含控制工具凭据，请作为机密信息保管。浏览器预览链接为 `remoteConfig.webPreviewUrl`。对于 `web-preview-only` 会话，则为 `remoteConfig.previewUrl`。
 
+<a id="start-from-a-saved-file" />
+
+### 从保存的文件启动
+
+将启动选项和控制操作保存到 JSON 文件，再通过 `--import` 传入此文件：
+
+```json
+{
+  "version": 1,
+  "start": { "device": "iPhone 17 Pro", "type": "web-preview-only" },
+  "actions": [{ "action": "appearance.set", "params": { "value": "dark" } }]
+}
+```
+
+<Terminal cmd={['$ eas simulator:start --import ./simulator-session.json']} />
+
+`start` 中的各个键是 `simulator:start` 中的选项名称（去掉前导连字符），例如 `device`、`type` 或 `build-id`。文件不能设置 `import`、`json` 或 `non-interactive`。命令行传入的同名选项会覆盖文件中的值。
+
+会话就绪后，EAS CLI 按顺序运行 `actions`。如果其中一项操作失败，EAS CLI 会跳过后续操作并停止会话。操作使用 [`simulator:control`](#simulatorcontrol)，因此仅适用于 iOS。在 Android 上，`simulator:start` 会拒绝包含操作的文件。文件中的启动选项对两个平台都适用。
+
 <a id="browser-preview-links" />
 
 ### 浏览器预览链接
@@ -157,7 +190,7 @@ EAS CLI 默认输出私有浏览器预览链接。只有登录有项目查看权
 https://expo.dev/accounts/<account>/projects/<project>/simulator-sessions/<session-id>/preview
 ```
 
-使用 `--public-link` 时，EAS CLI 会输出包含预览令牌的公开链接，并显示警告。任何持有公开链接的人都能查看模拟器，无需登录 Expo。在 iOS 上还可以控制设备。
+使用 `--public-link` 时，EAS CLI 会输出包含预览令牌的公共链接并显示警告。得到公共链接的人可以查看和控制模拟器，无需登录 Expo。
 
 | `--json` 字段 | 私有链接（默认） | 公开链接（`--public-link`） |
 | --------------------------------------------------------- | ----------------------- | -------------------------------------------- |
@@ -190,7 +223,29 @@ Expo Simulators 会随会话保存 `--public-link` 设置，`simulator:get` 会�
 
 `--id` 用于选择会话。省略时，命令会从 **.env.eas-simulator** 或 shell 环境中读取 ID。`--output` 将返回的文件保存到计算机。`--json` 以 JSON 返回目录或操作结果，同时启用非交互模式。
 
+要从文件运行多个操作，请通过 `--import` 传入与 [`simulator:start --import`](#start-from-a-saved-file) 格式相同的 JSON。`simulator:control` 会忽略 `start` 部分。EAS CLI 会在运行前检查文件，随后按顺序执行，并在第一个失败的操作处停止。文件中的本地路径相对于该文件。`params` 中的路径指向远程计算机。
+
+<Terminal cmd={['$ eas simulator:control --import ./simulator-control.json']} />
+
 关于会话选择和操作查询，参阅 [使用 EAS CLI 控制远程 iOS 模拟器](/eas/simulators/how-to/control-with-eas-cli/)。
+
+<a id="keep-the-control-connection-open" />
+
+### 保持控制连接打开
+
+每次运行 `simulator:control` 命令都会打开会话连接。要在 macOS 或 Linux 上跨命令复用连接，请添加 `--keep-alive`。120 秒没有命令后会关闭连接。可通过 `--idle-timeout` 设置秒数，上限 86400。
+
+<Terminal cmd={['$ eas simulator:control appearance.set dark --keep-alive --idle-timeout 300']} />
+
+也可通过 `simulator:control:connection` 管理连接。传入 `open` 可在执行操作前建立连接，`status` 可检查连接，`close` 可关闭连接：
+
+<Terminal
+  cmd={[
+    '$ eas simulator:control:connection open --idle-timeout 300',
+    '$ eas simulator:control:connection status --json',
+    '$ eas simulator:control:connection close',
+  ]}
+/>
 
 ## `simulator:exec`
 
@@ -270,7 +325,44 @@ JSON 对象包含 `deviceRunSessionId` 和 `events` 数组。常见的事件字�
 
 <Terminal cmd={['$ eas simulator:logs --id <session-id> --output ./app-logs.ndjson']} />
 
-对于每台写入应用日志的 iOS 设备，Expo Simulators 都会将日志保存为 **app-logs.ndjson** 产物。每个产物最多包含会话前 30 分钟的应用日志，上限为 20 MiB。如果会话有多台设备，命令会提示选择文件。在非交互模式下，命令会报错并列出文件。使用 `--artifact <index>` 从列表中选择序号，序号从 1 开始。此命令仅提供 iOS 会话的日志。
+iOS 会话将应用日志保存为 **app-logs.ndjson** 产物。产物只保留会话前 30 分钟的应用日志，最多 20 MiB。有多个日志文件时，命令会提示选择。在非交互模式下，命令会列出文件并以错误退出。请将从 1 开始的编号通过 `--artifact <index>` 传入。
+
+iOS 会话提供实时日志。会话停止后，`--output` 可下载会话所记录的日志。Android 会话默认记录模拟器进程的 `emulator-output`。如需记录设备上应用的日志，请以 `--log-source device-logcat` 启动会话。Expo Simulators 会保留每个 Android 日志源的最近 20 MiB，因此较长会话开头的日志可能缺失。
+
+## `simulator:network-requests`
+
+需要 EAS CLI 28.1.0 或更高版本。
+
+在运行中且开启了[网络捕获](/eas/simulators/how-it-works/network-inspection/#record-network-traffic)的 iOS 会话中列出已完成的请求。命令默认从 **.env.eas-simulator** 读取会话 ID，也可通过 `--id <session-id>` 显式指定会话。
+
+<Terminal
+  cmd={[
+    '$ eas simulator:network-requests --limit 20 --timestamp',
+    '$ eas simulator:network-requests --request-id 1 --json',
+  ]}
+/>
+
+默认最多显示 100 条最近的请求。可通过 `--limit` 更改行数限制。将列表中的编号传给 `--request-id` 可查看详情，包括捕获时保留的标头和正文。
+
+`--follow` 会重放最多 500 条最近完成的请求，并在新请求完成时实时输出。使用 `--timestamp` 可包含请求开始时间。按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 停止跟踪。
+
+`--follow` 无法与 `--request-id`、`--output`、`--limit` 或 `--json` 同用。请用 `--json` 获取快照和请求详情。
+
+使用 `--output <path>` 可在会话运行期间保存 HTTP Archive（HAR）文件，或在会话停止后下载已保存的捕获结果。若要在会话结束后保存捕获结果，请在[启动时启用录制](/eas/simulators/how-it-works/network-inspection/#record-network-traffic)。如果捕获结果分成多个文件，请通过 `--artifact <index>` 选择需要的文件。详见[下载捕获结果](/eas/simulators/how-it-works/network-inspection/#download-the-capture)。
+
+## `simulator:crashes`
+
+需要 EAS CLI 28.1.0 或更高版本。
+
+列出运行中的 iOS 会话所产生的崩溃报告。命令从 **.env.eas-simulator** 读取会话 ID，也可用 `--id <session-id>` 显式选择会话。
+
+<Terminal
+  cmd={['$ eas simulator:crashes --timestamp', '$ eas simulator:crashes --report-id <report-id>']}
+/>
+
+通过 `--report-id` 传入列表中的 ID，可查看最新一次崩溃及其原生报告，以及可用的应用日志。添加 `--json` 可获取 JSON 格式的崩溃摘要或详情。再次运行列出崩溃的命令可查看新的报告。
+
+会话停止后，使用 `--output <path>` 下载所保存的一份 **.ips** 报告。如果有多份报告，可用 `--artifact <index>` 选择。详见[调查 iOS 崩溃](/eas/simulators/how-to/capture-evidence/#investigate-an-ios-crash)。
 
 ## `simulator:egress`
 
@@ -352,7 +444,9 @@ EAS_SIMULATOR_SESSION_ID='<session-id>'
 
 使用 `--egress local` 启动会话时，还会添加 `EAS_SIMULATOR_EGRESS_URL`、`EAS_SIMULATOR_EGRESS_TOKEN`、`EAS_SIMULATOR_EGRESS_FINGERPRINT`、`EAS_SIMULATOR_EGRESS_PORT`、`EAS_SIMULATOR_EGRESS_PLATFORM` 和 `EAS_SIMULATOR_EGRESS_ALLOW`。
 
-当文件包含会话 ID 时，对 `simulator:start`、`simulator:exec`、`simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs`、`simulator:control` 和 `simulator:egress`，文件值会覆盖 shell 环境中的同名变量。`simulator:egress --config-type env` 直接读取环境。部分命令也会从 shell 环境读取 `EAS_SIMULATOR_SESSION_ID`，包括 `simulator:get`、`simulator:stop`、`simulator:events`、`simulator:logs` 和 `simulator:control`。当文件没有会话 ID 且未传入 `--id` 时，这些命令会使用该环境变量。
+命令加载此文件时，如果其中包含会话 ID，则文件中的值会覆盖同名 Shell 变量。各命令如何使用该文件，详见[命令如何选择会话](/eas/simulators/how-it-works/agent-targeting/#how-a-command-selects-its-session)。
+
+可用 `simulator:egress --config-type env` 从 Shell 环境加载流量出口设置。
 
 将该文件添加到 **.gitignore**：
 

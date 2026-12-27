@@ -1,7 +1,7 @@
 ---
 title: Argent 和 Expo
 sidebar_title: Argent
-description: 使用 Argent，让你的 AI 代理在 Android 模拟器和 iOS 模拟器上控制、调试并分析你的 Expo 项目。
+description: 使用 Argent，让 AI 智能体在 Android 模拟器、iOS 模拟器和实体设备上控制、调试 Expo 项目并采集性能数据。
 ---
 
 import { Star06Icon } from '@expo/styleguide-icons/outline/Star06Icon';
@@ -11,19 +11,19 @@ import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Step } from '~/ui/components/Step';
 import { Terminal } from '~/ui/components/Snippet';
 
-[Argent](https://argent.swmansion.com) 是 Software Mansion 推出的一款 agentic 工具包。就像 Claude Code 或 Codex 这样的 AI agent 会读取你的代码和文档一样，Argent 让同一个 agent 直接访问你正在运行的应用：它可以在 Android 模拟器或 iOS 模拟器上 **控制、调试和分析** 你的 Expo 应用。你只需设置一次，然后通过 [Model Context Protocol（MCP）](/mcp/) 将它连接到你的编辑器。
+[Argent](https://argent.swmansion.com) 是 Software Mansion 的智能体工具包，让 Claude Code、Codex 等 AI 智能体直接访问正在运行的应用。借助 Argent，智能体可以在手机、电视、桌面和 Web 上**控制、调试并分析应用性能**。在 Android 和 iOS 上，它支持各自的模拟环境和实体设备。只需设置一次，再通过[模型上下文协议（MCP）](/mcp/)接入智能体。
 
 > **info** Argent 由 [Software Mansion](https://swmansion.com) 构建并维护，可免费使用。有关其全部功能，请参阅 [Argent 网站](https://argent.swmansion.com)。
 
 <Prerequisites>
-  <Requirement title="Node.js 18 或更高版本">
-    Argent 的 CLI 需要 Node.js 18 或更新版本。
+  <Requirement title="Node.js 22.18 或更高版本">
+    Argent CLI 需要 Node.js 22.18 或更高版本，不支持 Node.js 23.0 至 23.7。
   </Requirement>
-  <Requirement title="正在运行的 Android 模拟器或 iOS 仿真器">
-    对于 Android，请安装 [Android SDK Platform Tools
-    (`adb`)](/workflow/android-studio-emulator/#set-up-android-studio)，确保 `adb` 已添加到你的
-    `PATH` 中，并且有可用的模拟器。对于 iOS，请使用已安装 [Xcode
-    的 macOS](/workflow/ios-simulator/#setup-xcode-and-watchman)。
+  <Requirement title="模拟器或实体设备">
+    对于 Android，请安装 [Android SDK 平台工具（`adb`）](/workflow/android-studio-emulator/#set-up-android-studio)，确认 `adb` 位于 `PATH` 中，并准备好模拟器或通过 `adb` 连接实体设备。对于 iOS，请在 macOS 上[安装 Xcode](/workflow/ios-simulator/#setup-xcode-and-watchman)。
+  </Requirement>
+  <Requirement title="iPhone 实体设备的额外设置">
+    要使用实体 iPhone，请用 Apple ID 登录 Xcode，免费账户即可。打开 iPhone 上的开发者模式，保持解锁，并通过 USB 或网络连接到 Mac 上的 Xcode。Argent 首次启动时需要几分钟在 iPhone 上构建并安装测试运行器应用，接着 iOS 会要求在设置中信任该应用的开发者。具体步骤见[实体 iOS 设备](https://docs.swmansion.com/argent/docs/features/physical-ios-devices)。
   </Requirement>
 </Prerequisites>
 
@@ -33,18 +33,18 @@ import { Terminal } from '~/ui/components/Snippet';
 
 ### 设置 Argent
 
-在你的 Expo 项目根目录中，运行初始化命令。向导会检测你的编辑器，注册 Argent MCP 服务器，并将其技能和代理定义复制到你的工作区。
+从 Expo 项目根目录运行初始化命令。向导会全局安装 Argent，检测所用智能体，注册 Argent MCP 服务器，并将其技能复制到工作区。
 
 <Terminal
   cmd={{
-    npm: ['$ npx @swmansion/argent init'],
-    yarn: ['$ yarn dlx @swmansion/argent init'],
-    pnpm: ['$ pnpm dlx @swmansion/argent init'],
-    bun: ['$ bunx @swmansion/argent init'],
+    npm: ['$ npx @swmansion/argent@latest init'],
+    yarn: ['$ yarn dlx @swmansion/argent@latest init'],
+    pnpm: ['$ pnpm dlx @swmansion/argent@latest init'],
+    bun: ['$ bunx @swmansion/argent@latest init'],
   }}
 />
 
-你的编辑器会使用 `argent` 命令启动 Argent MCP 服务器，因此请全局安装 Argent，并确保该命令已添加到你的 `PATH` 中。然后重启编辑器，以便它获取新的配置。
+默认情况下，智能体通过全局安装的 `argent` 命令启动 Argent MCP 服务器。如果向导结束后 Shell 仍然找不到 `argent`，请全局安装 Argent：
 
 <Terminal
   cmd={{
@@ -55,21 +55,29 @@ import { Terminal } from '~/ui/components/Snippet';
   }}
 />
 
+重启智能体以载入新配置。
+
 </Step>
 
 <Step label="2">
 
-### 在模拟器或仿真器上运行你的应用
+<a id="run-your-app" />
 
-Argent 作用于正在运行的应用，因此请在 Android 模拟器或 iOS 仿真器上启动你的 Expo 应用。使用 [development build](/develop/development-builds/introduction/) 或在 Expo Go 中进行测试，并保持开发服务器运行。
+### 运行应用
+
+智能体可以启动模拟器，并用 Argent 启动、重启或重新安装应用。先构建[开发构建](/develop/development-builds/introduction/)或通过 Expo Go 安装应用，并让开发服务器保持运行。也可以自行启动应用：
 
 <Terminal
   cmd={[
-    '# 在模拟器或仿真器上运行开发构建',
+    '# Run a development build on an emulator or simulator',
     '$ npx expo run:android',
     '$ npx expo run:ios',
     '',
-    '# 或启动开发服务器并在 Expo Go 中测试',
+    '# Or pick a connected physical device',
+    '$ npx expo run:android --device',
+    '$ npx expo run:ios --device',
+    '',
+    '# Or start the development server and test in Expo Go',
     '$ npx expo start',
   ]}
 />
@@ -80,7 +88,7 @@ Argent 作用于正在运行的应用，因此请在 Android 模拟器或 iOS �
 
 ### 向你的代理发出指令
 
-在编辑器中打开你的项目，然后打开其代理面板，描述你希望对正在运行的应用执行的操作。例如，让它启动应用、点击按钮并读取日志。
+在项目中启动智能体，描述希望对运行中的应用执行什么操作。例如，请它打开应用、轻按按钮并读取日志。
 
 </Step>
 
@@ -100,11 +108,13 @@ Take a screenshot of the running app and describe what's on screen.
 
 ## Argent 允许你的 agent 执行什么操作
 
-一旦连接成功，你的 agent 就可以在模拟器或仿真器上的实时应用中进行操作：
+连接后，智能体可对运行中的应用执行操作：
 
 - **控制**：启动应用、点击、滑动、在输入框中输入、打开深层链接，并通过辅助功能树进行导航，以运行多步骤流程。
 - **调试**：读取控制台日志、浏览视图层级结构、检查 React 组件树，并在 JavaScript 层和原生层查看网络请求及其负载。
 - **性能分析**：同时记录 React 和原生性能分析，追踪慢速的 React 提交到其背后的原生堆栈帧，并发现 UI 卡顿、渲染级联和内存泄漏。
+
+实体 iPhone 仅支持其中部分工具，见[限制和提示](#limitations-and-tips)。
 
 ## 示例提示
 
@@ -152,10 +162,13 @@ Argent 通过 MCP 连接，因此它可以与 Expo 自有的代理工具配合�
   ]}
 />
 
+<a id="limitations-and-tips" />
+
 ## 限制和提示
 
-- Argent 支持 Android 模拟器和 iOS 仿真器。
+- 实体 iPhone 支持 Argent 的部分工具。iOS 上的 JavaScript 调试、React 和原生性能分析，以及原生视图检查仅支持模拟器。Argent 不支持实体 iPad。
+- 除 Android 和 iOS 外，Argent 还可控制 Apple TV、Android TV、Fire TV、在 Chromium 中运行的 Expo Web 应用、Mac 应用及 HarmonyOS 设备（实验性）。详见[支持的平台](https://docs.swmansion.com/argent/docs/fundamentals/supported-platforms)。
 - 让 Argent 在可以时于设备上启动或重新启动应用。如果你自己启动设备，Argent 可能无法看到系统对话框或原生模态框。
 - 在 Expo Go 中，Argent 可以控制应用、读取 React 组件树并运行 React 性能分析器。原生性能分析需要开发构建，因为在 Expo Go 中，它分析的是 Expo Go 宿主应用，而不是你的代码。
 - React 组件树和 React 性能分析器依赖于 JavaScript 调试连接，因此请保持开发服务器运行。
-- 有关完整且最新的功能列表，请参阅 [Argent 文档](https://argent.swmansion.com)。
+- 有关配置、故障排查与完整工具参考，请参阅 [Argent 文档](https://docs.swmansion.com/argent/docs/fundamentals/getting-started)。

@@ -8,9 +8,7 @@ import { Collapsible } from '~/ui/components/Collapsible';
 import { FAQ } from '~/ui/components/FAQ';
 import { Terminal } from '~/ui/components/Snippet';
 
-默认情况下，Expo Simulators 设备的网络流量从 Expo 基础设施发出。第三方服务器看到的是 Expo IP 地址，设备无法访问计算机或私有网络中的服务器。使用 **本地出站访问** 时，iOS 模拟器会话通过你的计算机发送经代理的流量。服务器此时看到的是你的 IP 地址。模拟器也能访问你在本地网络中允许的目的地。
-
-<a id="default-network-path" />
+默认情况下，Expo Simulators 设备的网络流量从 Expo 基础设施出口发出。第三方服务器看到的是 Expo IP 地址，设备也无法访问你的电脑或私有网络上的服务器。使用**本地出口**时，Android 或 iOS 会话会将代理流量经你的电脑发出。此时服务器看到的是你的 IP 地址，模拟器可访问你在网络上允许的目标。
 
 ## 默认网络路径
 
@@ -19,8 +17,6 @@ import { Terminal } from '~/ui/components/Snippet';
 | 默认设备的所有流量 | Expo 基础设施 |
 
 要在未启用本地出站访问时连接本机的 Metro，请通过公开隧道启动 Metro。参阅 [通过 Metro 在远程模拟器上使用 Fast Refresh](/eas/simulators/how-to/iterate-on-your-code/)。
-
-<a id="how-local-egress-works" />
 
 ## 本地出站访问的工作原理
 
@@ -43,8 +39,6 @@ import { Terminal } from '~/ui/components/Snippet';
 
 在交互模式下，启动命令在同一个终端中运行出站访问客户端。使用 `--non-interactive` 时，请在另一个终端中运行 `eas simulator:egress`。参阅 [`simulator:egress`](/eas/simulators/reference/cli/#simulatoregress)。
 
-<a id="which-traffic-local-egress-covers" />
-
 ## 本地出站访问覆盖的流量
 
 在 Android 上，来自模拟器的所有 TCP 流量都从你的计算机发出。UDP 和 QUIC 等无法使用代理的流量会被拒绝。忽略系统代理的应用会在远程计算机上进行 DNS 解析。
@@ -59,8 +53,6 @@ import { Terminal } from '~/ui/components/Snippet';
 | 同时忽略系统代理和环境变量的连接 | 在模拟器中被拒绝。 |
 
 会话日志会列出被拒绝的连接，并记录尝试建立连接的函数。每个进程中的每个目的地仅记录一次。
-
-<a id="reach-a-server-on-your-computer" />
 
 ## 访问计算机上的服务器
 
@@ -77,6 +69,8 @@ import { Terminal } from '~/ui/components/Snippet';
 <a id="inspect-requests" />
 
 ## 检查请求
+
+在 iOS 上，可用[网络捕获](#record-network-traffic)在 [EAS CLI 中跟踪已完成的请求](#follow-requests-in-your-terminal)。
 
 agent-device 可以从应用日志读取并列出近期 HTTP 和 HTTPS 请求。通过 `simulator:exec` 运行 `network` 命令。请查看与所安装版本对应的选项：
 
@@ -96,9 +90,11 @@ agent-device 可以从应用日志读取并列出近期 HTTP 和 HTTPS 请求。
   ]}
 />
 
-会话运行时，浏览器预览在 **工具** 面板中的 **网络请求** 区域列出每个请求。要通过 EAS CLI 从命令行下载记录，还需传入 `--public-link`。参阅 [下载记录](#download-the-recording)。
+如需在会话停止后保存捕获结果，请同时添加 `--network-capture-recording` 和 `--network-capture`。
 
-> **warning** 网络捕获会解密 HTTPS。保留的请求体和查询值可能含有明文凭据，因为捕获过程不会对其脱敏。只保留需要的字段，并将预览链接和下载的文件作为机密信息保管。捕获期间，启用了证书固定的应用将无法连接。
+会话运行期间，可在浏览器预览的 **Tools** 面板中通过 **Network requests** 查看捕获的请求。也可以[在终端跟踪请求](#follow-requests-in-your-terminal)。
+
+> **warning** 网络捕获会解密 HTTPS，保留下来的正文和查询参数值可能含有明文凭据。使用 `--network-capture-recording` 时，Expo Simulators 会将 HAR 作为会话产物保存到上传后的第 30 天。有权查看项目的成员都可以获取该产物的下载链接。请只保留必要字段，并将预览链接、产物下载链接和 HAR 文件当作密文对待。启用捕获期间，使用证书固定的应用无法建立连接。
 
 ### 记录的内容
 
@@ -106,13 +102,15 @@ agent-device 可以从应用日志读取并列出近期 HTTP 和 HTTPS 请求。
 
 - 重新启动已经运行的应用，以记录其流量。在 agent-device 和 Argent 会话中，捕获可以在已安装应用首次启动后开始。在这种情况下，捕获会遗漏应用仅在启动时发送的请求。重新启动应用不一定会再次发送这些请求。
 - 捕获不会记录 Apple 系统应用（例如 Safari）的流量，也不会记录使用 `URLSession.shared` 的请求。
-- Android 上以及会话通过 `--egress local` 将流量发送到你的计算机时，都无法使用网络捕获。如果同时传递 `--network-capture` 和 `--egress local`，`eas simulator:start` 会失败并显示错误。
+- 在 iOS 上，网络捕获可以和 `--egress local` 一起使用。
+
+<a id="choose-what-to-keep" />
 
 ### 选择保留的内容
 
-默认情况下，记录只保留每个请求的方法、URL、状态、时间和大小，并编辑 URL 中的查询值。使用 `--network-capture-field` 可保留更多内容：
+默认情况下，网络捕获仅保留各请求的方法、URL、状态、耗时和大小，并隐去 URL 中的查询参数值。使用 `--network-capture-field` 可保留更多字段：
 
-| 字段            | 记录还会保留的内容                                                     |
+| 字段 | 额外保留的内容 |
 | --------------- | ---------------------------------------------------------------------------------------------------------- |
 | `header`        | 请求和响应标头。通常包含凭据的标头（例如 `Authorization`）会被编辑。   |
 | `query`         | URL 中的查询值                                                        |
@@ -127,27 +125,37 @@ agent-device 可以从应用日志读取并列出近期 HTTP 和 HTTPS 请求。
   ]}
 />
 
-<a id="download-the-recording" />
+<a id="follow-requests-in-your-terminal" />
 
-### 下载记录
+### 在终端跟踪请求
 
-记录仅在捕获开启时存在。请在停止会话或在 **网络请求** 下选择 **关闭并重启** 前下载记录。这两种操作都会删除记录。下载文件为 HTTP Archive（HAR）格式，可通过浏览器开发者工具或 HTTP 调试工具打开。Expo Simulators 不会将其保存为会话产物。
+使用应用期间，可以跟踪已完成的请求：
+
+<Terminal cmd={['$ eas simulator:network-requests --id <session-id> --follow --timestamp']} />
+
+如果发现需要检查的请求，可传入列表中的该请求编号：
+
+<Terminal cmd={['$ eas simulator:network-requests --id <session-id> --request-id 1']} />
+
+仅当捕获保留了该请求的标头和响应体时，详情才会显示这些字段。重启捕获后，请先重新查看列表再使用请求编号，新捕获可能重复使用相同的编号。详见 [`simulator:network-requests`](/eas/simulators/reference/cli/#simulatornetwork-requests)。
+
+<a id="download-the-capture" />
+
+### 下载捕获结果
+
+下载 HTTP Archive（HAR）文件，便可在浏览器开发者工具或 HTTP 调试工具中打开。
 
 要在浏览器中下载，请打开浏览器预览中的 **工具** 面板。在 **网络请求** 下选择下载图标，提示为 **将会话下载为 HAR**。
 
-要从命令行下载，需要预览 API URL 和预览令牌。如果使用 `--public-link` 启动了会话，可通过 EAS CLI 获取：
+使用 EAS CLI 下载实时捕获结果。请用有权查看此项目的 Expo 账户登录 EAS CLI。
 
-<Terminal cmd={['$ eas simulator:get --json']} />
+<Terminal cmd={['$ eas simulator:network-requests --id <session-id> --output ./capture.har']} />
 
-从输出中复制 `remoteConfig.previewApiUrl`，格式为 `https://<preview-host>/?token=<token>`。对于使用私有链接的会话，EAS CLI 会在输出中省略 `previewApiUrl`。请从 [REST API](/eas/simulators/reference/rest-api/#get-a-session) 获取 `previewApiUrl` 和 `webPreviewToken`。参阅 [浏览器预览链接](/eas/simulators/reference/cli/#browser-preview-links)。
+如果通过 `--network-capture-recording` 启动会话，会话停止后可用相同命令下载。如果已保存实时捕获结果，请选择新的输出路径。如果捕获有多个部分，使用 `--artifact <index>` 选择其中一部分。
 
-请通过 `Authorization` 请求头发送令牌。捕获路由只接受请求头中的令牌：
+也可以在 expo.dev 上的会话页，或在 `eas simulator:get --json` 返回的 `artifacts` 中找到已保存的捕获结果。
 
-<Terminal
-  cmd={[
-    '$ curl -fsS -H "Authorization: Bearer <token>" -o capture.har "https://<preview-host>/network-capture.har"',
-  ]}
-/>
+没有使用 `--network-capture-recording` 时，请在会话运行期间下载。在浏览器预览中选择 **Turn off and restart** 会清除实时捕获结果。
 
 文件中的每个条目都包含请求和响应、状态和时间信息，以及你选择保留的标头和正文。
 

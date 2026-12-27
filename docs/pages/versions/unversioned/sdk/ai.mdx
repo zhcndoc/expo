@@ -4,7 +4,6 @@ description: 一个用于通过系统提供的设备端语言模型生成文本�
 sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-ai'
 packageName: 'expo-ai'
 platforms: ['android', 'ios', 'macos', 'web']
-isAlpha: true
 isNew: true
 ---
 
@@ -12,15 +11,13 @@ import APISection from '~/components/plugins/APISection';
 import { APIInstallSection } from '~/components/plugins/InstallSection';
 import { ConfigPluginExample, ConfigReactNative } from '~/ui/components/ConfigSection';
 
-> **重要** **此库目前处于 [alpha](/more/release-statuses/#alpha) 阶段，可能会频繁发生破坏性变更。**
-
 `expo-ai` 提供对 Apple [Foundation Models framework](https://developer.apple.com/documentation/foundationmodels/)、通过 Google [ML Kit Prompt API](https://developers.google.com/ml-kit/genai/prompt/android) 使用 Gemini Nano，以及浏览器 [Prompt API](https://developer.chrome.com/docs/ai/prompt-api) 的访问能力。它在设备本地运行推理；此软件包不会将提示、图像或结果发送到外部服务。你可以用它总结文本、对内容分类、生成结构化值，并让模型调用应用工具。每次顶层生成调用都拥有独立会话，并会在任务完成后释放该会话。
 
 ## 平台支持
 
 在 iOS 26 及更高版本和 macOS 26 及更高版本上，设备必须支持 Apple Intelligence、启用 Apple Intelligence，并且系统模型必须处于就绪状态。
 
-在 Android 上，此预览使用 ML Kit Prompt `1.0.0-beta4` 进行文本生成、流式生成和图像输入。设备必须支持 Prompt API，并通过 Android AICore 提供可用的 Gemini Nano 模型。可用性取决于设备及其 AICore 配置。请参阅 Google 的 [Prompt API 设备支持](https://developers.google.com/ml-kit/genai)，并在实际设备上检查可用性。
+在 Android 上，此包使用 ML Kit Prompt `1.0.0-beta4` 支持文本生成、流式输出和图片输入。设备必须支持 Prompt API，并且通过 Android AICore 提供就绪的 Gemini Nano 模型。可用性取决于设备及 AICore 配置，不能只按 Android 版本判断。请参阅 Google 的 [Prompt API 设备支持](https://developers.google.com/ml-kit/genai)并在实际设备上检查。
 
 Android 推理要求应用保持在前台。应用切换到后台时，活动任务会以 `ERR_APP_BACKGROUND` 被拒绝，包括 JavaScript 正在等待工具审批或运行工具时。请观察提供的信号，以关闭待处理的审批界面并停止协作式工具任务。此前成功的会话轮次仍然可用。应用返回前台后是否提交新请求由你决定；此软件包不会自动重试。
 
@@ -37,7 +34,7 @@ Android 推理要求应用保持在前台。应用切换到后台时，活动任
 | 光学字符识别（OCR）和条码工具 | 在受支持设备上的 iOS 26 和 macOS 26 或更高版本 | 不包含 | 不包含 |
 | 模型的图像理解能力 | iOS 27 和 macOS 27，需具备视觉能力的模型及受支持的设备 | 取决于设备上的模型 | 不包含 |
 
-在不受支持的平台上，可以安全地导入包并检查可用性。可用性检查成功后，仍可能在生成时失败。此预览只包含内置模型后端。启用模型图像理解需要兼容的 SDK 和具有视觉能力的模型，也需要相应的操作系统版本。在 Android 上，ML Kit 不会报告设备上的模型是否接受图像，因此 `images` 能力为 `unknown`。
+可以在不受支持的平台导入此包和检查是否可用。通过可用性检查后，实际生成时仍有可能失败。该包不包含可下载的第三方模型后端。新版操作系统也需要兼容的 SDK，且所选模型必须支持视觉能力，才能处理图片。在 Android 上，ML Kit 不会报告设备模型能否接受图片，因此 `images` 能力为 `unknown`。
 
 浏览器会选择并管理其模型。Web 结果会将提供方标识为 `browser-prompt-api`；模型标识符仍为 `null`。Web 不支持 `maximumOutputTokens`，如果提供此选项则会拒绝。此软件包不会使用实验性的浏览器原生工具声明。
 
@@ -47,7 +44,7 @@ Android 推理要求应用保持在前台。应用切换到后台时，活动任
 
 <APIInstallSection cmd={['$ npx expo install expo-ai']} />
 
-添加原生软件包后，请创建新的[开发版本](/develop/development-builds/introduction/)。构建 Apple 实现需要 Xcode 26.4 或更高版本。你的应用可以继续将 iOS 部署目标设为 16.4 或更高版本；模型生成需要在运行时使用 iOS 26 或更高版本。请在启用了 Apple Intelligence 的受支持硬件上测试模型生成。此预览版不包含在 Expo Go 中，也无法在 Snack 中运行。
+添加原生包后，请创建新的[开发构建](/develop/development-builds/introduction/)。Apple 实现要求使用 Xcode 26.4 或更高版本来构建。应用最低部署目标仍可为 iOS 16.4，但模型生成需要在 iOS 26 或更高版本上运行。请在支持且已启用 Apple Intelligence 的设备上测试模型生成。Expo Go 未包含此包，它也无法在 Snack 中运行。
 
 模型图像理解需要使用 Xcode 27 或更高版本构建。使用 Xcode 26.4 或更高版本构建的应用在较新的操作系统上运行时，仍可使用文本生成和图像工具。
 
@@ -472,6 +469,8 @@ export async function generateWhenReady(prompt: string, offerPreparation: () => 
 Apple 的适配器会再次检查就绪状态，但模型准备由 Apple 通过系统设置管理。即使设置了 `allowDownload: true`，它也无法启动下载或报告下载进度。不要将不受支持的设备或取消操作视为准备请求。
 
 省略 `allowDownload` 或将其设为 `false` 只会检查当前可用性，不会启动下载，也不会等待下载完成。
+
+<a id="show-preparation-progress" />
 
 ### 显示准备进度
 

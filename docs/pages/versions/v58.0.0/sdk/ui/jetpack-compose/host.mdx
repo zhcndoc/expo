@@ -20,6 +20,8 @@ import { ComponentExample } from '~/ui/components/ComponentExample';
 
 ## 使用方法
 
+<a id="match-contents" />
+
 ### 匹配内容尺寸
 
 使用 `matchContents` 属性让 `Host` 自适应内容尺寸。你可以传入布尔值或对象，分别控制垂直和水平方向的尺寸。
@@ -46,7 +48,7 @@ export default function MatchContents() {
 
 </ComponentExample>
 
-> **注意：** 不要在与可滚动子组件（`LazyRow`、`LazyColumn`、`Carousel` 或使用 `Modifier.horizontalScroll`/`verticalScroll` 的组件）相同的轴上使用 `matchContents`。可滚动组件要求其滚动轴具有有限的最大约束，而 `matchContents` 会传递一个无界约束。
+> **注意：** 如果子组件在某一轴可滚动（例如 `LazyRow`、`LazyColumn`、`Carousel`，或使用 `Modifier.horizontalScroll` 或 `verticalScroll`），请勿在同一轴上使用 `matchContents` 或 `fitContents`。可滚动组件要求滚动轴的最大约束是有限值，而这两个属性会向下传递无界约束。
 
 以下示例会导致崩溃：
 
@@ -93,6 +95,45 @@ export default function MatchContentsFix() {
 ```
 
 </ComponentExample>
+
+<a id="fit-contents" />
+
+### 适应内容
+
+内容需要采用理想尺寸且不得超出父容器时，请使用 `fitContents`。例如，一行中与其他视图并排的按钮。`Host` 会按 Jetpack Compose 内容的理想尺寸布局，上限为父容器的可用空间。空间较小时，内容会按较小尺寸布局，文字标签可能换行或截断。空间再次变大时，`Host` 会恢复到理想尺寸。
+
+`matchContents` 总会给 `Host` 内容的理想尺寸。因此，与 `fitContents` 的行为不同，内容可能超出过窄的父容器。
+
+可以传入布尔值，或用对象分别设置各轴。对每个适应内容的轴，`fitContents` 会为 `Host` 设置 `flexShrink: 1`，并设置值为 `'100%'` 的 `maxWidth` 或 `maxHeight`。`style` 中的值优先。同一轴上，`fitContents` 优先于 `matchContents`。请在挂载时设置一次 `fitContents`。
+
+```tsx FitContentsExample.tsx
+import {
+  Button,
+  Host,
+  Text as ComposeText,
+} from '@expo/ui/jetpack-compose';
+import { Text, View } from 'react-native';
+
+export default function FitContentsExample() {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+      }}>
+      <Host fitContents>
+        <Button onClick={() => {}}>
+          <ComposeText>Save changes</ComposeText>
+        </Button>
+      </Host>
+      <Text>Last saved 2 minutes ago</Text>
+    </View>
+  );
+}
+```
+
+> **info** 在列布局中，使用 `fitContents` 的容器将采用内容的尺寸，不会拉伸到父容器宽度。要让控件占满宽度，请省略 `fitContents`，并在 `Host` 上设置 `style={{ width: '100%' }}`。
 
 ### 使用样式
 

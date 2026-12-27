@@ -69,7 +69,7 @@ import { CODE } from '~/ui/components/Text';
 
 下面是一个带有播放和暂停按钮的视频简单示例。
 
-<SnackInline label='视频' dependencies={['expo-video']}>
+<SnackInline label='Video' dependencies={['expo-video']}>
 
 ```jsx
 import { useEvent } from 'expo';
@@ -189,7 +189,7 @@ useEffect(() => {
 
 `expo-video` 支持使用 `require` 函数加载本地媒体进行播放。你可以直接将结果作为源使用，或者如果你还想配置其他属性，也可以将其赋值给 [`VideoSource`](#videosource) 的 `assetId` 参数。
 
-```tsx 播放本地媒体
+```tsx Playing local media
 import { VideoSource } from 'expo-video';
 
 const assetId = require('./assets/bigbuckbunny.mp4');
@@ -202,7 +202,7 @@ const videoSource: VideoSource = {
   },
 };
 
-const player1 = useVideoPlayer(assetId); // 你可以直接将 `asset` 作为视频源使用
+const player1 = useVideoPlayer(assetId); // You can use the `asset` directly as a video source
 const player2 = useVideoPlayer(videoSource);
 ```
 
@@ -215,11 +215,11 @@ const player2 = useVideoPlayer(videoSource);
 
 在 iOS 上，请务必不要使用资产信息中的 `localUri` 属性，因为它不包含读取该资产所需的权限。
 
-```tsx 播放媒体库中的媒体
+```tsx Playing media from media library
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { VideoSource, useVideoPlayer, VideoView } from 'expo-video';
 
-// ...组件定义、创建 player 等。
+// ...Definition of the component, creating the player etc.
 
 const loadAssetAndReplace = async () => {
   const { granted } = await MediaLibrary.requestPermissionsAsync(false, ['video']);
@@ -241,12 +241,12 @@ const loadAssetAndReplace = async () => {
     };
 
     await player.replaceAsync(videoSource);
-    await player.replaceAsync(asset.uri); // 另外，你也可以直接使用 asset uri
+    await player.replaceAsync(asset.uri); // Alternatively you can use the asset uri directly
     player.play();
   }
 };
 
-// 现在你可以使用 loadAssetAndReplace 来加载并播放媒体库中的第一个视频
+// You can now use loadAssetAndReplace to load and play the first video from the media library
 ```
 
 ### 预加载视频
@@ -259,7 +259,7 @@ const loadAssetAndReplace = async () => {
 
 下面是一个如何预加载视频的示例：
 
-<SnackInline label='预加载视频' dependencies={['expo-video']}>
+<SnackInline label='Preloading videos' dependencies={['expo-video']}>
 
 ```tsx
 import { useVideoPlayer, VideoView, VideoSource } from 'expo-video';
@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
 在大多数情况下，应使用 [`useVideoPlayer`](#usevideoplayersource-setup-playerbuilderoptions) hook 创建 `VideoPlayer` 实例。它会管理播放器的生命周期，并确保组件卸载时正确释放播放器。不过，在某些高级使用场景中，可能需要创建一个不会在组件卸载时自动销毁的 `VideoPlayer`。
 在这些情况下，可以使用 [`createVideoPlayer`](#videocreatevideoplayersource-playerbuilderoptions) 函数创建 `VideoPlayer`。需要注意，这种方式存在一定风险，因为当播放器不再需要时，您需要负责调用 [`release()`](../sdk/expo/#release) 方法。如果处理不当，这种方式可能会导致内存泄漏。
 
-```tsx 创建播放器实例
+```tsx Creating player instance
 import { createVideoPlayer } from 'expo-video';
 const player = createVideoPlayer(videoSource);
 ```
@@ -409,9 +409,9 @@ Providers 会在模块启动时注册到 `VideoAssetTransportRegistry` 中。当
 
 典型设置如下：
 
-1. 使用 [`create-expo-module`](/modules/get-started/) 创建一个 Expo 模块。
-2. 添加一个符合 `VideoAssetTransportProvider` 的类。
-3. 在模块的 `OnCreate` 块中注册该 provider。
+1. 使用 [`create-expo-module`](/modules/get-started/) 创建 Expo 模块。示例采用 [Expo Modules API 2.0](/more/create-expo-module/#--modules-api)，模块名为 `CustomVideoTransport`。
+2. 在模块的 podspec 中加入 `s.dependency 'ExpoVideo'`，并定义一个遵循 `VideoAssetTransportProvider` 的类。
+3. 在模块的 `didCreate()` 方法中注册提供程序。
 4. 构建应用，使原生模块被编译进你的项目。
 
 如果你只需要在单个应用中使用该 provider，请使用[本地 Expo 模块](/modules/get-started/#add-a-new-module-to-an-existing-application)流程。
@@ -423,12 +423,13 @@ Providers 会在模块启动时注册到 `VideoAssetTransportRegistry` 中。当
 1. 定义 provider 和加载计划。创建模块后，添加一个符合 `VideoAssetTransportProvider` 的类。在 `makeLoadPlan(for:)` 中，检查 `VideoAssetSourceDescriptor`，并对你不想处理的源返回 `nil`。
 
 ```swift
+import Foundation
 import ExpoVideo
 
 final class ExampleVideoTransportProvider: VideoAssetTransportProvider {
   static let providerIdentifier = "com.example.video-transport"
 
-  let identifier = Self.providerIdentifier
+  let identifier = ExampleVideoTransportProvider.providerIdentifier
   let priority = 500
 
   func makeLoadPlan(for source: VideoAssetSourceDescriptor) -> VideoAssetLoadPlan? {
@@ -436,6 +437,7 @@ final class ExampleVideoTransportProvider: VideoAssetTransportProvider {
       return nil
     }
 
+    // Replace this example URL with the HLS playlist for the source.
     let transformedURL = URL(string: "http://127.0.0.1:8080/master.m3u8")!
 
     return VideoAssetLoadPlan(
@@ -446,25 +448,22 @@ final class ExampleVideoTransportProvider: VideoAssetTransportProvider {
 }
 ```
 
-2. 要注册 provider，推荐在 Expo 模块的 `OnCreate` 块中注册。这样可以确保在视频开始加载之前 provider 已可用。
+2. Expo 创建模块时，在 `didCreate()` 中注册提供程序。Expo 销毁模块时，在 `willDestroy()` 中将其移除。
 
 ```swift
 import ExpoModulesCore
 import ExpoVideo
 
+@ExpoModule("CustomVideoTransport")
 public final class CustomVideoTransportModule: Module {
-  public func definition() -> ModuleDefinition {
-    Name("CustomVideoTransport")
+  public override func didCreate() {
+    VideoAssetTransportRegistry.registerProvider(ExampleVideoTransportProvider())
+  }
 
-    OnCreate {
-      VideoAssetTransportRegistry.registerProvider(ExampleVideoTransportProvider())
-    }
-
-    OnDestroy {
-      VideoAssetTransportRegistry.unregisterProvider(
-        withId: ExampleVideoTransportProvider.providerIdentifier
-      )
-    }
+  public override func willDestroy() {
+    VideoAssetTransportRegistry.unregisterProvider(
+      withId: ExampleVideoTransportProvider.providerIdentifier
+    )
   }
 }
 ```
@@ -473,7 +472,7 @@ public final class CustomVideoTransportModule: Module {
 
 你可以使用以下完整示例，更好地理解如何使用此 API。
 
-- [基础 DASH 支持 provider](https://github.com/expo/expo/tree/main/apps/bare-expo/modules/expo-video-dash-support-module) - Bare Expo 中的一个本地模块，为 iOS 上的 `expo-video` 提供有限的 DASH 支持。
+- [基础 DASH 支持提供程序](https://github.com/expo/expo/tree/main/apps/bare-expo/modules/expo-video-dash-support-module)是 Bare Expo 中为 iOS 上的 `expo-video` 提供有限 DASH 支持的本地模块。示例使用 Module DSL，并在 `OnCreate` 块中注册提供程序。
 - [`expo-video` iOS 缓存](https://github.com/expo/expo/blob/main/packages/expo-video/ios/Cache/CacheVideoAssetTransportProvider.swift) - 内置缓存 provider 的实现。
 
 </Collapsible>
@@ -484,4 +483,4 @@ public final class CustomVideoTransportModule: Module {
 import { VideoView, useVideoPlayer } from 'expo-video';
 ```
 
-<APISection packageName="expo-video" apiName="视频" />
+<APISection packageName="expo-video" apiName="Video" />

@@ -13,6 +13,8 @@ import { PlatformTags } from '~/ui/components/Tag/PlatformTags';
 import { StatusTag } from '~/ui/components/Tag/StatusTag';
 import { A, CALLOUT } from '~/ui/components/Text';
 
+> **info** 本页介绍模块定义领域特定语言（DSL）。有关 Expo Modules API 2.0，请参阅 [Expo Modules API 2.0 参考](/modules/v2/reference/modules/)和[迁移指南](/modules/v2/migrate/from-v1/)。
+
 本机模块 API 是建立在 [JSI](https://reactnative.dev/architecture/glossary#javascript-interfaces-jsi) 和 React Native 所依赖的其他底层原语之上的抽象层。它采用现代语言（Swift 和 Kotlin）构建，并提供易于使用且便捷的 API，在可能的情况下在各个平台上保持一致。
 
 ## 定义组件
@@ -20,7 +22,7 @@ import { A, CALLOUT } from '~/ui/components/Text';
 正如你可能在 [开始使用](/modules/get-started) 页面上的代码片段中注意到的，每个模块类都必须实现 `definition` 函数。
 模块定义由描述模块功能和行为的 DSL 组件组成。
 
-<PaddedAPIBox header="名称">
+<PaddedAPIBox header="Name">
 
 设置 JavaScript 代码将用于引用该模块的模块名称。接受一个字符串作为参数。该名称可以从模块的类名推断出来，但为清晰起见，建议显式设置。
 
@@ -29,7 +31,7 @@ Name("MyModuleName")
 ```
 
 </PaddedAPIBox>
-<PaddedAPIBox header="常量">
+<PaddedAPIBox header="Constant">
 
 定义 JavaScript 对象上的一个常量属性。该属性仅在首次访问时计算一次，之后的访问会返回缓存值。
 
@@ -49,7 +51,7 @@ Constant("PI") {
 
 </CodeBlocksTable>
 </PaddedAPIBox>
-<PaddedAPIBox header="常量集合">
+<PaddedAPIBox header="Constants">
 
 > **warning** **[已弃用](/more/release-statuses/#deprecated):** 请改用 [`Constant`](#constant)。
 
@@ -87,7 +89,7 @@ Constants {
 
 </CodeBlocksTable>
 </PaddedAPIBox>
-<PaddedAPIBox header="函数">
+<PaddedAPIBox header="Function">
 
 定义一个会导出给 JavaScript 的本地同步函数。同步表示当该函数在 JavaScript 中执行时，其本地代码会在同一线程上运行，并阻塞脚本的后续执行，直到本地函数返回。
 
@@ -128,7 +130,7 @@ function getMessage() {
 ```
 
 </PaddedAPIBox>
-<PaddedAPIBox header="异步函数">
+<PaddedAPIBox header="AsyncFunction">
 
 定义一个始终返回 `Promise` 的 JavaScript 函数，其本地代码默认会在与 JavaScript 运行时不同的线程上派发执行。
 
@@ -230,7 +232,7 @@ AsyncFunction("suspendFunction") Coroutine { message: String ->
 ```
 
 </PaddedAPIBox>
-<PaddedAPIBox header="属性">
+<PaddedAPIBox header="Property">
 
 直接在表示本机模块的 JavaScript 对象上定义一个新属性。它与在模块对象上调用 [`Object.defineProperty`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/defineProperty) 相同。
 
@@ -295,7 +297,7 @@ MyModule.foo = 'foobar';
 ```
 
 </PaddedAPIBox>
-<PaddedAPIBox header="视图">
+<PaddedAPIBox header="View">
 
 允许将模块用作本机视图。作为视图定义一部分接受的定义组件有：[`Prop`](#prop)、[`Events`](#events)、[`GroupView`](#groupview) 和 [`AsyncFunction`](#asyncfunction)。
 
@@ -337,7 +339,7 @@ View(TextView::class) {
 
 ### 事件监听
 
-<PaddedAPIBox header="事件" headerNestingLevel={4}>
+<PaddedAPIBox header="Events" headerNestingLevel={4}>
 
 定义模块可以发送给 JavaScript 的事件名称。
 
@@ -560,7 +562,7 @@ class ImagePickerModule : Module() {
 
 视图定义由描述视图功能和行为的 DSL 组件组成。这些组件只能在 [`View`](#view) 闭包中使用。
 
-<PaddedAPIBox header="名称">
+<PaddedAPIBox header="Name">
 
 设置 JavaScript 代码用于引用该视图的名称。接受一个字符串作为参数。该名称可以从视图的类名推断出来，但建议显式设置以提高清晰度。
 
@@ -840,21 +842,23 @@ RemoveChildViewAt { parent, index ->
 
 </PaddedAPIBox>
 
+<a id="argument-types" />
+
 ## 参数类型
 
 从根本上说，只有原始类型和可序列化数据才能在运行时之间来回传递。然而，原生模块通常需要接收自定义数据结构——比仅仅是值类型未知（`Any`）的字典/映射更复杂，因此每个值都必须单独验证和转换。Expo Modules API 提供了协议，使处理数据对象更方便，提供自动验证，并最终确保每个对象成员都具有原生类型安全。
 
-<PaddedAPIBox header="基本类型">
+<PaddedAPIBox header="Primitives">
 
 所有函数和视图 prop setter 都接受 Swift 和 Kotlin 中所有常见的基本类型作为参数。这包括这些基本类型的数组、字典/映射以及可选类型。
 
 | 语言 | 支持的基本类型                                                                                                                |
-| ---- | --------------------------------------------------------------------------------------------------------------------------- |
-| Swift | `Bool`, `Int`, `Int8`, `Int16`, `Int32`, `Int64`, `UInt`, `UInt8`, `UInt16`, `UInt32`, `UInt64`, `Float32`, `Double`, `String` |
-| Kotlin | `Boolean`, `Int`, `Long`, `Float`, `Double`, `String`, `Pair`                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Swift    | `Bool`, `Int`, `Int8`, `Int16`, `Int32`, `Int64`, `UInt`, `UInt8`, `UInt16`, `UInt32`, `UInt64`, `Float32`, `Double`, `String` |
+| Kotlin   | `Boolean`, `Int`, `Long`, `Float`, `Double`, `String`, `Pair`                                                                  |
 
 </PaddedAPIBox>
-<PaddedAPIBox header="可转换类型">
+<PaddedAPIBox header="Convertibles">
 
 _可转换类型_ 是指可以通过从 JavaScript 接收到的某些特定数据初始化的原生类型。这类类型可以作为 `Function` 函数体中的参数类型使用。例如，当 `CGPoint` 类型被用作函数参数类型时，它的实例可以由包含两个数字 `(x, y)` 的数组，或带有数值 `x` 和 `y` 属性的 JavaScript 对象创建。
 
@@ -939,12 +943,14 @@ class MyModule : Module() {
 
 </PaddedAPIBox>
 
+<a id="built-in-convertibles" />
+
 ### 内置可转换类型
 
 一些来自 `CoreGraphics` 和 `UIKit` 系统框架的常见 iOS 类型已经可以转换。
 
 | 原生 iOS 类型         | TypeScript                                                                                                                                                                        |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `URL`                   | 带 URL 的 `string`。如果未提供 scheme，则默认为文件 URL。                                                                                                |
 | `CGFloat`               | `number`                                                                                                                                                                          |
 | `CGPoint`               | `{ x: number, y: number }` 或包含 _x_ 和 _y_ 坐标的 `number[]`                                                                                                                  |
@@ -972,7 +978,7 @@ class MyModule : Module() {
 | `kotlin.IntArray`<br/>`kotlin.FloatArray`<br/>`kotlin.LongArray`<br/>`kotlin.DoubleArray` | `number[]`                                                                                                                                                                        |
 | `kotlin.time.Duration`                                                                 | 表示秒数的 `number` <StatusTag note="SDK 52+" />                                                                                                            |
 
-<PaddedAPIBox header="记录">
+<PaddedAPIBox header="Records">
 
 _记录_ 是一种可转换类型，是字典（Swift）或 map（Kotlin）的等价形式，但以结构体表示，其中每个字段都可以有自己的类型并提供默认值。
 它是以原生类型安全方式表示 JavaScript 对象的更好方法。
@@ -1018,7 +1024,7 @@ Function("readFile") { path: String, options: FileReadOptions ->
 </CodeBlocksTable>
 </PaddedAPIBox>
 
-<PaddedAPIBox header="格式化器">
+<PaddedAPIBox header="Formatter">
 
 > **重要** **此功能为 [实验性](/more/release-statuses/#experimental)。**
 
@@ -1774,6 +1780,8 @@ export default function MainView() {
 Provided payload is available under the `nativeEvent` key.
 
 </PaddedAPIBox>
+
+<a id="examples" />
 
 ## 示例
 

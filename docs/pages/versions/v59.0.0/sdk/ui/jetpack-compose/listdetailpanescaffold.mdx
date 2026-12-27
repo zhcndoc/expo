@@ -1,0 +1,142 @@
+---
+title: ListDetailPaneScaffold
+description: 用于列表与详情布局的 Jetpack Compose ListDetailPaneScaffold 组件。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android']
+isAlpha: true
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { ComponentExample } from '~/ui/components/ComponentExample';
+
+> **important** `ListDetailPaneScaffold` 是 [Alpha](/more/release-statuses/#alpha) API。`@expo/ui` 的次版本发布中可能包含破坏性更改。
+
+Expo UI 的 ListDetailPaneScaffold 与 Material 3 Adaptive [`ListDetailPaneScaffold`](https://developer.android.com/develop/ui/compose/layouts/adaptive/list-detail) API 相对应。
+
+显示的面板数量取决于窗口宽度：
+
+- 窗口至少有 840 个密度无关像素（dp）宽时，列表与详情面板并排显示。
+- 窗口较窄时，仅显示当前面板。竖屏平板或已展开的折叠屏设备也可能窄于 840 dp。
+
+<a id="installation" />
+
+## 安装
+
+<APIInstallSection />
+
+<a id="usage" />
+
+## 用法
+
+<a id="list-and-detail" />
+
+### 列表与详情
+
+应用负责处理系统返回手势。使用 ref 打开面板，通过 `onCurrentDestinationChange` 跟踪详情面板要显示的项目。应用决定返回时，例如通过导航器或按钮，请在 ref 上调用 `navigateBack`。默认情况下，如果之前的条目都不会改变可见面板，`navigateBack` 返回的 Promise 会以 `false` 兑现。在宽窗口中，所有条目都同时显示两个面板。使用 `onScaffoldValueChange` 可跟踪面板的可见性。
+
+<ComponentExample
+  title="ListDetailExample.tsx"
+  src="/static/images/expo-ui/examples/listdetailpanescaffold-list-detail-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/listdetailpanescaffold-list-detail-android-dark.webp"
+  alt="包含收件箱、草稿和已发送项目的列表面板">
+
+```tsx
+import {
+  Button,
+  Column,
+  Host,
+  LazyColumn,
+  ListDetailPaneScaffold,
+  type ListDetailPaneScaffoldRef,
+  ListItem,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import {
+  clickable,
+  fillMaxSize,
+} from '@expo/ui/jetpack-compose/modifiers';
+import { useState } from 'react';
+
+const ITEMS = ['Inbox', 'Drafts', 'Sent'];
+
+export default function ListDetailExample() {
+  const [scaffold, setScaffold] =
+    useState<ListDetailPaneScaffoldRef | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [isListHidden, setIsListHidden] = useState(false);
+
+  return (
+    <Host style={{ flex: 1 }}>
+      <ListDetailPaneScaffold
+        ref={setScaffold}
+        onScaffoldValueChange={value =>
+          setIsListHidden(value.list === 'hidden')
+        }
+        onCurrentDestinationChange={destination =>
+          setSelected(destination.contentKey ?? null)
+        }>
+        <ListDetailPaneScaffold.ListPane>
+          <LazyColumn modifiers={[fillMaxSize()]}>
+            {ITEMS.map(item => (
+              <ListItem
+                key={item}
+                modifiers={[
+                  clickable(() =>
+                    scaffold?.navigateTo('detail', item)
+                  ),
+                ]}>
+                <ListItem.HeadlineContent>
+                  <Text>{item}</Text>
+                </ListItem.HeadlineContent>
+              </ListItem>
+            ))}
+          </LazyColumn>
+        </ListDetailPaneScaffold.ListPane>
+        <ListDetailPaneScaffold.DetailPane>
+          <Column>
+            {isListHidden && (
+              <Button onClick={() => scaffold?.navigateBack()}>
+                <Text>Back to list</Text>
+              </Button>
+            )}
+            <Text>{selected ?? 'Select an item'}</Text>
+          </Column>
+        </ListDetailPaneScaffold.DetailPane>
+      </ListDetailPaneScaffold>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="open-the-detail-pane-on-mount" />
+
+### 挂载时打开详情面板
+
+使用 `initialDestinationHistory` 可无动画地打开详情面板，例如通过深度链接打开时。将列表条目作为历史记录的第一项，再根据最后一项初始化选中的项目。`onCurrentDestinationChange` 仅在挂载后发生更改时触发。
+
+在窄窗口中，`navigateBack()` 会返回列表。在宽窗口中，两个条目显示的是同一组面板，因此 `navigateBack()` 返回的 Promise 会以 `false` 兑现。`navigateBack('popLatest')` 可在两个面板都可见时移除详情条目。
+
+```tsx
+<ListDetailPaneScaffold
+  initialDestinationHistory={[
+    { pane: 'list' },
+    { pane: 'detail', contentKey: 'Inbox' },
+  ]}>
+  {/* ... */}
+</ListDetailPaneScaffold>
+```
+
+## API
+
+```tsx
+import { ListDetailPaneScaffold } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/listdetailpanescaffold"
+  apiName="ListDetailPaneScaffold"
+/>

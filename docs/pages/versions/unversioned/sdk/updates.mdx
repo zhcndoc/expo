@@ -66,10 +66,13 @@ import { YesIcon, NoIcon } from '~/ui/components/DocIcons';
 | [`updates.disableAntiBrickingMeasures`](../config/app/#disableantibrickingmeasures) | `false`   | <NoIcon />  | `EXUpdatesDisableAntiBrickingMeasures` | `expo.modules.updates.DISABLE_ANTI_BRICKING_MEASURES`            | `disableAntiBrickingMeasures` |
 | [`updates.enableBsdiffPatchSupport`](../config/app/#enablebsdiffpatchsupport)       | `true`    | <NoIcon />  | `EXUpdatesEnableBsdiffPatchSupport`    | `expo.modules.updates.ENABLE_BSDIFF_PATCH_SUPPORT`               | `enableBsdiffPatchSupport`    |
 | [`updates.maxUpdatesToKeep`](../config/app/#maxupdatestokeep)                       | `2`       | <NoIcon />  | `EXUpdatesMaxUpdatesToKeep`            | `expo.modules.updates.EXPO_UPDATES_MAX_UPDATES_TO_KEEP`          | `maxUpdatesToKeep`            |
+| [`updates.useReactNativeHttpClient`](../config/app/#usereactnativehttpclient)       | `true`    | <NoIcon />  | N/A                                    | `expo.modules.updates.USE_REACT_NATIVE_HTTP_CLIENT`              | `useReactNativeHttpClient`    |
 
 `updates.maxUpdatesToKeep` 控制保留的更新数量，包括当前正在运行的更新。例如，将其设为 `3`，会保留正在运行的更新和最多两个较旧的更新。符合清单筛选条件的更新优先保留，并从最新的更新开始保留。
 
 此值控制与正在运行的更新一起保留的较旧更新数量。清理时会保留其他作用域的更新，以及提交时间与正在运行的更新相同或更晚的更新，因此缓存中的更新数量可能超过此值。
+
+`updates.useReactNativeHttpClient` 仅适用于 Android。`expo-updates` 默认使用 React Native 共享的 `OkHttpClientProvider` 客户端，应用通过 `OkHttpClientProvider.setOkHttpClientFactory` 配置的拦截器、证书固定和其他设置也会用于更新请求。`false` 对应独立的 OkHttp 客户端模式。在此模式（`false`）下，[网络安全配置](https://developer.android.com/privacy-and-security/security-config)中的证书固定仍然生效，`OkHttpClientProvider` 的配置仅用于共享客户端。请使用[代码签名](/eas-update/code-signing/)，使应用拒绝无法验证的更新。
 
 两个核心必需配置项是：
 
@@ -77,6 +80,8 @@ import { YesIcon, NoIcon } from '~/ui/components/DocIcons';
 - [`runtimeVersion`](../config/app/#runtimeversion)：一个[运行时版本](#runtime-version)
 
 按照 Expo Update 的[开始使用](/eas-update/getting-started/)指南操作时，这些都会自动配置。
+
+<a id="runtime-version" />
 
 ### 运行时版本
 
@@ -96,7 +101,7 @@ import { YesIcon, NoIcon } from '~/ui/components/DocIcons';
 
 </Collapsible>
 
-<Collapsible summary = "使用运行时版本策略自动配置">
+<Collapsible summary = "Automatic configuration using runtime version policies">
 
 运行时版本策略会根据项目中已存在的其他信息推导运行时版本。可以在 [`runtimeVersion`](../config/app/#runtimeversion) 配置字段中按如下方式设置：
 
@@ -206,7 +211,7 @@ Android 和 iOS 构建以及任何更新的运行时版本都将是 `"[version](
 
 在 iOS 上，这些属性会作为键设置在 **Expo.plist** 文件中。你也可以通过调用 `AppController.overrideConfiguration` 在运行时设置或覆盖它们。
 
-<Collapsible summary="为在 Objective-C++ 中使用而导入 Swift 生成的头文件">
+<Collapsible summary="Importing Swift generated headers for use in Objective-C++">
 
 如果你的 iOS 原生代码或 `AppDelegate.mm` 是用 Objective-C++ 编写的，你需要添加以下导入，以便引用 `EXUpdatesAppController` 上的方法。这只在运行时覆盖配置时才有必要。
 

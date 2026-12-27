@@ -1,25 +1,29 @@
 ---
 title: 将第三方软件包与 Expo Observe 集成
 sidebar_title: 第三方
-description: 了解如何将可选的 Expo Observe 集成添加到第三方软件包中。
+description: 了解如何通过 expo-observe-interface 为第三方包添加可选的 Expo Observe 集成。
 ---
 
+import { Collapsible } from '~/ui/components/Collapsible';
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Step } from '~/ui/components/Step';
+import { Tab, Tabs } from '~/ui/components/Tabs';
 
-第三方软件包可以与 Expo Observe 集成，以发送帮助开发者识别性能和使用问题的事件。这些问题通常很难仅通过应用程序代码检测出来。
+第三方包可以与 Expo Observe 集成，报告可帮助开发者识别性能和用量问题的错误与事件。这类问题往往难以仅从应用代码中发现。
 
-事件应描述开发者可以修复的、可执行的问题。例如，软件包可以报告：
+报告应描述开发者可以着手解决的问题。例如，软件包可以报告：
 
 - 尺寸远大于设备屏幕的图像
 - 完成时间过长的后台任务
 - 加载缓慢的原生资源
 
+软件包使用 `expo-observe-interface` 进行集成。`expo-observe-interface` 需要应用安装 `expo`。如果应用安装了 `expo-observe`，并通过 `Observe.configure()` 启用你的集成，Expo Observe 会启动该集成并提供用于生成报告的客户端。应用未安装 `expo-observe` 时，集成不会启动。集成的软件包无需直接引入 `expo-observe`。
+
 ## 前置条件
 
 <Prerequisites>
-  <Requirement title="Expo SDK 57 及更高版本">
-    第三方集成需要使用 SDK 57 及更高版本，才能访问 `Observe.registerIntegration()`。
+  <Requirement title="Expo SDK 59 及以上版本">
+    第三方集成需要 Expo SDK 59 或更高版本的 `expo-observe-interface`，并要求应用安装对应版本的 `expo-observe`。
   </Requirement>
   <Requirement title="已使用 Expo Observe 的应用">
     按照[开始使用](/eas/observe/get-started/)中的说明安装 `expo-observe` 并创建您的第一个构建版本。
@@ -28,35 +32,17 @@ import { Step } from '~/ui/components/Step';
 
 <Step label="1">
 
-## 将 `expo-observe` 添加为可选的对等依赖
+<a id="add-expo-observe-interface-as-a-dependency" />
 
-将 `expo-observe` 添加为可选的对等依赖，以便在未安装该依赖时，您的软件包仍能正常工作。同时，将其添加为开发依赖，以提供 TypeScript 类型和测试所需的支持。不要将其添加为必需的运行时依赖。
+## 将 `expo-observe-interface` 添加为依赖
+
+将 `expo-observe-interface` 加入软件包的 `dependencies`。无需添加 `expo-observe`：
 
 ```json package.json
 {
-  "peerDependencies": {
-    "expo-observe": ">={{expoSdkVersion}}"
-  },
-  "peerDependenciesMeta": {
-    "expo-observe": {
-      "optional": true
-    }
-  },
-  "devDependencies": {
-    "expo-observe": "^{{expoSdkVersion}}"
+  "dependencies": {
+    "expo-observe-interface": "^{{expoSdkVersion}}"
   }
-}
-```
-
-在 `try/catch` 块中使用 `require()` 加载该软件包。使用 `typeof import()` 以保留其 TypeScript 类型：
-
-```ts observe.ts
-let observeModule: typeof import('expo-observe') | undefined;
-
-try {
-  observeModule = require('expo-observe') as typeof import('expo-observe');
-} catch {
-  // 未安装 expo-observe 时，该集成将保持禁用状态。
 }
 ```
 
@@ -66,14 +52,14 @@ try {
 
 ## 声明集成配置
 
-使用声明合并，将您的软件包集成键添加到 `expo-observe`：
+使用声明合并向 `expo-observe-interface` 添加集成的键。键应使用你软件包的 npm 包名：
 
 ```ts observe.types.ts
 export type YourPackageIntegrationConfig = {
   thresholdMs?: number;
 };
 
-declare module 'expo-observe' {
+declare module 'expo-observe-interface' {
   interface ObserveIntegrationsConfig {
     'your-package'?: boolean | YourPackageIntegrationConfig;
   }
@@ -106,17 +92,284 @@ Observe.configure({
 });
 ```
 
+Expo Observe 以 JSON 向集成传递配置，会省略函数等无法用 JSON 表示的值。请使用数据，例如要跳过的代码列表，来代替回调函数。
+
 </Step>
 
 <Step label="3">
 
 ## 注册集成
 
-使用您的集成键调用 `Observe.registerIntegration()`。回调会接收您的集成配置：
+软件包导入时，调用一次 `registerObserveIntegration()`。`setup` 接收配置与客户端，返回用于停止集成的函数：
+
+```ts observe.ts
+import { registerObserveIntegration } from 'expo-observe-interface';
+
+import type { YourPackageIntegrationConfig } from './observe.types';
+
+registerObserveIntegration<YourPackageIntegrationConfig>({
+  name: 'your-package',
+  setup({ config, observe }) {
+    const thresholdMs = config.thresholdMs ?? 1000;
+    const subscription = addOperationListener(operation => {
+      if (operation.durationMs > thresholdMs) {
+        observe.logEvent({
+          name: 'your-package.expensive-operation',
+          severity: 'warn',
+          body: 'Reduce the work performed by this operation or increase the configured threshold.',
+          attributes: { durationMs: operation.durationMs, thresholdMs },
+        });
+      }
+    });
+    return () => subscription.remove();
+  },
+});
+```
+
+从软件包入口导入该文件：
+
+```ts index.ts
+import './observe';
+
+export type { YourPackageIntegrationConfig } from './observe.types';
+```
+
+Expo Observe 管理集成的生命周期：
+
+- 当 `Observe.configure()` 启用集成，且用户已同意使用 Observe 时，会运行 `setup`。
+- `Observe.setConsent()` 撤回同意时，会运行 `setup` 返回的函数。若在本次启动中首次授予同意，会运行 `setup`。撤回后，`setup` 会在下次启动时再次运行。
+- 如果之后调用 `Observe.configure()` 更改配置，会先运行 `setup` 返回的函数，然后再用新配置运行 `setup`。
+- 如果之后调用 `Observe.configure()` 关闭集成，只会运行 `setup` 返回的函数。
+- 应用重新加载后，`Observe.configure()` 运行时会再次运行 `setup`。
+
+`registerObserveIntegration()` 会捕获 `setup` 或其返回的函数所抛出的错误，并输出为警告。
+
+</Step>
+
+<Step label="4">
+
+<a id="report-errors-warnings-and-events" />
+
+## 报告错误、警告和事件
+
+`setup` 接收的客户端只为你的集成生成报告。它提供下列函数：
+
+- `observe.reportError()` 记录非致命错误。错误会出现在 **Errors** 页面。详见[错误报告](/eas/observe/errors/)。
+- `observe.reportWarning()` 将警告记录为严重级别为 `warn` 的事件。事件正文和 `message` 属性都会包含消息。
+- `observe.logEvent()` 记录一个事件。详见[用户定义的事件](/eas/observe/events/)。
+
+```ts observe.ts
+observe.reportError({
+  type: 'your-package.error',
+  message: error.message,
+  stacktrace: error.stack,
+  code: error.code,
+});
+```
+
+错误类型与事件名称应使用小写字母，以软件包名作为第一段，并用英文句点分隔各段。
+
+客户端对所有集成应用同样的规则：
+
+- 如果报告的 `code` 在集成配置的 `ignoredCodes` 选项中，就不会记录该报告。如果报告包含代码，请在配置类型中添加 `ignoredCodes?: string[]`，供开发者设置。
+- 用户尚未同意使用 Observe 时，客户端不会记录任何数据。
+- `setup` 返回的函数运行后，客户端不再记录数据。
+
+客户端不限制集成报告的频率。如果软件包可能多次记录同一条消息，例如每帧记录一次，请先去重再报告。
+
+各个报告函数都返回客户端是否已记录此报告。
+
+</Step>
+
+<Step label="5">
+
+<a id="add-a-native-integration" />
+
+## 添加原生集成
+
+如果软件包在原生代码中检测到问题，也应从原生代码提交报告。原生集成可以在应用启动时运行，早于 JavaScript 代码开始执行。启动时会使用上一次 `Observe.configure()` 调用的配置。
+
+<Tabs>
+
+<Tab label="Android">
+
+将 `expo-observe-interface` 添加到模块的依赖中：
+
+```groovy android/build.gradle
+dependencies {
+  implementation project(':expo-observe-interface')
+}
+```
+
+实现 `ObserveIntegration`：
+
+```kotlin android/src/main/java/com/yourpackage/YourPackageObserveIntegration.kt
+import expo.modules.observeinterface.ObserveAttributeValue
+import expo.modules.observeinterface.ObserveClient
+import expo.modules.observeinterface.ObserveEvent
+import expo.modules.observeinterface.ObserveIntegration
+import expo.modules.observeinterface.ObserveSeverity
+
+class YourPackageObserveIntegration : ObserveIntegration {
+  override val name = "your-package"
+
+  override fun setup(config: Map<String, Any?>, observe: ObserveClient): (() -> Unit)? {
+    val thresholdMs = (config["thresholdMs"] as? Number)?.toDouble() ?: 1000.0
+    val listener = OperationMonitor.addListener { operation ->
+      if (operation.durationMs > thresholdMs) {
+        observe.logEvent(
+          ObserveEvent(
+            name = "your-package.expensive-operation",
+            body = "Reduce the work performed by this operation or increase the configured threshold.",
+            attributes = mapOf("durationMs" to ObserveAttributeValue.NumberValue(operation.durationMs)),
+            severity = ObserveSeverity.WARN
+          )
+        )
+      }
+    }
+    return { OperationMonitor.removeListener(listener) }
+  }
+}
+```
+
+尽早注册集成，只需注册一次。例如，可以从模块的 `Package` 返回的 `ApplicationLifecycleListener` 中注册：
+
+```kotlin android/src/main/java/com/yourpackage/YourPackage.kt
+import android.app.Application
+import android.content.Context
+import expo.modules.core.interfaces.ApplicationLifecycleListener
+import expo.modules.core.interfaces.Package
+import expo.modules.observeinterface.ObserveIntegrationRegistry
+
+class YourPackage : Package {
+  override fun createApplicationLifecycleListeners(context: Context): List<ApplicationLifecycleListener> =
+    listOf(
+      object : ApplicationLifecycleListener {
+        override fun onCreate(application: Application) {
+          ObserveIntegrationRegistry.shared.register(YourPackageObserveIntegration())
+        }
+      }
+    )
+}
+```
+
+</Tab>
+
+<Tab label="iOS">
+
+将 `ExpoObserveInterface` 加入 pod 的依赖：
+
+```ruby ios/YourPackage.podspec
+s.dependency 'ExpoObserveInterface'
+```
+
+实现 `ObserveIntegration`：
+
+```swift ios/YourPackageObserveIntegration.swift
+import ExpoObserveInterface
+
+final class YourPackageObserveIntegration: ObserveIntegration {
+  let name = "your-package"
+
+  func setup(config: [String: Any], observe: any ObserveClient) throws -> (() -> Void)? {
+    let thresholdMs = config["thresholdMs"] as? Double ?? 1000
+    let listener = OperationMonitor.shared.addListener { operation in
+      if operation.durationMs > thresholdMs {
+        observe.logEvent(
+          ObserveEvent(
+            name: "your-package.expensive-operation",
+            body: "Reduce the work performed by this operation or increase the configured threshold.",
+            attributes: ["durationMs": .number(operation.durationMs)],
+            severity: .warn
+          )
+        )
+      }
+    }
+    return { OperationMonitor.shared.removeListener(listener) }
+  }
+}
+```
+
+尽早注册集成，只需注册一次。例如，可以从应用代理订阅者中注册，再将订阅者添加到软件包 **expo-module.config.json** 的 `apple.appDelegateSubscribers` 中：
+
+```swift ios/YourPackageAppDelegateSubscriber.swift
+import ExpoModulesCore
+import ExpoObserveInterface
+
+public class YourPackageAppDelegateSubscriber: ExpoAppDelegateSubscriber {
+  public func subscriberDidRegister() {
+    ObserveIntegrationRegistry.shared.register(YourPackageObserveIntegration())
+  }
+}
+```
+
+</Tab>
+
+</Tabs>
+
+同名的原生集成与 JavaScript 集成会收到相同的配置。
+
+</Step>
+
+<a id="migrate-from-observeregisterintegration" />
+
+## 从 `Observe.registerIntegration()` 迁移
+
+`Observe.registerIntegration()` 只调用一次回调，并传入首次启用集成时的配置。配置改变时不会再次调用回调，也无法关闭集成。要支持完整生命周期，请迁移至 `expo-observe-interface` 提供的 `registerObserveIntegration()`。这样也无需再声明可选的对等依赖 `expo-observe`。
+
+兼容 Expo SDK 57 和 58 的包无法使用 `expo-observe-interface`，请改为使用 `expo-observe` 提供的 `Observe.registerIntegration()`。
+
+<Collapsible summary="用 `Observe.registerIntegration()` 集成 Expo SDK 57 和 58">
+
+将 `expo-observe` 添加为可选的对等依赖，以便在未安装该依赖时，您的软件包仍能正常工作。同时，将其添加为开发依赖，以提供 TypeScript 类型和测试所需的支持。不要将其添加为必需的运行时依赖。
+
+```json package.json
+{
+  "peerDependencies": {
+    "expo-observe": ">=57.0.0"
+  },
+  "peerDependenciesMeta": {
+    "expo-observe": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "expo-observe": "^57.0.0"
+  }
+}
+```
+
+在 `try/catch` 块中使用 `require()` 加载该软件包。使用 `typeof import()` 以保留其 TypeScript 类型：
+
+```ts observe.ts
+let observeModule: typeof import('expo-observe') | undefined;
+
+try {
+  observeModule = require('expo-observe') as typeof import('expo-observe');
+} catch {
+  // The integration remains disabled when expo-observe is not installed.
+}
+```
+
+使用声明合并向 `expo-observe` 添加集成的键。此处无需在 `expo-observe-interface` 添加：
+
+```ts observe.types.ts
+export type YourPackageIntegrationConfig = {
+  thresholdMs?: number;
+};
+
+declare module 'expo-observe' {
+  interface ObserveIntegrationsConfig {
+    'your-package'?: boolean | YourPackageIntegrationConfig;
+  }
+}
+```
+
+调用 `Observe.registerIntegration()`，传入集成的键。回调接收集成的配置。未配置集成或集成为 `false` 时，回调不会运行：
 
 ```ts observe.ts
 export function initObserveIntegration() {
-  // `typeof window` 检查会在 Web 端的服务器端渲染期间跳过初始化。
+  // The `typeof window` check skips initialization during server-side rendering on web.
   if (typeof window !== 'undefined' && observeModule) {
     const { Observe } = observeModule;
 
@@ -127,17 +380,7 @@ export function initObserveIntegration() {
     });
   }
 }
-
-let enabled = false;
-
-function enableObserveIntegration() {
-  // 在此处初始化集成
-  // 例如：
-  enabled = true;
-}
 ```
-
-在您的软件包中实现 `enableObserveIntegration()`。当集成被省略或设置为 `false` 时，不会运行该回调。
 
 从您的软件包入口点调用初始化函数：
 
@@ -149,33 +392,14 @@ export type { YourPackageIntegrationConfig } from './observe.types';
 initObserveIntegration();
 ```
 
-</Step>
-
-<Step label="4">
-
-## 记录事件
-
-当您的软件包检测到需要采取行动的问题时，调用 `Observe.logEvent()`。使用小写事件名称，并将软件包名称作为第一个部分。使用句点分隔各个部分：
+软件包检测到开发者能着手解决的问题时，调用 `Observe.logEvent()`：
 
 ```ts observe.ts
-export function logExpensiveOperation(durationMs: number, thresholdMs: number) {
-  if (!observeModule || !enabled) {
-    return;
-  }
-
-  const { Observe } = observeModule;
-
-  Observe.logEvent('your-package.expensive-operation', {
-    severity: 'warn',
-    body: 'Reduce the work performed by this operation or increase the configured threshold.',
-    attributes: {
-      durationMs,
-      thresholdMs,
-    },
-  });
-}
+Observe.logEvent('your-package.expensive-operation', {
+  severity: 'warn',
+  body: 'Reduce the work performed by this operation or increase the configured threshold.',
+  attributes: { durationMs, thresholdMs },
+});
 ```
 
-有关事件命名和添加详细信息的更多信息，请参阅[用户定义的事件](/eas/observe/events/)。
-
-</Step>
+</Collapsible>

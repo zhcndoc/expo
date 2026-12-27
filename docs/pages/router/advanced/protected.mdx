@@ -15,7 +15,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## 概览
 
-受保护屏幕允许你通过客户端导航防止用户访问某些路由。如果用户尝试导航到受保护屏幕，或者某个屏幕在处于活动状态时变为受保护状态，他们将被重定向到锚点路由（通常是 index 屏幕）或堆栈中的第一个可用屏幕。
+受保护的页面用于阻止用户通过客户端导航访问特定路由。用户尝试打开守卫未通过且未设置 `redirectTo` 的页面时，导航不会执行。如果当前页面开始受保护，堆栈会退回到其下方最近的可用页面。没有这样的页面时，Expo Router 会打开锚点路由或第一个可用页面。
 
 <FileTree
   files={[
@@ -50,7 +50,7 @@ export function AppLayout() {
 }
 ```
 
-在这个示例中，`/private` 路由无法访问，因为 `guard` 为 false。当用户尝试访问 `/private` 时，他们会被重定向到锚点路由，也就是 **index** 屏幕。
+这个示例的 `/private` 路由由于 `guard` 为 false 无法访问。用户尝试导航到 `/private` 时，不会执行导航。若应用直接从 `/private` 打开，则显示锚点路由，也就是 **index** 页面。
 
 此外，如果用户当前位于 `/private/page`，并且 `guard` 条件变为 **false**，他们也会自动被重定向。
 
@@ -114,7 +114,9 @@ export function AppLayout() {
 
 ## 使用默认重定向
 
-如果访问被拒绝，导航器会将用户重定向到其锚点路由或第一个可用屏幕。
+如果应用从受保护的路由直接打开，导航器会显示锚点路由或第一个可用页面。如果正在显示受保护的页面且守卫状态发生变化，堆栈会退回到其下方最近的可用页面。没有这样的页面时，则退回到锚点路由。导航到未设置 `redirectTo` 的受保护路由时，不会执行导航。
+
+> **info** 仅当包含 `Protected` 组件的导航器已挂载时，导航才不执行。导航到尚未挂载的布局会打开该布局的锚点路由，包括通过 push 将该布局的另一个实例加到堆栈的情况。
 
 <FileTree
   files={[
@@ -153,7 +155,7 @@ export function AppLayout() {
 
 > **info** 适用于 **SDK 58 及更高版本**。
 
-当受保护路由需要重定向到指定路由时，使用 `redirectTo` 属性。它接受与 [`Link`](/router/basics/navigation/#links-and-buttons) 相同的字符串或对象 href。
+如果受保护的路由应重定向到某个指定路由，请使用 `redirectTo` 属性。将其设为同一导航器中的路由名，例如 `login`：
 
 ```tsx src/app/_layout.tsx
 import { Stack } from 'expo-router';
@@ -163,7 +165,7 @@ const isLoggedIn = false;
 export function AppLayout() {
   return (
     <Stack>
-      <Stack.Protected guard={isLoggedIn} redirectTo="/login">
+      <Stack.Protected guard={isLoggedIn} redirectTo="login">
         <Stack.Screen name="private" />
       </Stack.Protected>
 
@@ -172,6 +174,8 @@ export function AppLayout() {
   );
 }
 ```
+
+> **warning** 在 `redirectTo` 中使用 `/login` 等链接的方式已弃用。在开发环境中，路由器会在守卫未通过时为各布局与链接的组合发出一次警告。未来版本将移除对 `redirectTo` 链接的支持。请改用同一导航器中的路由名称。
 
 当受保护界面嵌套时，最外层未通过的守卫决定重定向目标。如果该守卫未设置 `redirectTo`，路由器会使用[默认重定向](#use-the-default-redirect)，即使内层守卫设置了 `redirectTo`。
 
@@ -184,8 +188,8 @@ const isSubscribed = false;
 export default function AppLayout() {
   return (
     <Stack>
-      <Stack.Protected guard={isLoggedIn} redirectTo="/login">
-        <Stack.Protected guard={isSubscribed} redirectTo="/upgrade">
+      <Stack.Protected guard={isLoggedIn} redirectTo="login">
+        <Stack.Protected guard={isSubscribed} redirectTo="upgrade">
           <Stack.Screen name="premium" />
         </Stack.Protected>
       </Stack.Protected>
@@ -197,7 +201,7 @@ export default function AppLayout() {
 }
 ```
 
-此示例中两个守卫均未通过，因此路由器将 **premium** 重定向到 **login**。如果将 `isLoggedIn` 设为 `true`，只有内层守卫未通过，路由器会重定向到 **upgrade**。如果从外层 `Stack.Protected` 移除 `redirectTo`，且两个守卫均未通过，路由器会使用默认重定向并忽略 `/upgrade`。
+在本例中，两个守卫都未通过，因此路由器从 **premium** 重定向到 **login**。如果将 `isLoggedIn` 设为 `true`，就只有内层守卫未通过，因此会重定向到 **upgrade**。如果删除外层 `Stack.Protected` 的 `redirectTo` 且两个守卫都未通过，路由器将采用默认重定向并忽略 `upgrade`。
 
 ## Tabs 和 Drawer
 
@@ -233,4 +237,15 @@ export default function TabLayout() {
 
 ## 静态渲染注意事项
 
-受保护屏幕仅在客户端进行评估。在静态站点生成期间，不会为受保护路由创建任何 HTML 文件。不过，如果用户知道这些路由的 URL，他们仍然可以直接请求对应的 HTML 或 JavaScript 文件。受保护屏幕不能替代服务器端身份验证或访问控制。
+静态导出会为每个受保护路由生成 HTML 文件。如果构建时守卫未通过，文件会包含应用在该 URL 打开的页面，例如锚点路由。详见[使用默认重定向](#use-the-default-redirect)。如果构建时守卫通过，HTML 文件会包含受保护页面的内容。
+
+应用加载后，Expo Router 在浏览器中检查守卫。用户可以直接请求导出的文件，因此应通过服务器端身份验证和访问控制保护敏感数据。
+
+<a id="limitations" />
+
+## 限制
+
+- 替代页面首次渲染时，`usePathname` 等路由 Hook 可能仍然返回已移除页面的值。
+- 处理函数改变守卫后再导航时，会先应用守卫的改动。例如，如果处理函数随后调用 `router.push('/settings')`，堆栈会将设置页面放在替代页面上方。
+- `usePreventRemove` 无法阻止守卫移除页面。
+- 在标签页导航器中，请为替代路由声明标签页。否则，导航器会短暂地不显示任何内容，随后切换到第一个可见标签页（如果有）。

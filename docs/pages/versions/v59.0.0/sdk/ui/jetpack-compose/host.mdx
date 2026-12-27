@@ -1,0 +1,170 @@
+---
+title: Host
+description: 用于连接 React Native 和 Jetpack Compose 的 Jetpack Compose Host 组件。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { ComponentExample } from '~/ui/components/ComponentExample';
+
+> **信息** 如需跨平台使用，请参阅通用 [`Host`](../universal/host) — 它会根据平台渲染相应的原生组件。
+
+`Host` 组件是 React Native 与 Jetpack Compose 之间的桥梁。来自 `@expo/ui/jetpack-compose` 的每个 Jetpack Compose 组件都必须包装在 `Host` 中才能正确渲染。
+
+## 安装
+
+<APIInstallSection />
+
+## 使用方法
+
+<a id="match-contents" />
+
+### 匹配内容尺寸
+
+使用 `matchContents` 属性让 `Host` 自适应内容尺寸。你可以传入布尔值或对象，分别控制垂直和水平方向的尺寸。
+
+<ComponentExample
+  title="MatchContents.tsx"
+  src="/static/images/expo-ui/examples/host-match-contents-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/host-match-contents-android-dark.webp"
+  alt="填充样式的按钮，标有 Sized to content，尺寸随标签内容调整">
+
+```tsx
+import { Host, Button, Text } from '@expo/ui/jetpack-compose';
+
+export default function MatchContents() {
+  return (
+    <Host matchContents>
+      <Button onClick={() => console.log('Pressed')}>
+        <Text>Sized to content</Text>
+      </Button>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+> **注意：** 如果子组件在某一轴可滚动（例如 `LazyRow`、`LazyColumn`、`Carousel`，或使用 `Modifier.horizontalScroll` 或 `verticalScroll`），请勿在同一轴上使用 `matchContents` 或 `fitContents`。可滚动组件要求滚动轴的最大约束是有限值，而这两个属性会向下传递无界约束。
+
+以下示例会导致崩溃：
+
+```tsx MatchContentsCrash.tsx
+import { Host, LazyRow, Text } from '@expo/ui/jetpack-compose';
+
+export default function MatchContentsCrash() {
+  return (
+    <Host matchContents>
+      <LazyRow horizontalArrangement={{ spacedBy: 8 }}>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Text key={i}>Item {i}</Text>
+        ))}
+      </LazyRow>
+    </Host>
+  );
+}
+```
+
+要么在滚动轴上移除 `matchContents`，要么通过 `style` 为 `Host` 在该轴上设置有限尺寸：
+
+<ComponentExample
+  title="MatchContentsFix.tsx"
+  src="/static/images/expo-ui/examples/host-match-contents-fix-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/host-match-contents-fix-android-dark.webp"
+  alt="水平排成一行的五个文字项，从 Item 0 到 Item 4">
+
+```tsx
+import { Host, LazyRow, Text } from '@expo/ui/jetpack-compose';
+
+export default function MatchContentsFix() {
+  return (
+    <Host
+      matchContents={{ vertical: true }}
+      style={{ width: '100%' }}>
+      <LazyRow horizontalArrangement={{ spacedBy: 8 }}>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Text key={i}>Item {i}</Text>
+        ))}
+      </LazyRow>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+<a id="fit-contents" />
+
+### 适应内容
+
+内容需要采用理想尺寸且不得超出父容器时，请使用 `fitContents`。例如，一行中与其他视图并排的按钮。`Host` 会按 Jetpack Compose 内容的理想尺寸布局，上限为父容器的可用空间。空间较小时，内容会按较小尺寸布局，文字标签可能换行或截断。空间再次变大时，`Host` 会恢复到理想尺寸。
+
+`matchContents` 总会给 `Host` 内容的理想尺寸。因此，与 `fitContents` 的行为不同，内容可能超出过窄的父容器。
+
+可以传入布尔值，或用对象分别设置各轴。对每个适应内容的轴，`fitContents` 会为 `Host` 设置 `flexShrink: 1`，并设置值为 `'100%'` 的 `maxWidth` 或 `maxHeight`。`style` 中的值优先。同一轴上，`fitContents` 优先于 `matchContents`。请在挂载时设置一次 `fitContents`。
+
+```tsx FitContentsExample.tsx
+import {
+  Button,
+  Host,
+  Text as ComposeText,
+} from '@expo/ui/jetpack-compose';
+import { Text, View } from 'react-native';
+
+export default function FitContentsExample() {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+      }}>
+      <Host fitContents>
+        <Button onClick={() => {}}>
+          <ComposeText>Save changes</ComposeText>
+        </Button>
+      </Host>
+      <Text>Last saved 2 minutes ago</Text>
+    </View>
+  );
+}
+```
+
+> **info** 在列布局中，使用 `fitContents` 的容器将采用内容的尺寸，不会拉伸到父容器宽度。要让控件占满宽度，请省略 `fitContents`，并在 `Host` 上设置 `style={{ width: '100%' }}`。
+
+### 使用样式
+
+将标准 React Native 样式应用于 `Host` 包装器。
+
+```tsx HostWithStyle.tsx
+import { Host, Button, Text } from '@expo/ui/jetpack-compose';
+
+export default function HostWithStyle() {
+  return (
+    <Host
+      style={{
+        padding: 16,
+        backgroundColor: '#f0f0f0',
+        borderRadius: 8,
+      }}>
+      <Button onClick={() => console.log('Pressed')}>
+        <Text>Styled host</Text>
+      </Button>
+    </Host>
+  );
+}
+```
+
+## API
+
+```tsx
+import { Host } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/host"
+  apiName="Host"
+/>

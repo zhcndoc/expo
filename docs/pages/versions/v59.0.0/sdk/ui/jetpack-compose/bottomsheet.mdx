@@ -1,0 +1,671 @@
+---
+title: 模态底部表单
+description: 一个 Jetpack Compose ModalBottomSheet 组件，用于从屏幕底部展示内容。
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { ComponentExample } from '~/ui/components/ComponentExample';
+import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
+
+> **info** 有关跨平台用法，请参阅通用的 [`BottomSheet`](../universal/bottomsheet) — 它会为每个平台渲染合适的原生组件。
+
+Expo UI ModalBottomSheet 与官方 Jetpack Compose [底部抽屉 API](https://developer.android.com/develop/ui/compose/components/bottom-sheets) 保持一致，并以从底部滑入的模态底部抽屉形式显示内容。
+
+<ContentSpotlight
+  variant="component"
+  aspect="landscape"
+  src="/static/images/expo-ui/bottomsheet/android-light.webp"
+  darkSrc="/static/images/expo-ui/bottomsheet/android-dark.webp"
+  alt="带有标题、描述和操作按钮的模态底部抽屉"
+/>
+
+## 安装
+
+<APIInstallSection />
+
+## 用法
+
+### 基础底部抽屉
+
+在卸载组件之前，使用 `ref.hide()` 通过动画以编程方式关闭底部抽屉。
+
+<ComponentExample
+  title="BasicBottomSheetExample.tsx"
+  src="/static/images/expo-ui/examples/composesheet-basic-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/composesheet-basic-android-dark.webp"
+  alt="一个停留在部分高度、包含两行文本和一个“关闭”按钮的底部抽屉">
+
+```tsx
+import { useRef, useState } from 'react';
+import {
+  Host,
+  ModalBottomSheet,
+  Button,
+  Column,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import { paddingAll } from '@expo/ui/jetpack-compose/modifiers';
+
+export default function BasicBottomSheetExample() {
+  const [visible, setVisible] = useState(false);
+  const sheetRef = useRef<ModalBottomSheetRef>(null);
+
+  const hideSheet = async () => {
+    await sheetRef.current?.hide();
+    setVisible(false);
+  };
+
+  return (
+    <Host matchContents>
+      <Button onClick={() => setVisible(true)}>
+        <Text>打开抽屉</Text>
+      </Button>
+      {visible && (
+        <ModalBottomSheet
+          ref={sheetRef}
+          onDismissRequest={() => setVisible(false)}>
+          <Column
+            verticalArrangement={{ spacedBy: 12 }}
+            modifiers={[paddingAll(24)]}>
+            <Text>Hello from bottom sheet!</Text>
+            <Text>You can add more content here.</Text>
+            <Button onClick={hideSheet}>
+              <Text>关闭</Text>
+            </Button>
+          </Column>
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### 跳过部分展开状态
+
+设置 `skipPartiallyExpanded` 时，底部抽屉会直接以完全展开状态打开，而不会先停在半高位置。
+
+<ComponentExample
+  title="SkipPartiallyExpandedExample.tsx"
+  src="/static/images/expo-ui/examples/composesheet-skip-partial-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/composesheet-skip-partial-android-dark.webp"
+  alt="一个直接完全展开的底部抽屉">
+
+```tsx
+import { useRef, useState } from 'react';
+import {
+  Host,
+  ModalBottomSheet,
+  Button,
+  Column,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import {
+  paddingAll,
+  height,
+} from '@expo/ui/jetpack-compose/modifiers';
+
+export default function SkipPartiallyExpandedExample() {
+  const [visible, setVisible] = useState(false);
+  const sheetRef = useRef<ModalBottomSheetRef>(null);
+
+  const hideSheet = async () => {
+    await sheetRef.current?.hide();
+    setVisible(false);
+  };
+
+  return (
+    <Host matchContents>
+      <Button onClick={() => setVisible(true)}>
+        <Text>打开抽屉</Text>
+      </Button>
+      {visible && (
+        <ModalBottomSheet
+          ref={sheetRef}
+          onDismissRequest={() => setVisible(false)}
+          skipPartiallyExpanded>
+          <Column
+            verticalArrangement={{ spacedBy: 12 }}
+            modifiers={[paddingAll(24), height(600)]}>
+            <Text>
+              此抽屉会跳过部分展开状态。
+            </Text>
+            <Text>
+              它会直接以完全展开状态打开。
+            </Text>
+            <Button onClick={hideSheet}>
+              <Text>关闭</Text>
+            </Button>
+          </Column>
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### 初始完全展开状态
+
+当 `initialFullyExpanded` 为 `true` 时，底部抽屉会在首次组合时直接以完全展开状态打开，同时仍保留可到达的部分展开状态。与 `skipPartiallyExpanded` 不同，用户仍然可以向下拖拽到部分展开状态。`partialExpand()` 方法也仍然可用。
+
+<ComponentExample
+  title="InitialFullyExpandedExample.tsx"
+  src="/static/images/expo-ui/examples/composesheet-initial-expanded-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/composesheet-initial-expanded-android-dark.webp"
+  alt="一个完全展开的底部抽屉，带有“收起至部分展开”和“关闭”按钮">
+
+```tsx
+import { useRef, useState } from 'react';
+import {
+  Host,
+  ModalBottomSheet,
+  Button,
+  Column,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import { paddingAll } from '@expo/ui/jetpack-compose/modifiers';
+
+export default function InitialFullyExpandedExample() {
+  const [visible, setVisible] = useState(false);
+  const sheetRef = useRef<ModalBottomSheetRef>(null);
+
+  const hideSheet = async () => {
+    await sheetRef.current?.hide();
+    setVisible(false);
+  };
+
+  return (
+    <Host matchContents>
+      <Button onClick={() => setVisible(true)}>
+        <Text>打开抽屉</Text>
+      </Button>
+      {visible && (
+        <ModalBottomSheet
+          ref={sheetRef}
+          onDismissRequest={() => setVisible(false)}
+          initialFullyExpanded>
+          <Column
+            verticalArrangement={{ spacedBy: 12 }}
+            modifiers={[paddingAll(24)]}>
+            <Text>此抽屉以完全展开状态打开。</Text>
+            <Text>
+              你仍然可以向下拖拽，将其收起到部分展开状态。
+            </Text>
+            <Button
+              onClick={() => sheetRef.current?.partialExpand()}>
+              <Text>收起至部分展开</Text>
+            </Button>
+            <Button onClick={hideSheet}>
+              <Text>关闭</Text>
+            </Button>
+          </Column>
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### 自定义颜色
+
+使用 `containerColor`、`contentColor` 和 `scrimColor` 自定义底部抽屉的外观。
+
+<ComponentExample
+  title="CustomColorsExample.tsx"
+  src="/static/images/expo-ui/examples/composesheet-custom-colors-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/composesheet-custom-colors-android-dark.webp"
+  alt="紫色遮罩层后方的深色底部抽屉">
+
+```tsx
+import { useRef, useState } from 'react';
+import {
+  Host,
+  ModalBottomSheet,
+  Button,
+  Column,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import { paddingAll } from '@expo/ui/jetpack-compose/modifiers';
+
+export default function CustomColorsExample() {
+  const [visible, setVisible] = useState(false);
+  const sheetRef = useRef<ModalBottomSheetRef>(null);
+
+  const hideSheet = async () => {
+    await sheetRef.current?.hide();
+    setVisible(false);
+  };
+
+  return (
+    <Host matchContents>
+      <Button onClick={() => setVisible(true)}>
+        <Text>打开彩色底部抽屉</Text>
+      </Button>
+      {visible && (
+        <ModalBottomSheet
+          ref={sheetRef}
+          onDismissRequest={() => setVisible(false)}
+          containerColor="#1a1a2e"
+          contentColor="#e0e0e0"
+          scrimColor="#6200EE80">
+          <Column
+            verticalArrangement={{ spacedBy: 12 }}
+            modifiers={[paddingAll(24)]}>
+            <Text>自定义样式的底部抽屉。</Text>
+            <Text>深色容器和紫色遮罩层。</Text>
+            <Button onClick={hideSheet}>
+              <Text>关闭</Text>
+            </Button>
+          </Column>
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+> **info** 在使用三按钮导航的 Android 上，系统会在导航栏上绘制半透明的对比度遮罩，因此导航栏不会采用面板的 `containerColor`。面板使用应用的导航栏对比度设置。要移除遮罩，请在 `expo-navigation-bar` 配置插件中将 [`enforceContrast`](../../navigation-bar/#configuration-in-app-config) 设为 `false`。此设置作用于整个应用。
+
+### 自定义拖拽把手
+
+使用 `ModalBottomSheet.DragHandle` 插槽提供自定义拖拽把手，或者设置 `showDragHandle={false}` 将其完全隐藏。
+
+<ComponentExample
+  title="CustomDragHandleExample.tsx"
+  src="/static/images/expo-ui/examples/composesheet-drag-handle-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/composesheet-drag-handle-android-dark.webp"
+  alt="一个底部抽屉，其默认把手被宽大的紫色拖拽把手取代">
+
+```tsx
+import { useRef, useState } from 'react';
+import {
+  Host,
+  ModalBottomSheet,
+  Button,
+  Column,
+  Box,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import {
+  background,
+  clip,
+  fillMaxWidth,
+  height,
+  padding,
+  Shapes,
+  width,
+} from '@expo/ui/jetpack-compose/modifiers';
+
+export default function CustomDragHandleExample() {
+  const [visible, setVisible] = useState(false);
+  const sheetRef = useRef<ModalBottomSheetRef>(null);
+
+  const hideSheet = async () => {
+    await sheetRef.current?.hide();
+    setVisible(false);
+  };
+
+  return (
+    <Host matchContents>
+      <Button onClick={() => setVisible(true)}>
+        <Text>打开带自定义把手的底部表单</Text>
+      </Button>
+      {visible && (
+        <ModalBottomSheet
+          ref={sheetRef}
+          onDismissRequest={() => setVisible(false)}>
+          <ModalBottomSheet.DragHandle>
+            <Column
+              horizontalAlignment="center"
+              modifiers={[fillMaxWidth(), padding(0, 12, 0, 8)]}>
+              <Box
+                modifiers={[
+                  width(60),
+                  height(6),
+                  clip(Shapes.Circle),
+                  background('#6200EE'),
+                ]}
+              />
+            </Column>
+          </ModalBottomSheet.DragHandle>
+          <Column
+            verticalArrangement={{ spacedBy: 12 }}
+            modifiers={[padding(16, 16, 16, 16)]}>
+            <Button onClick={hideSheet}>
+              <Text>关闭</Text>
+            </Button>
+          </Column>
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### 底部抽屉中的 React Native 内容
+
+使用 `RNHostView` 将可交互的 React Native 视图嵌入 Compose 底部抽屉中。这样你就可以混合使用 Compose 布局与 `Pressable` 和 `Text` 等 RN 组件。
+
+<ComponentExample
+  title="RNContentBottomSheetExample.tsx"
+  src="/static/images/expo-ui/examples/composesheet-rn-content-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/composesheet-rn-content-android-dark.webp"
+  alt="一个底部抽屉，混合显示 Compose 标签以及 React Native 标题和蓝色“关闭”按钮">
+
+```tsx
+import { useRef, useState } from 'react';
+import {
+  Host,
+  ModalBottomSheet,
+  Button,
+  Column,
+  RNHostView,
+  Text,
+  useMaterialColors,
+} from '@expo/ui/jetpack-compose';
+import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import { padding } from '@expo/ui/jetpack-compose/modifiers';
+import { Pressable, Text as RNText, View } from 'react-native';
+
+export default function RNContentBottomSheetExample() {
+  const colors = useMaterialColors();
+  const [visible, setVisible] = useState(false);
+  const sheetRef = useRef<ModalBottomSheetRef>(null);
+
+  const hideSheet = async () => {
+    await sheetRef.current?.hide();
+    setVisible(false);
+  };
+
+  return (
+    <Host matchContents>
+      <Button onClick={() => setVisible(true)}>
+        <Text>打开含 RN 内容的抽屉</Text>
+      </Button>
+      {visible && (
+        <ModalBottomSheet
+          ref={sheetRef}
+          onDismissRequest={() => setVisible(false)}
+          skipPartiallyExpanded={false}>
+          <Column
+            verticalArrangement={{ spacedBy: 16 }}
+            modifiers={[padding(16, 16, 16, 16)]}>
+            <Text>在底部抽屉中混合使用 Compose 和 RN</Text>
+            <RNHostView>
+              <View>
+                <RNText
+                  style={{
+                    fontSize: 18,
+                    fontWeight: 'bold',
+                    marginBottom: 8,
+                    color: colors.onSurface,
+                  }}>
+                  React Native 内容
+                </RNText>
+                <Pressable
+                  style={{
+                    backgroundColor: '#007AFF',
+                    padding: 12,
+                    borderRadius: 8,
+                    alignItems: 'center',
+                  }}
+                  onPress={hideSheet}>
+                  <RNText
+                    style={{ color: 'white', fontWeight: '600' }}>
+                    关闭
+                  </RNText>
+                </Pressable>
+              </View>
+            </RNHostView>
+          </Column>
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### 带弹性布局的 React Native 内容
+
+不使用 `matchContents` 的 `RNHostView` 可以让 RN 视图填充底部抽屉中剩余的空间。将其与父级 `Column` 上固定的 `height` 修饰符结合使用，以控制底部抽屉尺寸。
+
+<ComponentExample
+  title="FlexRNContentExample.tsx"
+  src="/static/images/expo-ui/examples/composesheet-flex-rn-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/composesheet-flex-rn-android-dark.webp"
+  alt="一个底部抽屉，内部紫色 React Native 视图随抽屉高度拉伸并填满空间">
+
+```tsx
+import { useRef, useState } from 'react';
+import {
+  Host,
+  ModalBottomSheet,
+  Button,
+  Column,
+  RNHostView,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import {
+  height,
+  padding,
+} from '@expo/ui/jetpack-compose/modifiers';
+import { Text as RNText, View } from 'react-native';
+
+export default function FlexRNContentExample() {
+  const [visible, setVisible] = useState(false);
+  const sheetRef = useRef<ModalBottomSheetRef>(null);
+
+  const hideSheet = async () => {
+    await sheetRef.current?.hide();
+    setVisible(false);
+  };
+
+  return (
+    <Host matchContents>
+      <Button onClick={() => setVisible(true)}>
+        <Text>打开弹性内容抽屉</Text>
+      </Button>
+      {visible && (
+        <ModalBottomSheet
+          ref={sheetRef}
+          onDismissRequest={() => setVisible(false)}
+          skipPartiallyExpanded>
+          <Column
+            modifiers={[height(400), padding(16, 16, 16, 16)]}>
+            <Text>带有 flex: 1 的 RN 视图</Text>
+            <RNHostView>
+              <View
+                style={{
+                  flex: 1,
+                  backgroundColor: '#9B59B6',
+                  borderRadius: 10,
+                }}>
+                <RNText
+                  style={{
+                    color: 'white',
+                    fontSize: 18,
+                    fontWeight: 'bold',
+                    padding: 16,
+                  }}>
+                  React Native 内容（flex: 1）
+                </RNText>
+              </View>
+            </RNHostView>
+          </Column>
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### 可滚动的 React Native 内容
+
+使用 `RNHostView` 将可滚动的 React Native 列表（例如 `FlatList`、`ScrollView`，或高性能列表如 [FlashList](https://shopify.github.io/flash-list/) 或 [Legend List](https://github.com/LegendApp/legend-list)）嵌套到抽屉中。为可滚动组件设置 `nestedScrollEnabled`，使其优先滚动自身内容。滚动到顶部边缘后，剩余的拖拽操作会移动抽屉。如果未设置 `nestedScrollEnabled`，列表会消耗手势，抽屉则保持不动。
+
+面板默认通过 `BottomSheetDefaults.modalWindowInsets` 为内容顶部和底部添加留白，以避开系统栏、屏幕缺口和键盘。因此列表会在导航栏上方停止。要让列表滚动到导航栏下方，请向 `contentWindowInsets` 只传入顶部边距，例如使用 `react-native-safe-area-context` 提供的 `{ top: insets.top }`。然后在列表末尾添加底部留白。此设置下，面板不会为键盘添加留白。
+
+<ComponentExample
+  title="ScrollableContentBottomSheetExample.tsx"
+  src="/static/images/expo-ui/examples/composesheet-scrollable-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/composesheet-scrollable-android-dark.webp"
+  alt="一个容纳可滚动 React Native 项目列表的底部抽屉">
+
+```tsx
+import { useState } from 'react';
+import {
+  Host,
+  ModalBottomSheet,
+  Button,
+  Column,
+  RNHostView,
+  Text,
+  useMaterialColors,
+} from '@expo/ui/jetpack-compose';
+import {
+  fillMaxHeight,
+  padding,
+} from '@expo/ui/jetpack-compose/modifiers';
+import { FlatList, Text as RNText } from 'react-native';
+
+const DATA = Array.from({ length: 50 }, (_, i) => `项目 ${i + 1}`);
+
+export default function ScrollableContentBottomSheetExample() {
+  const colors = useMaterialColors();
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <Host matchContents>
+      <Button onClick={() => setVisible(true)}>
+        <Text>打开可滚动抽屉</Text>
+      </Button>
+      {visible && (
+        <ModalBottomSheet
+          onDismissRequest={() => setVisible(false)}>
+          <Column
+            modifiers={[fillMaxHeight(), padding(16, 16, 16, 16)]}>
+            <RNHostView>
+              <FlatList
+                nestedScrollEnabled
+                style={{ flex: 1 }}
+                data={DATA}
+                keyExtractor={item => item}
+                renderItem={({ item }) => (
+                  <RNText
+                    style={{
+                      paddingVertical: 16,
+                      color: colors.onSurface,
+                    }}>
+                    {item}
+                  </RNText>
+                )}
+              />
+            </RNHostView>
+          </Column>
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### 不可关闭的底部抽屉
+
+同时使用 `properties` 和 `sheetGesturesEnabled`，可以让面板只能通过编程方式关闭。若要处理系统返回操作，请将 [`BackHandler`](./backhandler) 放入面板内。
+
+<ComponentExample
+  title="NonDismissibleExample.tsx"
+  src="/static/images/expo-ui/examples/composesheet-non-dismissible-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/composesheet-non-dismissible-android-dark.webp"
+  alt="一个只能通过自身“关闭”按钮关闭的底部抽屉">
+
+```tsx
+import { useRef, useState } from 'react';
+import {
+  Host,
+  ModalBottomSheet,
+  Button,
+  Column,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import { paddingAll } from '@expo/ui/jetpack-compose/modifiers';
+
+export default function NonDismissibleExample() {
+  const [visible, setVisible] = useState(false);
+  const sheetRef = useRef<ModalBottomSheetRef>(null);
+
+  const hideSheet = async () => {
+    await sheetRef.current?.hide();
+    setVisible(false);
+  };
+
+  return (
+    <Host matchContents>
+      <Button onClick={() => setVisible(true)}>
+        <Text>打开不可关闭的底部抽屉</Text>
+      </Button>
+      {visible && (
+        <ModalBottomSheet
+          ref={sheetRef}
+          onDismissRequest={() => setVisible(false)}
+          sheetGesturesEnabled={false}
+          properties={{
+            shouldDismissOnBackPress: false,
+            shouldDismissOnClickOutside: false,
+          }}>
+          <Column
+            verticalArrangement={{ spacedBy: 12 }}
+            modifiers={[paddingAll(24)]}>
+            <Text>
+              此抽屉无法通过滑动、按返回键或点击外部关闭。
+            </Text>
+            <Text>只有下面的按钮可以将其关闭。</Text>
+            <Button onClick={hideSheet}>
+              <Text>关闭</Text>
+            </Button>
+          </Column>
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+## API
+
+```tsx
+import { ModalBottomSheet } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/bottomsheet"
+  apiName="BottomSheet"
+/>

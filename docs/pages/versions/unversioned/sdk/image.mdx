@@ -33,7 +33,7 @@ import { Terminal } from '~/ui/components/Snippet';
 **支持的图像格式**
 
 |         格式          |   Android   |      iOS      |                          Web                           |
-| :-------------------: | :---------: | :-----------: | :----------------------------------------------------: |
+| :---------------------: | :---------: | :-----------: | :----------------------------------------------------: |
 |          WebP           | <YesIcon /> |  <YesIcon />  |                      <YesIcon />                       |
 |       PNG / APNG        | <YesIcon /> |  <YesIcon />  |                      <YesIcon />                       |
 |          AVIF           | <YesIcon /> |  <YesIcon />  |                      <YesIcon />                       |
@@ -64,10 +64,24 @@ import { Terminal } from '~/ui/components/Snippet';
       [
         "expo-image",
         {
-          "disableLibdav1d": true
+          "enableLibdav1d": true
         }
       ]
     ]
+  }
+}
+```
+
+如果使用[预构建的 Expo 模块](/guides/prebuilt-expo-modules/)，还需在 **package.json** 中将 `expo-image` 加入 `buildFromSource`：
+
+```json package.json
+{
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "buildFromSource": ["expo-image"]
+      }
+    }
   }
 }
 ```
@@ -77,21 +91,36 @@ import { Terminal } from '~/ui/components/Snippet';
 <ConfigPluginProperties
   properties={[
     {
-      name: 'disableLibdav1d',
+      name: 'enableLibdav1d',
       platform: 'ios',
       description:
-        '当为 `true` 时，会跳过添加随包提供的 `libavif/libdav1d` Pod。当其他依赖（例如 `FFmpegKit`）已经链接了 `libdav1d` 时可使用此项。禁用该 Pod 会移除 iOS 上的 AVIF 图像支持，除非存在其他可用的解码器。',
+        'When `true`, the app links the `libdav1d` decoder and decodes AVIF images with it in place of the system decoder. This adds about 0.6 MB to the app. Requires building `expo-image` from source with CocoaPods (add `expo-image` to `buildFromSource` in **package.json** when using [prebuilt modules](/guides/prebuilt-expo-modules/)). Do not set it to `true` when another dependency (such as `FFmpegKit`) already links `libdav1d`.',
       default: 'false',
+    },
+    {
+      name: 'disableLibdav1d',
+      platform: 'ios',
+      deprecated: true,
+      description:
+        'This option has no effect. The app does not link `libdav1d` unless `enableLibdav1d` is `true`.',
     },
   ]}
 />
 
 <ConfigReactNative>
-  如果你没有使用连续原生生成（[CNG](/workflow/continuous-native-generation/))
-  或者你在手动使用原生 **ios** 项目，那么请在运行 `pod install` 之前设置 shell 环境变量
-  `EXPO_IMAGE_DISABLE_LIBDAV1D=1`，以达到相同效果。
-  或者，你也可以在 `Podfile` 顶部添加 `ENV['EXPO_IMAGE_DISABLE_LIBDAV1D'] ||= '0'`。
+  若未使用[持续原生生成（CNG）](/workflow/continuous-native-generation/)，或手动维护原生 **ios** 项目，请在运行 `pod install` 前设置 Shell 环境变量 `EXPO_IMAGE_ENABLE_LIBDAV1D=1`，以链接 `libdav1d`。也可在 **Podfile** 开头添加 `ENV['EXPO_IMAGE_ENABLE_LIBDAV1D'] ||= '1'`。
 </ConfigReactNative>
+
+<a id="avif-decoding-on-ios" />
+
+### iOS 上的 AVIF 解码
+
+iOS 默认由系统解码 AVIF 图片。较早版本的 iOS 中，系统解码器有以下限制：
+
+- 在 iOS 16 和 iOS 17 上，部分带有裁剪的 AVIF 图片无法渲染。
+- 在 iOS 26.5 之前，AVIF 动画的透明度无法保留。
+
+如果应用要在这些 iOS 版本上显示此类图片，请将 `enableLibdav1d` 设为 `true`，用 `libdav1d` 解码 AVIF。由于[预构建模块](/guides/prebuilt-expo-modules/)不包含 `libdav1d`，请将 `expo-image` 添加到 **package.json** 的 `buildFromSource` 中。使用 `libdav1d` 时，即使 [`preferHighDynamicRange`](#preferhighdynamicrange) 为 `true`，AVIF 图片也不会以高动态范围（HDR）渲染。
 
 ## 用法
 
@@ -143,8 +172,6 @@ export default function AppIcon() {
 }
 ```
 
-<a id="using-react-natives-asset-catalog" />
-
 ### 使用 React Native 的资源目录
 
 在 iOS 上，React Native 可以将通过 `require()` 加载的 PNG 和 JPEG 图像编译到资源目录中，从而避免将它们作为独立文件复制到应用。Apple 的 App Thinning 随后会移除设备不需要的图像缩放版本。要启用此功能，请在 [应用配置](/workflow/configuration/) 中的 [`ios.infoPlist`](../config/app/#infoplist) 下设置 `RCTUseAssetCatalog`，然后进行一次干净构建。增量构建会保留上次构建的文件，因此更改此键后请清理构建目录。
@@ -166,8 +193,6 @@ export default function AppIcon() {
 - `Image.prefetch`、`Image.generateBlurhashAsync`、`Image.generateThumbhashAsync` 和 `Image.writeToCacheAsync` 会读取源路径的文件。资源目录中的图像在应用内没有对应源文件，因此这些方法会失败。
 - `Image.loadAsync` 会忽略 `maxWidth` 和 `maxHeight` 选项，并按打包时的大小返回图像。
 - 资源目录不支持动画，因此动态 PNG 会渲染为单帧。
-
-<a id="caching-images" />
 
 ### 缓存图像
 

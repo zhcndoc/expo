@@ -71,7 +71,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
     {
       name: 'bundleIdentifier',
       description:
-        'The bundle identifier for the widget extension target. If not specified, defaults to `<main app bundle identifier>.ExpoWidgetsTarget`.',
+        '小组件扩展目标的捆绑包标识符。未设置时，默认为 `<main app bundle identifier>.ExpoWidgetsTarget`。此选项只设置捆绑包标识符，Xcode 的目标名称始终为 `ExpoWidgetsTarget`。',
       default: '"<app bundle identifier>.ExpoWidgetsTarget"',
     },
     {
@@ -268,6 +268,8 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## 使用
 
+<a id="the-widget-directive" />
+
 ### `'widget'` 指令
 
 传递给 `createWidget` 和 `createLiveActivity` 的组件必须以 `'widget'` 指令开头。该指令会告诉打包器将该组件编译成一个单独的 JavaScript bundle，它会在 widget 扩展内的隔离运行时中运行，而不是在你应用的 React Native 运行时中运行。
@@ -301,6 +303,8 @@ export default createWidget('CityWidget', CityWidget);
 
 ### 小组件
 
+<a id="prerequisite-creating-a-widget" />
+
 #### 前提：创建小组件
 
 先使用 `createWidget` 函数创建一个小组件，并传入带有 `'widget'` 指令标记的小组件组件。该组件接收你的小组件 props 作为第一个参数，`WidgetEnvironment` 对象作为第二个参数。
@@ -329,7 +333,6 @@ export default createWidget('MyWidget', MyWidget, { count: 0 });
 ```
 
 小组件名称（`'MyWidget'`）必须与 [应用配置](/workflow/configuration/) 中小组件配置里的 `name` 字段一致。  
-可选的第三个参数提供在小组件时间线更新之前使用的初始 props。
 
 > **info** 从 iOS 17 起，每个小组件都需要在根视图上设置 [`containerBackground`](/versions/latest/sdk/ui/swift-ui/modifiers/#containerbackgroundstyle-container) 修饰符，并指定 `'widget'` 放置位置。如果未设置，小组件会显示系统消息“Please adopt containerBackground API”。
 
@@ -491,6 +494,8 @@ const subscription = addUserInteractionListener(event => {
 subscription.remove();
 ```
 
+<a id="sharing-images-with-widgetsdirectory" />
+
 #### 使用 `widgetsDirectory` 共享图片
 
 小组件无法访问应用沙盒中的文件，因此要在小组件中显示图片，必须将其放入共享的 app group 容器中。`widgetsDirectory` 是一个 `file://` URL 字符串，指向一个应用及其小组件都可读取的目录。先从应用将图片写入那里，然后在小组件中通过路径引用它。
@@ -503,6 +508,8 @@ console.log(widgetsDirectory);
 ```
 
 > **info** 仅当未配置 app group 时，`widgetsDirectory` 才为 `null`。`groupIdentifier` 配置插件选项会自动设置一个（默认回退到 `group.<bundle identifier>`），因此在正常使用时它是可用的。
+
+<a id="configurable-widgets" />
 
 #### 可配置小组件
 
@@ -556,8 +563,6 @@ WeatherWidget.setConfigurationParameterEnum('city', [
 
 Android 主屏幕小组件使用与 iOS 小组件相同的 `createWidget` API。请使用 [`@expo/ui/jetpack-compose`](/versions/latest/sdk/ui/jetpack-compose/) 组件构建其布局。
 
-<a id="enable-android-widgets" />
-
 #### 启用 Android 小组件
 
 Android 小组件需要手动启用。在配置插件中将 `enableAndroid` 设为 `true`，并在应用配置中设置 `android.package`。随后，配置插件会为 `widgets` 中的每个条目添加一个 Android 小组件：
@@ -588,8 +593,6 @@ Android 小组件需要手动启用。在配置插件中将 `enableAndroid` 设�
 ```
 
 更改选项后，运行 `npx expo prebuild` 并重新构建应用。要更改小组件尺寸，或在 Android 上跳过某个小组件，请使用 [`widgets[].android` 选项](#configuration-in-app-config)。
-
-<a id="create-an-android-widget" />
 
 #### 创建 Android 小组件
 
@@ -633,8 +636,6 @@ Android 小组件支持 `@expo/ui/jetpack-compose` 中的以下组件：`Box`、
 
 支持 `@expo/ui/jetpack-compose/modifiers` 中的以下修饰符：`background`、`cornerRadius`、`fillMaxHeight`、`fillMaxSize`、`fillMaxWidth`、`height`、`padding`、`paddingAll`、`size`、`width`、`wrapContentHeight` 和 `wrapContentWidth`。其他修饰符不生效。
 
-<a id="features-available-only-on-ios" />
-
 #### 仅在 iOS 上提供的功能
 
 时间线（`updateTimeline` 和 `getTimeline`）、可配置小组件和实时活动仅在 iOS 上可用。在 Android 上，请使用 `updateSnapshot` 更改小组件显示的内容。在 Android 上，`environment` 参数仅提供 `colorScheme`。
@@ -642,6 +643,8 @@ Android 小组件支持 `@expo/ui/jetpack-compose` 中的以下组件：`Box`、
 ### 实时活动
 
 Live Activity 会在受支持的设备上于锁屏和灵动岛中显示实时信息。
+
+<a id="prerequisite-creating-a-live-activity" />
 
 #### 前提条件：创建 Live Activity
 
@@ -708,6 +711,8 @@ export default createLiveActivity('DeliveryActivity', DeliveryActivity);
 
 `environment` 对象也提供 `isLuminanceReduced`、`isActivityFullscreen`、`isActivityUpdateReduced` 和 `activityFamily`，以便根据当前显示状态调整布局。其中的 `activityId` 是正在绘制的实时活动的标识符，与 `LiveActivity.getId()` 的返回值一致。
 
+<a id="starting-a-live-activity" />
+
 #### 启动 Live Activity
 
 下面的示例延续自 [创建 Live Activity](#prerequisite-creating-a-live-activity)。
@@ -739,8 +744,6 @@ export default App;
 ```
 
 使用 `url` 选项为实时活动关联 URL。用户点击活动时，系统会使用此 URL 打开应用，以便通过 [链接](/linking/into-your-app/) 导航到相应页面，例如使用 Expo Router 的深度链接。
-
-<a id="scheduling-a-live-activity" />
 
 #### 安排实时活动
 
@@ -792,6 +795,43 @@ for (const instance of activeInstances) {
 }
 ```
 
+在实例上调用 `getProps()` 可以读取活动所展示的属性，例如在服务器通过推送通知更新活动后。
+
+```tsx
+for (const instance of DeliveryActivity.getInstances()) {
+  console.log(instance.getId(), instance.getProps());
+}
+```
+
+<a id="listening-for-starts-and-state-changes" />
+
+#### 监听启动与状态变化
+
+在工厂上使用 `addStartListener` 可以获知该类型的活动何时启动。监听器会接收应用用 `start()` 启动的活动，以及通过[启动活动的推送通知](#remote-updates-with-push-notifications)启动的活动。
+
+在实例上使用 `addStateListener` 可以获知状态变化，例如用户从锁定屏幕关闭活动。只有在应用通过 `start()` 或 `getInstances()` 取得实例后，该实例才会发送状态事件。
+
+两个监听器都只在应用运行时收到事件。应用启动时调用 `getInstances()`，可找到在应用未运行期间启动或更改的活动。
+
+```tsx
+import type { LiveActivity } from 'expo-widgets';
+import DeliveryActivity from './DeliveryActivity';
+
+function observe(instance: LiveActivity<DeliveryActivityProps>) {
+  return instance.addStateListener(event => {
+    if (event.state === 'dismissed') {
+      console.log('Dismissed:', event.activityId);
+    }
+  });
+}
+
+DeliveryActivity.getInstances().forEach(observe);
+const startSubscription = DeliveryActivity.addStartListener(observe);
+
+// Later, when you no longer need updates:
+startSubscription.remove();
+```
+
 #### 结束 Live Activity
 
 使用 `end` 来结束 Live Activity。您可以选择关闭策略，按需提供最终内容状态，并传入 `contentDate`，以便系统忽略过期更新。
@@ -812,6 +852,8 @@ async function completeDelivery(instance: LiveActivity<DeliveryActivityProps>) {
 ```
 
 您也可以在关闭策略中使用 `'default'` 或 `'immediate'` 来替代 `after(date)`。
+
+<a id="remote-updates-with-push-notifications" />
 
 #### 通过推送通知进行远程更新
 
@@ -873,6 +915,29 @@ pushToStartSubscription.remove();
 ```
 
 远程启动需要 iOS 17.2 或更高版本。如果你希望 APNs 为将来的更新提供一个新的按活动 token，请在 iOS 18 或更高版本的 `aps` 负载中包含 `input-push-token: 1`。
+
+`start` 事件也可在 `attributes` 中设置 `props`，格式为与 `content-state.props` 相同的 JSON 字符串。`attributes.props` 用于订单编号等活动期间不会变化的值。系统从活动开始时保留 `attributes`，`update` 和 `end` 事件均无法修改它们。`content-state.props` 用于预计到达时间或状态等可变值。各个 `update` 和 `end` 事件会替换整个 `content-state`，因此请在每个事件中发送所有可变属性及 `name`。活动会合并渲染两组属性，`getProps()` 也会一同返回这两组属性。如果键同时存在于两组中，优先使用 `content-state` 中的值。
+
+```json
+{
+  "aps": {
+    "timestamp": 1778832000,
+    "event": "start",
+    "attributes-type": "LiveActivityAttributes",
+    "attributes": {
+      "props": "{\"orderId\":\"A-1042\"}"
+    },
+    "content-state": {
+      "name": "DeliveryActivity",
+      "props": "{\"etaMinutes\":15,\"status\":\"Your delivery is on the way\"}"
+    },
+    "alert": {
+      "title": "Delivery started",
+      "body": "Your delivery is on the way"
+    }
+  }
+}
+```
 
 要远程更新 Live Activity，请向该活动的按活动 token 发送一个 `update` 事件：
 

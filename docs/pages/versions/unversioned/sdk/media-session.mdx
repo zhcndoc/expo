@@ -20,7 +20,7 @@ import {
 
 > **info** `expo-audio` 和 `expo-video` 尚未使用此模块。它们仍自行配置音频会话、音频焦点和锁屏控件。包含这些库的应用中，此模块的音频策略与保留令牌不会影响它们的播放方式。增加保留令牌会使同一会话多一个写入方。
 
-可使用 JavaScript API 设置应用级音频策略、在不同音频之间保持会话活动，并监听中断和路由变更。库作者可以使用 [原生 API](#for-library-authors)。
+使用 JavaScript API 可以设置应用级音频策略，在声音间隙保持会话活跃，并监听中断和路由变化。从 JavaScript 播放音频的媒体库可以[开始使用会话](#start-a-session-use-from-javascript)。原生库开发者可使用[原生 API](#for-library-authors)。
 
 ## 安装
 
@@ -95,8 +95,6 @@ import {
 
 ## 用法
 
-<a id="set-the-audio-policy" />
-
 ### 设置音频策略
 
 音频策略作用于使用此模块的所有媒体库。省略的字段保留当前值。
@@ -108,8 +106,6 @@ await setAudioPolicyAsync({ interruptionMode: 'doNotMix' });
 ```
 
 在 iOS 上，合并后的策略无效时，Promise 会被拒绝，例如同时设置 `interruptionMode: 'duckOthers'` 和 `playsInSilentMode: false`。错误消息会指出需更改的字段。
-
-<a id="keep-the-session-active-between-sounds" />
 
 ### 在不同音频之间保持会话活动
 
@@ -124,8 +120,6 @@ releaseSession('level');
 ```
 
 JavaScript 运行时重新加载时，模块会释放所有保留令牌。
-
-<a id="listen-for-interruptions" />
 
 ### 监听中断
 
@@ -156,9 +150,45 @@ export function useInterruptionLog() {
 
 `InterruptionReason` 和 `RouteChangeReason` 可能出现新值，因此请用默认分支处理未知值。
 
+<a id="start-a-session-use-from-javascript" />
+
+### 从 JavaScript 开始使用会话
+
+从 JavaScript 播放音频的库，例如基于 Web Audio API 的库，会为每个播放器创建各自的会话使用实例。播放器开始播放时启动该实例。模块以事件的形式发送指令。请按事件暂停或恢复播放，并在触发音量压低时降低播放器音量。
+
+```tsx
+import { createSessionUse } from 'expo-media-session';
+
+const use = createSessionUse('my-player', { mixing: 'doNotMix' });
+use.addListener('pause', () => player.pause());
+use.addListener('resume', () => player.play());
+use.addListener('duck', ({ isDucked }) => player.setVolume(isDucked ? 0.5 : 1));
+use.addListener('fail', ({ message }) => {
+  player.pause();
+  console.warn(message);
+});
+
+function play() {
+  use.start();
+  player.play();
+}
+
+function pause() {
+  use.end();
+  player.pause();
+}
+```
+
+- 每次播放时都应启动该实例。用户暂停、停止或播放结束时，应结束该实例。会话使用实例只有在启动后才会发送事件。
+- 播放从一个播放器切换到另一个时，请在结束旧实例之前启动新实例，以便在切换期间保留会话配置。
+- 不要在事件监听器中结束会话使用实例。如果模块不会恢复某个实例，它会自行结束该实例并发出 `ended`。用户再次播放时，重新启动该实例。
+- 应用进入后台时会暂停实例，回到前台时恢复。设置 `continuesInBackground: true` 可在后台继续播放。通过 `update` 更改此配置时，将在下次切换到后台时生效。
+- 结束仍处于音量压低状态的实例时，模块不会发送带有 `isDucked: false` 的 `duck` 事件。结束实例时请恢复音量。
+- `activationError` 监听器还会收到失败的实例。如果实例在 `start()` 时失败，客户端名称就是你传入的名称。之后激活失败时，可能会报告另一活跃实例的客户端名称。
+
 ### Web
 
-在 Web 上，`setAudioPolicyAsync` 只保存策略，保持浏览器音频行为。保留令牌没有作用。模块不会调用中断、路由变更或激活错误监听器。
+在 Web 上，`setAudioPolicyAsync` 会保存策略，但不会改变浏览器音频。占用会话不会有任何效果，使用会话也不会产生事件。模块不会通知中断、路由变化或激活错误的监听器。
 
 <a id="for-library-authors" />
 
@@ -166,21 +196,51 @@ export function useInterruptionLog() {
 
 媒体库使用 Swift 和 Kotlin API 获取会话并显示正在播放控件。只有此模块负责写入系统状态，包括 `AVAudioSession` 的类别与激活状态、Android 音频焦点、`MPNowPlayingInfoCenter`、`MPRemoteCommandCenter` 的目标，以及 Media3 会话服务。媒体库直接写入这些状态会使应用中的其他库无法正常运行。
 
-<a id="uses-and-holds" />
+<a id="depend-on-the-module" />
+
+### 添加模块依赖
+
+原生库应在以下三处声明模块：
+
+- **Android：** 在 **build.gradle** 的 `dependencies` 块中添加 `implementation project(':expo-media-session')`。
+- **iOS：** 在 podspec 中添加 `s.dependency 'ExpoMediaSession'`，并在 Swift 中添加 `import ExpoMediaSession`。
+- **package.json：** 将 `expo-media-session` 加入 `peerDependencies`，以便各库共用应用安装的同一份模块。
+
+从 JavaScript 播放音频的库只需要 `peerDependencies` 项和 [JavaScript API](#start-a-session-use-from-javascript)。
 
 ### 使用与保留会话
 
-播放器启动时开始使用会话。调用会立即返回，模块会在后台激活会话或请求音频焦点。请在播放期间保留令牌。
+每次播放时启动一个实例，并用代理接收该实例的指令。调用会立即返回，模块会在后台激活会话或请求音频焦点。请把令牌保存在播放器中，并在用户暂停、停止或播放结束时结束实例。
 
 <Tabs>
 
 <Tab label="Kotlin">
 
 ```kotlin
-val use = MediaSessionManager.get(context).beginUse("my-player", SessionRequirements(mixing = MixingRequirement.DO_NOT_MIX))
-use.awaitActivation() // A suspend function. Call it from a coroutine.
-// ...
-use.close()
+class Player(private val session: MediaSessionManager) : SessionUseDelegate {
+  private var use: SessionUse? = null
+
+  fun play() {
+    val previous = use
+    use = session.beginUse("my-player", SessionRequirements(mixing = MixingRequirement.DO_NOT_MIX), delegate = this)
+    previous?.close()
+    // Start playback.
+  }
+
+  fun pause() {
+    use?.close()
+    use = null
+    // Pause playback.
+  }
+
+  override fun sessionUsePause(use: SessionUse, reason: SessionPauseReason) { /* ... */ }
+  override fun sessionUseResume(use: SessionUse) { /* ... */ }
+  override fun sessionUseDuck(use: SessionUse, isDucked: Boolean) { /* ... */ }
+  override fun sessionUseDidFail(use: SessionUse, error: CodedException) { /* ... */ }
+  override fun sessionUseDidEnd(use: SessionUse) { /* ... */ }
+}
+
+val player = Player(MediaSessionManager.get(context))
 ```
 
 </Tab>
@@ -190,36 +250,100 @@ use.close()
 ```swift
 import ExpoMediaSession
 
-let use = MediaSessionManager.shared.beginUse(client: "my-player", requirements: SessionRequirements(mixing: .doNotMix))
-try await use.activated()
-// ...
-use.end()
+final class Player: SessionUseDelegate {
+  private let session: any MediaSessionManaging
+  private var use: (any SessionUse)?
+
+  init(session: any MediaSessionManaging = MediaSessionManager.shared) {
+    self.session = session
+  }
+
+  func play() {
+    let previous = use
+    use = session.beginUse(client: "my-player", requirements: SessionRequirements(mixing: .doNotMix), delegate: self)
+    previous?.end()
+    // Start playback.
+  }
+
+  func pause() {
+    use?.end()
+    use = nil
+    // Pause playback.
+  }
+
+  func sessionUse(_ use: any SessionUse, pause reason: SessionPauseReason) { /* ... */ }
+  func sessionUseResume(_ use: any SessionUse) { /* ... */ }
+  func sessionUse(_ use: any SessionUse, duck isDucked: Bool) { /* ... */ }
+  func sessionUse(_ use: any SessionUse, didFail error: Error) { /* ... */ }
+  func sessionUseDidEnd(_ use: any SessionUse) { /* ... */ }
+}
 ```
 
 </Tab>
 
 </Tabs>
 
+- 在结束旧实例前启动新实例，以便切换期间保留会话配置。
+- 请勿在代理方法中结束实例。如果模块不会恢复某个实例，会自行结束该实例，并在最后一个指令之后调用 `sessionUseDidEnd`。之后调用 `end()` 不会有作用。
 - 在 Android 上，调用 `close()` 结束 `SessionUse` 或 `SessionHold`。在 iOS 上，它们在析构时结束。
-- `awaitActivation()`（Android）和 `activated()`（iOS）会等待首次激活。写入暂停时，以及 Android 延迟授予焦点期间，它们保持等待。如果激活失败或使用先结束，它们会抛出异常。
+- 模块对代理使用弱引用。没有代理的实例不会收到指令。
+- 有代理的播放器可以立即启动，并按指令操作。会话激活前不能发声的播放器必须等待首次激活。在 Android 上，调用挂起函数 `awaitActivation()`。在 iOS 上，调用 `activated()`。写入暂停时，或在 Android 中等待系统延迟授予音频焦点时，调用会保持挂起。若激活失败或实例先结束，则会抛出错误。激活失败也会向代理发送 `didFail`。
 - 使用要求只能使策略更严格。从严到宽的混音顺序为 `doNotMixPersistent`、`doNotMix`、`duckOthers` 和 `mixWithOthers`。
 - 与 JavaScript 的 `holdSession` 类似，`hold(client:)` 可以在不指定要求的情况下让会话保持活动。
 
-<a id="getting-the-session-back" />
+<a id="commands" />
+
+### 指令
+
+模块只会向各实例发送对应的指令：
+
+- **pause：** 暂停播放器。原因可为 `interruption`、`background`、`outputDisconnected`，或 Android 上的 `focusLost`。遇到未知原因时也按暂停处理。
+- **resume：** 让播放器重新播放。仅当暂停原因为 `interruption` 或 `background`，且暂停的所有原因都已消除时，模块才会发送此指令。
+- **duck：** 值为 `true` 时降低音量，为 `false` 时恢复音量。实例保持活跃时，每个 `duck(true)` 都会对应一次 `duck(false)`。
+- **didFail：** 模块无法为该实例激活会话或获取音频焦点。应暂停播放器并报告错误。
+- **didEnd：** 模块已结束实例，在它的最后一条指令之后调用。客户端自行结束实例时不会调用此方法。
+
+音频输出断开、永久失去焦点或中断结束后不恢复播放时，模块会结束实例。发送 `didFail` 后也会结束实例。
+
+代理方法在主线程，或传给 `beginUse` 的执行器（Android）或队列（iOS）上运行。播放和暂停代码也应在同一个队列上运行。这样在 `end()` 返回后就不会再运行该实例的指令，指令也不会和用户操作交错。代理方法会携带该实例。
+
+| 事件 | iOS | Android |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 开始中断 | `pause(interruption)`。在 `duckOthers` 模式下改为 `duck(true)`。 | 暂时失焦时调用 `pause(interruption)`。由播放器负责压低音量时调用 `duck(true)`。 |
+| 中断结束并恢复播放 | 会话恢复活跃后发送 `resume`。在 `duckOthers` 模式下发送 `duck(false)`。 | 重新获得焦点后发送 `resume`。 |
+| 中断结束且不恢复播放 | 模块结束实例。在 `duckOthers` 模式下，发送 `duck(false)` 后实例继续保持活跃。 | 模块结束该实例。 |
+| 永久失去焦点 | 不适用。 | 发送 `pause(focusLost)`，随后模块结束实例。 |
+| 音频输出设备断开 | 发送 `pause(outputDisconnected)`，随后模块结束实例。具有 `record` 或 `measurement` 能力的实例不会收到指令。 | 与 iOS 相同。 |
+| 应用进入后台 | 向不支持后台播放的实例发送 `pause(background)`。 | 与 iOS 相同，在应用的最后一个 Activity 停止时发送。 |
+| 应用回到前台 | 会话重新激活后发送 `resume`。 | 重新获得焦点后发送 `resume`。 |
+| 激活失败 | 发送 `didFail`，随后模块结束实例。 | 发送 `didFail`，随后模块结束实例。 |
+| 延迟授予音频焦点 | 不适用。 | 发送 `pause(interruption)`，随后在系统授予焦点时发送 `resume`。 |
+
+在 Android 上，压低音量期间启动的实例会立刻收到 `duck(true)`，除非它更改了焦点请求。此时模块会重新请求焦点，获得焦点后结束压低音量。在 iOS 上，压低音量期间激活的实例会使所有实例恢复音量，因为成功激活代表中断结束。客户端自行结束音量仍被压低的实例时，模块不会发送 `duck(false)`。请在结束时自行恢复音量。
+
+<a id="background-playback" />
+
+### 后台播放
+
+若要让实例在后台继续播放，请在 `SessionRequirements` 中设置 `continuesInBackground`，默认为 `false`。应用切换到后台时，模块会暂停其他实例，并在回到前台时恢复。
+
+- 模块只在切换时执行此操作。应用已经处于后台时才启动的实例不会被暂停。
+- 可通过 `update` 修改该值，例如开始画中画时。更改会在下次前后台切换时生效。
+- 已暂停的实例会保留会话和音频焦点。
+- 后台播放也要求应用设置 `supportsBackgroundPlayback` [配置插件属性](#configuration-in-app-config)。
 
 ### 恢复会话
 
 - `beginUse` 和 `hold` 会激活会话并请求焦点。模块恢复写入、iOS 媒体服务重置后，以及 iOS 中断结束且可恢复播放时，也会执行这些操作。在 iOS 上，模块会先激活会话，再发送 `mediaSessionInterruptionEnded(shouldResume: true)`。
 - 在 iOS 上，应用返回前台且会话仍在使用时，模块会再次激活会话。应用挂起期间，系统可能停用会话。中断开始后，模块要等到能够重新激活会话时才会执行此操作，例如有新的使用或保留请求，或中断以 `shouldResume` 结束时。
-- 在 iOS 上，如果某项使用更改了类别，例如录制完成后，最后一项使用结束时模块会恢复策略配置。没有活动的使用时，模块仅执行这次写入和延迟停用。
+- 在 iOS 上，除非策略允许与其他音频混合，否则模块会在最后一个实例结束 1 秒后停用会话。如果实例曾更改音频类别，例如录音时，模块也会在此时恢复策略配置。
+- 没有活跃实例时，iOS 模块只会写入策略配置，不会激活会话。策略变化、恢复写入或媒体服务重置时会写入配置。
 - `update` 和 `setPolicy` 会重新配置会话。在 Android 上，为正在使用的会话重新配置时，会使用新属性再次请求焦点。暂时失去焦点时，请求会等待系统恢复焦点。
 - 永久失去焦点后，只有 `beginUse` 和 `hold` 可以恢复会话。结束当前使用并开始新的使用，例如在用户按下播放按钮时。
 
-<a id="observers" />
-
 ### 观察者
 
-使用 `addObserver` 添加观察者，并保留返回的 `ObserverRegistration`。每个观察者方法都有默认实现，只需实现需要处理的事件。
+播放器使用代理；观察者用于应用级监听器。例如，观察者可在媒体服务重置后重建播放器，或跟踪路由变化、静音模式、暂停写入和当前播放项的归属。通过 `addObserver` 添加观察者，并保留返回的 `ObserverRegistration`。观察者的每个方法都有默认实现，可只实现所需的事件。
 
 - 观察者方法在协调器线程（Android）或协调器队列（iOS）上运行。访问 UI 或播放器状态前，请切换到自己的隔离环境。
 - `mediaSessionDucked` 和 `mediaSessionFocusLost` 仅在 Android 上触发。Swift 协议也声明了这两个方法。`mediaSessionServicesReset()` 仅适用于 iOS。
@@ -227,8 +351,6 @@ use.end()
 - 从一次 `mediaSessionInterruptionBegan(reason:)` 到下一次 `mediaSessionInterruptionBegan(reason:)` 之间，最多会收到一次 `mediaSessionInterruptionEnded(shouldResume:)`。永久失去焦点（`mediaSessionFocusLost(transient: false)` 和 `mediaSessionInterruptionBegan(reason:)`）可能始终收不到 `mediaSessionInterruptionEnded(shouldResume:)`。
 - 仅在仍有活动的使用且模块重新持有会话或焦点，或策略不再需要焦点（`mixWithOthers`）时，模块才会发送 `mediaSessionInterruptionEnded(shouldResume: true)`。
 - `mediaSessionSilentModeChanged(isSilent:)` 仅适用于 Android，报告原始铃声状态。请自行应用 `playsInSilentMode`。
-
-<a id="suspended-writes" />
 
 ### 暂停写入
 
@@ -238,15 +360,12 @@ use.end()
 - iOS 仍会发送 `mediaSessionInterruptionBegan(reason:)`、`mediaSessionRouteChanged(reason:)` 和 `mediaSessionServicesReset()`。`mediaSessionInterruptionEnded(shouldResume:)` 会推迟到写入恢复时发送。由于没有写入，也不会发送 `mediaSession(didFail:client:)`。
 - 维护中断状态副本的库需要根据 `mediaSessionDidResumeWrites()` 之后的事件重建该状态。
 
-<a id="platform-differences" />
-
 ### 平台差异
 
 - Android 仅在有活动的使用时发送 `mediaSessionInterruptionBegan(reason:)`。iOS 在没有活动的使用时也可能发送。
-- 在 Android 上，暂时失去焦点期间开始使用会话时，会再次请求焦点。如果系统授予焦点，中断会结束。如果延迟授予焦点，`awaitActivation()` 会等待。如果拒绝请求，模块会发送 `mediaSessionDidFail(error, client)`。在 iOS 上，该使用不会收到中断通知。
+- 在 Android 上，暂时失去焦点期间启动的实例会再次请求焦点。如果系统授予焦点，中断结束。如果延迟授予，`awaitActivation()` 会等待。如果系统拒绝，模块会发送 `mediaSessionDidFail(error, client)`。在 iOS 上，中断期间启动的实例会尝试激活会话。激活失败时实例会收到 `didFail`。
+- 在 iOS 上，`duck` 只会在 `duckOthers` 模式的中断中发出。
 - iOS 不会报告“应用已挂起”这一中断原因。
-
-<a id="now-playing" />
 
 ### 正在播放
 
@@ -267,12 +386,20 @@ claim.withdraw()
 - 播放中的请求会立即接管控件。若当前持有方已暂停，暂停中的请求也会立即接管。若当前持有方正在播放，暂停中的请求会在它下方等待，开始播放时再接管。栈中位置更低的持有方开始播放时，也会接管。暂停会保留所有权。撤回会从栈中的任意位置移除该持有方。
 - 除非生效的中断模式为 `mixWithOthers`，接管会暂停上一持有方。新持有方撤回时，只有因接管暂停的上一持有方才会恢复播放。发生中断时，要等到中断以 `shouldResume: true` 结束才恢复。如果用户在接管期间播放后又暂停该持有方，它会保持暂停。请在 `pauseForTakeover` 中调用 `update`，让模块获知暂停。
 - `pauseForTakeover` 和 `resumeAfterTakeover` 的默认实现处理 `pause` 和 `play` 命令。
+- 接管触发的暂停等同于用户暂停：播放器会结束当前实例，接管后的恢复会启动新实例。请让自定义的 `pauseForTakeover` 和 `resumeAfterTakeover` 复用用户暂停和播放的代码路径。
+- 通过 `claim.update` 报告指令触发的每次暂停与恢复。
 - 命令仅发送到栈顶持有方，且只发送它提供的命令类型。仅可为支持跳转的内容提供 `seek`。直播流始终不显示 `seek`。
 - 同时提供跳过和曲目命令时，iOS 会显示上一曲和下一曲。iOS 会始终对命令返回成功。
 - 模块可以随时写入正在播放状态，例如在另一持有方撤回时。请让 `isPlaying` 与最近一次更新的 `elapsedTime` 和 `playbackRate` 保持一致。
 - 持有方的回调会在协调器队列或线程上运行。在 iOS 上，模块会切换到主线程按顺序写入系统状态。
 - 在 Android 上，通过调用 `close()` 撤回 `NowPlayingClaim`。在 iOS 上，它在析构时撤回。
 - 在 Android 上，发送的 `NowPlayingInfo` 用于驱动持有方。实现 `MediaPlayerOwner` 的持有方会直接公开其 Media3 `Player`。
+
+<a id="testing" />
+
+### 测试
+
+管理器和令牌在 Android 中是接口，在 iOS 中是协议。Android 的管理器为 `MediaSessionManager`，iOS 为 `MediaSessionManaging`。令牌包括 `SessionUse`、`SessionHold`、`NowPlayingClaim` 和 `ObserverRegistration`。如上述示例，将管理器传给播放器，在测试中传入 `FakeMediaSessionManager`。模拟管理器仅在调试构建中提供，能记录使用实例、占用与策略。它的使用实例可以发送任意命令，并自行结束。与实际模块不同，模拟实例在音量压低时自行结束不会发送 `duck(false)`。也可以让模拟管理器的下一次激活失败。
 
 ## 接口
 

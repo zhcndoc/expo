@@ -1,0 +1,263 @@
+---
+title: 'Expo Modules API 2.0：类型'
+sidebar_title: 类型
+description: 了解在 Expo Modules API 2.0 中，哪些原生类型可与 JavaScript 值相互转换。
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { LanguageSupport } from '~/components/plugins/modules-v2-support';
+
+模块的参数、结果、属性及事件载荷会在原生类型与 JavaScript 值间转换。下表显示可转换的原生类型。在 Swift 中，使用不可转换的类型会导致构建错误。
+
+<a id="primitive-types" />
+
+## 基本类型
+
+| JavaScript            | Kotlin                             | Swift                                                                               |
+| --------------------- | ---------------------------------- | ----------------------------------------------------------------------------------- |
+| `boolean`             | `Boolean`                          | `Bool`                                                                              |
+| `string`              | `String`                           | `String`                                                                            |
+| `number` | `Int`、`Long`、`Float`、`Double` | `Int`、`UInt`、`Int8` 至 `Int32`、`UInt8` 至 `UInt32`、`Double`、`Float`、`CGFloat` |
+| `bigint` | 不支持 | `Int64`、`UInt64` |
+| `null` 或 `undefined` | 可空类型，例如 `String?` | 可选类型，例如 `String?` |
+| `undefined`（结果） | `Unit` | `Void`、`JavaScriptUndefined` |
+
+两种语言对大整数的转换方式不同：
+
+- 在 Kotlin 中，`Long` 会转换为 JavaScript 的 `number`。大于 `Number.MAX_SAFE_INTEGER` 的值会损失精度。
+- 在 Swift 中，`Int` 与 `UInt` 会转换为 `number`，超过 JavaScript 安全整数范围的值会抛出错误。`Int64` 和 `UInt64` 会转换为 `bigint`，保留所有值。所有 64 位整数类型均可接收 JavaScript 的 `number` 或 `bigint`。
+- 在 Swift 中，最多 32 位的整数类型会将 `number` 舍入到最接近的整数，超出范围时会抛出错误。
+
+两种语言的可空或可选参数都接受 `null` 和 `undefined`。在 Swift 中，值为 `nil` 的可选值会转换为 `null`。
+
+<a id="collections" />
+
+## 集合
+
+| JavaScript | Kotlin                                                                                                     | Swift                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `Array`    | `List`, `Set`, `Collection`, `Array`, `IntArray`, `LongArray`, `FloatArray`, `DoubleArray`, `BooleanArray` | `Array`                         |
+| `Object` | 键为 `String` 的 `Map` | 键为 `String` 的 `Dictionary` |
+| `Set` | 不支持。Kotlin 的 `Set` 会转成 `Array` | `Set` |
+
+在 Kotlin 中，`Set` 可与 JavaScript 的 `Array` 相互转换。`Collection` 参数接收 `List`，而 `Collection` 返回值会按迭代顺序转换成数组。在 Swift 中，`Set` 参数也支持接收数组，数组参数也接收单个值，并将其转换为单元素数组。
+
+<a id="other-types" />
+
+## 其他类型
+
+| JavaScript                                           | Kotlin                                                  | Swift                                                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 枚举的 `string` 或 `number` | 实现 `Enumerable` 的枚举 | 实现 `Enumerable` 的枚举 |
+| `Date` | 不支持 | `Date` |
+| 包含 URL 或路径的 `string` | `URL`、`URI`、`android.net.Uri`、`File`、`Path` | `URL` |
+| 包含通用唯一标识符（UUID）的 `string` | `UUID`、`Uuid` | 不支持，请使用 `String` |
+| 颜色 | 不支持 | `UIColor`、`CGColor`、SwiftUI `Color` |
+| 以秒为单位的 `number` | `Duration` | 不支持，请使用 `Double` |
+| `Promise`（结果） | `Promise` | `Task` |
+| 具有已知属性的 `Object` | [记录](/modules/v2/reference/records/) | [记录](/modules/v2/reference/records/) |
+| 几种类型中的一种 | [联合类型](/modules/v2/reference/unions/) | [联合类型](/modules/v2/reference/unions/) |
+| 大小固定的 `Array` 或 `Object` | `Pair`、`Triple`（参见[元组](#tuples)） | [元组](#tuples) |
+| `function` | [Lambda](#closure-arguments) | [闭包](#closure-arguments) |
+| 共享对象类的实例 | [`SharedObject`](/modules/v2/reference/shared-objects/) | [`SharedObject`](/modules/v2/reference/shared-objects/) |
+| `ArrayBuffer`、类型化数组 | `ByteArray`、`TypedArray` | `Data`、`ArrayBuffer`、`TypedArray`（参见[二进制数据](/modules/v2/reference/binary-data/)） |
+| 无需转换的任意值 | [`JavaScriptValue`](#javascript-values) | [`JavaScriptValue`](#javascript-values) |
+
+在 Swift 中，`Date` 参数也接受从纪元起算的毫秒值，或可用 JavaScript 的 `Date` 构造函数解析的字符串。
+
+在 Kotlin 中，`UUID` 是 `java.util.UUID`，`Uuid` 是 `kotlin.uuid.Uuid`。若字符串不是有效的 UUID，UUID 参数会抛出错误。返回的 UUID 会转换为小写字符串。`java.util.UUID` 参数仅接受带连字符的形式，`Uuid` 参数还接受不带连字符的 32 位十六进制数字。
+
+在 Swift 中，`URL` 参数接受 URL 或文件路径。`URL` 结果会转换为其绝对字符串。颜色参数接受十六进制、`rgb()`、`hsl()` 或 `hwb()` 字符串、颜色名、数字以及 `PlatformColor` 或 `DynamicColorIOS` 值。颜色结果会转换为 `#rrggbbaa` 字符串。
+
+<a id="types-of-the-module-definition-dsl" />
+
+## 模块定义 DSL 的类型
+
+在 Swift 中，以下类型可在[模块定义领域特定语言（DSL）](/modules/module-api/)中转换，但 Expo Modules API 2.0 不支持转换。`@JS` 成员使用这些类型会导致构建错误。
+
+| 模块定义 DSL 中的类型 | 替代项 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `CGPoint`、`UnitPoint` | 有 `x` 与 `y` 字段的[记录](/modules/v2/reference/records/)，或元组 `(x: Double, y: Double)` |
+| `CGSize` | 有 `width` 与 `height` 字段的记录，或元组 `(width: Double, height: Double)` |
+| `CGVector` | 有 `dx` 与 `dy` 字段的记录，或元组 `(dx: Double, dy: Double)` |
+| `CGRect` | 有 `x`、`y`、`width` 和 `height` 字段的记录 |
+| `CMTime` | 表示秒数的 `Double`，或[自定义转换](#custom-conversions) |
+| `ValueOrUndefined` | 可选类型、带默认值的参数或 [`JavaScriptValue`](#javascript-values) |
+| `Promise` 参数 | 在 JavaScript 中返回 Promise 的[异步函数](/modules/v2/reference/modules/#asynchronous-functions) |
+
+模块定义 DSL 也可以将数组转换成 `CGPoint`、`CGSize`、`CGVector` 和 `CGRect`，例如 `[x, y]`。记录与带标签的元组只接受对象值。不带标签的元组（如 `(Double, Double)`）仅接受数组。
+
+`ValueOrUndefined` 能区分 `undefined` 与 `null`。对可选类型来说，两者都会得到 `nil`。对于末尾参数，可为可选类型设置默认值。省略参数或传入 `undefined` 时，参数使用默认值，传入 `null` 时值为 `nil`。详见[可选参数](/modules/v2/reference/modules/#optional-parameters)。其他位置可接收 `JavaScriptValue`，并通过 `isUndefined()` 和 `isNull()` 检查。
+
+<a id="enums" />
+
+## 枚举
+
+<LanguageSupport feature="enums" />
+
+枚举可以与 JavaScript 字符串或数字相互转换，需要实现 `Enumerable`：
+
+<CodeBlocksTable tabs={['ImageFormat.kt', 'ImageFormat.swift']}>
+
+```kotlin
+enum class ImageFormat(val value: String) : Enumerable {
+  JPG("jpeg"),
+  PNG("png")
+}
+```
+
+```swift
+enum ImageFormat: String, Enumerable {
+  case jpg = "jpeg"
+  case png
+}
+```
+
+</CodeBlocksTable>
+
+在 Kotlin 中，JavaScript 值是枚举唯一属性的值。属性可以是 `String` 或 `Int`。在 Swift 中，JavaScript 值是枚举分支的原始值，例如 `String` 或 `Int`。
+
+<a id="tuples" />
+
+## 元组
+
+<LanguageSupport feature="tuples" />
+
+在 Kotlin 中，`Pair` 或 `Triple` 可与包含两项或三项的 JavaScript 数组相互转换。在 Swift 中，像 `(Double, Double)` 这样不带标签的元组会转换为数组，各元素依次对应数组的各项：
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS
+fun bounds(): Pair<Double, Double> = Pair(100.0, 50.0)
+```
+
+```swift
+@JS
+func bounds() -> (Double, Double) {
+  (100, 50)
+}
+```
+
+</CodeBlocksTable>
+
+JavaScript 从两个函数中都得到 `[100, 50]`。
+
+在 Kotlin 中，每项有各自的类型，并可为空，例如 `Triple<String, Double?, Boolean>`。`Pair` 或 `Triple` 都可以用作参数、结果、记录字段或列表元素。如果 JavaScript 传入的值不是数组或数组项数不符，参数转换会抛出错误。Kotlin 无法将元组转换为对象。有已知属性的对象请使用[记录](/modules/v2/reference/records/)。
+
+在 Swift 中，`(x: Double, y: Double)` 等带标签的元组会转换为对象，每个标签对应一个属性。元组可作为参数、结果、属性、记录字段、联合载荷、事件载荷，以及非 `async` 闭包的参数或结果。元组至少有两个元素。元素须全部带标签或全部不带标签，且各个元素的类型须可转换。元组可位于其他元组、可选值、数组及键为 `String` 的字典内。
+
+只有在 `@ExpoModule`、`@SharedObject` 或 `@JSClass` 类的类体中声明的元组类型别名才可用，例如 `typealias Span = (start: Int, end: Int)`。宏无法看到在其他位置声明的别名。
+
+<a id="closure-arguments" />
+
+## 闭包参数
+
+<LanguageSupport feature="closure-arguments" />
+
+函数或构造函数可以接收原生函数作为参数，在 Kotlin 中是 Lambda，在 Swift 中是闭包。JavaScript 向它传入一个函数。原生代码可保留 Lambda 或闭包，再从任意线程调用。
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS
+fun download(url: String, onProgress: (Double) -> Unit) {
+  // ...
+}
+
+@JS
+fun transform(value: String, transformer: (String) -> String): String =
+  transformer(value)
+```
+
+```swift
+@JS
+func download(url: String, onProgress: @escaping (Double) -> Void) {
+  // ...
+}
+
+@JS
+func transform(_ value: String, using transformer: @escaping (String) throws -> String) throws -> String {
+  try transformer(value)
+}
+```
+
+</CodeBlocksTable>
+
+在 Kotlin 中，调用方式取决于 Lambda 的类型和调用线程：
+
+- JavaScript 线程上的调用会在返回前运行 JavaScript 函数。如果函数返回 Promise，调用只等待微任务。如果 Promise 等待定时器等其他操作，调用会抛出错误。
+- 从其他线程发起调用会阻塞该线程，直到 JavaScript 函数返回且它的 Promise 进入完成状态。
+- `suspend` Lambda（例如 `suspend (Int) -> String`）会挂起调用者，直到 JavaScript 函数返回且它的 Promise 进入完成状态。
+- 返回 `Promise<T>` 的 Lambda 会直接返回 JavaScript Promise，无需等待它完成。
+- 返回 `Unit` 的 Lambda 会忽略 JavaScript 函数的结果。
+
+如果 JavaScript 函数抛出错误，或它的 Promise 被拒绝，Lambda 会抛出来自 `io.github.expo.modules.v2` 的 `JavaScriptException`，包含 JavaScript 错误的消息和错误码。如果没有捕获，`@JS` 函数的 JavaScript 调用者会收到此错误。JavaScript 运行时关闭后，调用 Lambda 会抛出 `IllegalStateException`。
+
+在 Kotlin 中，Lambda 只能作为 `@JS` 函数或 `@JS` 构造函数的参数，且自身最多接收 8 个参数。可空的 Lambda 类型（如 `((Int) -> Unit)?`）也接受 `null` 和 `undefined`。Lambda 用作返回值、属性、记录字段、联合分支、事件载荷或集合的元素时，构建会报错。带接收者的 Lambda，以及接收或返回其他 Lambda 的 Lambda 也会导致构建报错。
+
+在 Swift 中，调用方式取决于闭包的类型：
+
+- 返回 `Void` 的不可抛出闭包会在 JavaScript 读取其参数前返回。把类实例传给此类闭包后，请勿再更改实例。
+- 会抛出或返回值的闭包会阻塞调用者，直到 JavaScript 函数返回。返回值的闭包须声明为 `throws`，以便 JavaScript 错误能传给调用者。
+- `async` 闭包会挂起调用者，等待 JavaScript 函数返回的 Promise。
+
+<a id="javascript-values" />
+
+## JavaScript 值
+
+<LanguageSupport feature="javascript-values" />
+
+`@JS` 函数可以直接接收 JavaScript 值，无需转换。在 Kotlin 中，可从 `io.github.expo.modules.v2.jsi` 包选择 `JavaScriptValue` 作为参数类型，或者为对象使用 `JavaScriptObject`。在 Swift 中，将参数声明为 `borrowing JavaScriptValue`：
+
+```swift
+@JS
+func describe(_ value: borrowing JavaScriptValue) -> String {
+  // ...
+}
+```
+
+在 Swift 中，同步函数或初始化方法也可以接收 JavaScript 运行时，例如用于创建 JavaScript 值。在最后一个参数添加 `in runtime: borrowing JavaScriptRuntime`。函数将获得此次调用的运行时，JavaScript 无需为该参数传值：
+
+```swift
+@JS
+func makeList(_ items: [Int], in runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue {
+  try [Int].encode(items, in: runtime)
+}
+```
+
+JavaScript 值和运行时只在 JavaScript 线程上有效。其他线程上运行的函数如何处理，详见[其他线程上的 JavaScript 值](/modules/v2/reference/concurrency/#javascript-values-on-other-threads)。
+
+<a id="custom-conversions" />
+
+## 自定义转换
+
+在 Swift 中，遵循 `JavaScriptDecodable` 的类型可从 JavaScript 值转换，遵循 `JavaScriptEncodable` 的类型可转换为 JavaScript 值。宏会检查每个参数和结果类型是否遵循对应协议。若要转换没有现成实现的类型，可自行实现协议。只作参数的类型仅需遵循 `JavaScriptDecodable`，只作结果的类型仅需遵循 `JavaScriptEncodable`：
+
+```swift
+import CoreMedia
+import ExpoModulesCore
+
+struct MediaTime: JavaScriptDecodable, JavaScriptEncodable {
+  var time: CMTime
+
+  @JavaScriptActor
+  static func decode(
+    _ value: borrowing JavaScriptBorrowedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> MediaTime {
+    let seconds = try Double.decode(value, in: runtime)
+    return MediaTime(time: CMTime(seconds: seconds, preferredTimescale: 600))
+  }
+
+  @JavaScriptActor
+  static func encode(
+    _ value: MediaTime,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptValue {
+    try Double.encode(value.time.seconds, in: runtime)
+  }
+}
+```
+
+`MediaTime` 可与表示秒数的 JavaScript `number` 相互转换。转换在 JavaScript 线程上运行，因此请标记为 `@JavaScriptActor`。`JavaScriptDecodable` 提供两种 `decode` 函数，一种用于 `JavaScriptValue`，另一种用于 `JavaScriptBorrowedValue`，后者无需复制即可读取参数。实现其中一种即可，协议会提供另一种。要转换值的一部分，请调用该部分所属类型的转换函数，例如 `Double.decode` 和 `Double.encode`。

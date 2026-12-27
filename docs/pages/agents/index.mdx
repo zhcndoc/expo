@@ -14,6 +14,7 @@ import {
   OpenAILogoIcon,
   XAILogoIcon,
 } from '~/ui/components/CustomIcons/AIProviderIcons';
+import { ExactLogoIcon } from '~/ui/components/CustomIcons/ExactLogoIcon';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 import { Tabs, Tab } from '~/ui/components/Tabs';
@@ -86,12 +87,15 @@ Claude Code、Codex、Cursor、Devin 和 Grok Build 都有官方 Expo 插件。�
 
 对于其他智能体，可以分别安装 [Expo Skills](/skills/) 和 [Expo MCP Server](/mcp/) 来完成配置。
 
+<a id="how-expo-supports-ai-agents" />
+
 ## Expo 如何支持 AI 代理
 
-有三个部分协同工作，为 AI 代理提供一致的、特定于 Expo 的上下文：
+四个部分协同工作，为 AI 智能体提供一致的 Expo 专用上下文和工具：
 
 - **Expo Skills：** `expo` 插件会向代理添加 Expo 专属说明和斜杠命令。代理会应用经过验证的 Expo 模式（SDK 升级、Expo Workflows、使用 Jetpack Compose 和 SwiftUI 构建原生 UI、API 路由），而不是根据训练数据进行猜测。Skills 在每台机器上只需安装一次。
 - **Expo MCP Server** 是远程 Model Context Protocol（MCP）服务器，提供对最新 Expo 文档、Expo Build 历史、Expo Update 渠道及 TestFlight 元数据的实时访问。智能体还可以利用它安装与 SDK 匹配的软件包、读取构建日志并获取模拟器截图。官方 Expo 插件会自动注册这台服务器。
+- **Expo agent CLI：** [`@expo/agent-cli`](https://github.com/expo/expo-agent-cli) 是基于 Expo CLI 和 EAS CLI 构建的实验性智能体 CLI。智能体可借它创建项目，在本地模拟环境中运行应用，或通过 `--eas` 在 [Expo Simulators](/eas/simulators/introduction/) 运行。应用运行后，智能体可以读取屏幕、轻按、输入及收集运行时错误。CLI 也会指出哪些改动需要重新构建原生应用。运行 `npx @expo/agent-cli help workflow` 开始使用。
 - **项目上下文文件：** `create-expo-app` 会在项目根目录写入 **AGENTS.md**，指引代理查阅与你的项目目标 SDK 版本相匹配的 Expo 文档。安装 Claude Code 时，它还会写入 **.claude/settings.json** 以启用 Expo 插件。
 
 ## 设置 Expo Skills 和 Expo MCP Server
@@ -111,6 +115,8 @@ Expo Skills 和 Expo MCP Server 适用于所有受支持的代理。如果你已
   href="/mcp/"
   Icon={Star06Icon}
 />
+
+<a id="pick-an-agent" />
 
 ## 选择一个代理
 
@@ -171,7 +177,13 @@ Expo Skills 和 Expo MCP Server 适用于所有受支持的代理。如果你已
 
 ## 设置现有项目
 
-`create-expo-app` 仅在创建新项目时写入项目上下文文件。对于现有项目，请自行在项目根目录添加相同的文件。
+`create-expo-app` 只在创建新项目时写入项目上下文文件。对于已有项目，请在项目的根目录运行此命令：
+
+<Terminal cmd={['$ npx @expo/agent-cli agents:setup']} />
+
+该命令配置项目和智能体以使用 [Expo agent CLI](#how-expo-supports-ai-agents)，并将已有 **AGENTS.md** 中受支持的命令（例如 `npx expo start`）迁移到智能体 CLI。请先审查更改过的文件，再提交。
+
+如果希望添加 `create-expo-app` 所写入的同一组文件，请按以下步骤操作：
 
 <Step label="1">
 
@@ -219,9 +231,15 @@ Expo Skills 和 Expo MCP Server 适用于所有受支持的代理。如果你已
 
 如果代理从 **package.json** 中回复了 SDK 版本，则说明代理正在正确读取你的项目。
 
+<a id="search-the-documentation-locally" />
+
+## 在本地搜索文档
+
+[Expo agent CLI](#how-expo-supports-ai-agents) 可下载项目所用 Expo SDK 的 Markdown 文档。在项目中运行 `npx @expo/agent-cli docs:sync`，命令会打印目录，智能体可用 `grep` 等工具在其中搜索。`npx @expo/agent-cli docs:search <query>` 按匹配度返回页面、文件路径和行号。
+
 ## 代理工具包
 
-在[选择代理](#pick-an-agent)中提到的代理会读取你的代码和文档等内容。若要让代理在运行时也能对你的 Expo 项目进行操作，可以将其与第三方工具包配对。然后，代理工具包就可以点击完成各种流程、读取日志、检查 React 组件树，并分析性能。
+[选择智能体](#pick-an-agent)中列出的智能体会读取代码和文档。[Expo agent CLI](#how-expo-supports-ai-agents) 可以让智能体运行应用、读取屏幕、轻按、输入和收集运行时错误。如需更多应用检查、控制和性能分析方式，可搭配第三方工具包。
 
 <BoxLink
   title="agent-device"
@@ -232,7 +250,20 @@ Expo Skills 和 Expo MCP Server 适用于所有受支持的代理。如果你已
 
 <BoxLink
   title="Argent"
-  description="来自 Software Mansion 的一种代理工具包，通过 MCP 连接，可在 Android 模拟器或 iOS 模拟器上控制、调试并分析你的应用。"
+  description="Software Mansion 提供的智能体工具，通过 MCP 在 Android Emulator、iOS Simulator 和实体设备上控制、调试应用并分析性能。"
   href="/agents/argent/"
   Icon={Star06Icon}
+/>
+
+<a id="build-with-exact" />
+
+## 使用 Exact 构建
+
+[Exact](https://exact.expo.dev/) 是 Expo 面向智能体的全平台应用框架，版本尚未达到 1.0，与 React Native 独立。它可将应用编译至原生 Android、iOS、Linux、macOS、Windows 和 Web 目标，并通过同一个智能体循环构建和验证应用。
+
+<BoxLink
+  title="Exact 文档"
+  description="开始使用 Exact，了解其架构、操作示例及参考文档。"
+  href="https://exact.expo.dev/"
+  Icon={ExactLogoIcon}
 />

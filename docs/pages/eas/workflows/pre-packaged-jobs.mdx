@@ -16,6 +16,8 @@ Pre-packaged jobs are ready-to-use workflow jobs that help you automate common t
 
 Build jobs can be customized so that you can execute custom commands during the build process. See [Custom builds](/custom-builds/get-started/) for more information.
 
+对于未使用 Expo 或 React Native 的应用，直接参阅[构建 Gradle 项目](#build-a-gradle-project)或[构建 Xcode 项目](#build-an-xcode-project)。这些构建有各自的前置条件和语法。
+
 <Prerequisites>
   <Requirement title="已配置 Expo Build 的项目">
 你的项目必须已配置 Expo Build。**eas.json** 必须包含作业所用的构建配置，并且须为对应平台设置应用签名凭据。
@@ -28,10 +30,18 @@ Build jobs can be customized so that you can execute custom commands during the 
 
 ```yaml
 jobs:
-  register_device:
-    type: apple-device-registration-request
+  build_app:
+    type: build
+    runs_on: string # optional - see https://docs.expo.dev/build-reference/infrastructure/ for available options
     params:
-      apple_team_identifier: string # 可选
+      platform: android | ios # required
+      profile: string # optional - default: production
+      message: string # optional
+      refresh_ad_hoc_provisioning_profile: boolean # optional
+    hooks:
+      after_checkout: step[] # optional - steps to run after the build checks out your project.
+      before_install_node_modules: step[] # optional - steps to run before the build installs dependencies.
+      after_install_node_modules: step[] # optional - steps to run after the build installs dependencies.
 ```
 
 #### 参数
@@ -48,6 +58,8 @@ jobs:
 #### 输出
 
 如果构建过程需要特定环境变量，可以在 [eas.json](/eas/json/#environment) 中为指定构建 `profile` 添加它们。这些值将从 [Expo Services 环境变量](/eas/environment-variables/) 读取。
+
+<a id="outputs" />
 
 #### 输出
 
@@ -73,6 +85,7 @@ jobs:
 
 The following hooks are supported for the Build job:
 
+- `after_checkout`：构建检出项目后要执行的步骤。
 - `before_install_node_modules`: steps to run before the build installs your project's dependencies.
 - `after_install_node_modules`: steps to run after the build installs your project's dependencies.
 
@@ -210,6 +223,467 @@ jobs:
 
 </Collapsible>
 
+<a id="build-a-gradle-project" />
+
+### 构建 Gradle 项目
+
+设置 `builder: gradle`，可从 Gradle 项目构建 Android 应用，包括使用 Kotlin 编写的应用。作业使用仓库中的 Gradle Wrapper 运行 Gradle，并将应用添加到[项目的构建页面](https://expo.dev/accounts/[account]/projects/[project]/builds)。仓库必须在项目[基础目录](/build/building-from-github/#configure-your-repository-settings)的 **.eas/workflows** 中提供工作流文件，基础目录默认为仓库根目录。作业无需 **eas.json**、**package.json** 或[应用配置](/workflow/configuration/)。
+
+<Prerequisites>
+  <Requirement title="expo.dev 上的项目">
+    在 [expo.dev](https://expo.dev/) 上创建项目。若要构建 GitHub 提交，请[将仓库关联到项目](/eas/workflows/get-started/#automate-workflows-with-github-events)。未关联仓库时，也可以使用 `eas workflow:run` 命令启动工作流。该命令要求存在 **package.json** 和包含项目 ID 的[应用配置](/workflow/configuration/)。
+  </Requirement>
+  <Requirement title="仓库中的 Gradle Wrapper">
+    作业使用项目的 Gradle Wrapper 来构建。请提交 **gradlew** 脚本和 **gradle/wrapper** 目录。
+  </Requirement>
+  <Requirement title="使用已保存凭据构建所需的密钥库">
+    默认情况下，作业使用 Expo Services 为项目保存的密钥库签署构建。详见 [Android 签名凭据](#android-signing-credentials)。使用 `credentials: none` 时，构建不需要已保存的密钥库。
+  </Requirement>
+</Prerequisites>
+
+<a id="gradle-build-syntax" />
+
+#### Gradle 构建语法
+
+```yaml
+jobs:
+  build_android:
+    type: build
+    runs_on: linux-medium | linux-large # optional
+    image: string # optional - see https://docs.expo.dev/build-reference/infrastructure/ for a list of available images.
+    params:
+      platform: android # required
+      builder: gradle # required
+      distribution: store | internal # optional - default: store
+      credentials: remote | none # optional - default: remote
+      app_identifier: string # required for builds with credentials: remote
+      keystore_name: string # optional - for builds with credentials: remote
+      project_directory: string # optional
+      gradle_command: string # optional
+      application_archive_path: string # optional
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional - steps to run after the job checks out your project.
+```
+
+<a id="gradle-build-parameters" />
+
+#### Gradle 构建参数
+
+你可以将以下参数传入 `params` 列表：
+
+| 参数 | 类型 | 描述 |
+| ------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| platform | string | **必填。**设为 `android`。 |
+| builder | string | **必填。**设为 `gradle`。 |
+| distribution | string | 选填。用于指定应用的分发方式。向 Google Play 商店提交 Android App Bundle（AAB）时用 `store`。直接在设备上安装 Android 软件包（APK）时用 `internal`。默认为 `store`。 |
+| credentials | string | 选填。用于决定由谁为构建签名。使用 `remote` 时，作业会使用[为 `app_identifier` 保存的密钥库](#android-signing-credentials)签名。使用 `none` 时，签名由项目负责。默认为 `remote`。 |
+| app_identifier | string | 使用 `credentials: remote` 的构建**必填**，使用 `credentials: none` 的构建选填。用于指定应用 ID。作业会检查输出的应用是否具有此 ID。 |
+| keystore_name | string | 选填，用于采用 `credentials: remote` 的构建。指定用于签名的构建凭据名称，可在 Credentials 页面查看。默认为 `app_identifier` 的默认构建凭据。 |
+| project_directory | string | 选填。包含 Gradle Wrapper 的目录。`android` 等相对路径从项目[基础目录](/build/building-from-github/#configure-your-repository-settings)解析。若要从仓库根目录解析，请让路径以 `/` 开头。默认为基础目录。 |
+| gradle_command | string | 选填。作业传给 Gradle Wrapper 的任务和选项，例如 `:app:bundleRelease`。默认值详见 [Gradle 命令和产物](#gradle-command-and-artifacts)。 |
+| application_archive_path | string | 选填。构建输出的 **.apk** 或 **.aab** 路径或 glob 模式，相对于 `project_directory`。若要从仓库根目录解析，请让路径以 `/` 开头。默认值详见 [Gradle 命令和产物](#gradle-command-and-artifacts)。 |
+| auto_increment | boolean | 选填。作业是否设置应用的[版本代码](#version-code)。对于 `store` 构建默认为 `true`，对于 `internal` 构建默认为 `false`。 |
+| message | string | 选填。随构建提供的自定义消息。 |
+
+作业默认在 `latest` [Android 服务器镜像](/build-reference/infrastructure/#android-server-images)上运行。要使用其他镜像，请在作业中设置 [`image`](/eas/workflows/syntax/#jobsjob_idimage)。
+
+<a id="gradle-command-and-artifacts" />
+
+#### Gradle 命令和产物
+
+作业在 `project_directory` 中使用 `gradle_command` 内的命令运行 Gradle Wrapper。未设置 `gradle_command` 时，Gradle 命令根据构建类型确定：
+
+- `store` 构建会运行 `bundleRelease`，生成发布版 AAB。
+- 使用 `credentials: remote` 的 `internal` 构建会运行 `assembleRelease`，生成发布版 APK。
+- 使用 `credentials: none` 的 `internal` 构建会运行 `assembleDebug`，生成调试版 APK。
+
+一个构建作业只生成一种应用，因此所有产物的应用 ID 必须相同。默认任务会构建项目的每个应用模块和产品变种。如果模块或变种具有不同的应用 ID，请将 `gradle_command` 设为指定单一模块和变体的任务，例如 `:app:bundlePaidRelease`。如需构建其他应用，请添加另一项构建作业。
+
+Gradle 构建完成后，作业会从 `project_directory` 内所有 **build/outputs** 目录中提取 **.apk** 和 **.aab** 文件作为构建产物。要提取其他 **.apk** 或 **.aab** 文件，请设置 `application_archive_path`，例如项目修改了 Gradle 的构建目录时。
+
+如果找到多个产物，作业会将它们打包为一个 **.tar.gz** 归档上传。之后使用该构建的作业仅从归档中取一个文件。如果只需一个产物，请设置 `gradle_command` 或 `application_archive_path`。
+
+构建日志会显示 Gradle 命令、作业找到的产物及各自的应用 ID。已签名的产物还会记录证书指纹。
+
+<a id="android-signing-credentials" />
+
+#### Android 签名凭据
+
+使用 `credentials: remote` 时，作业会用 Expo Services 为项目保存的密钥库签署构建，以该密钥库代替项目自身的签名配置。
+
+构建前，请在项目的 [Credentials 页面](https://expo.dev/accounts/[account]/projects/[project]/credentials)为应用 ID 添加签名凭据。页面要求提供：
+
+- **Application identifier**：输入应用的应用 ID。
+- **Android upload keystore**：上传用于签署应用的 **.jks** 或 **.p12** 密钥库文件。然后输入密钥库密码和密钥别名。使用 **.jks** 密钥库时，还要输入密钥密码。
+
+可以跳过 Google Service Account Key，构建作业不会使用它。
+
+然后将作业的 `app_identifier` 设为同一应用 ID。
+
+使用 `credentials: none` 时，作业不会读取已保存的密钥库，而由项目负责签名。Gradle 会使用调试密钥签署调试版 APK。要生成签名后的发布构建，请添加从环境变量读取密钥库的发布签名配置：
+
+1. 在[作业读取的环境](#gradle-build-environment-variables)中，将密钥库上传为名为 `ANDROID_KEYSTORE` 的[文件类型环境变量](/eas/environment-variables/faq/#can-i-use-file-environment-variables-in-my-expo-services-project)。
+2. 在同一环境中，[创建](/eas/environment-variables/manage/#create-environment-variables) `ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD` 变量。
+3. 在签名配置中通过 `System.getenv` 读取这些变量，如下例所示。
+
+```kotlin app/build.gradle.kts
+android {
+  signingConfigs {
+    create("release") {
+      storeFile = System.getenv("ANDROID_KEYSTORE")?.let { file(it) }
+      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    }
+  }
+  buildTypes {
+    release {
+      signingConfig = signingConfigs.getByName("release")
+    }
+  }
+}
+```
+
+使用此配置时，如果缺少这四个变量，发布构建会失败，例如在作业的其他环境或你自己的电脑上运行时。
+
+如果 Gradle 构建文件会读取仓库中没有的签名文件，例如 **keystore.properties**，可在 [`after_checkout` 钩子](#gradle-build-hooks)中创建。使用 `credentials: remote` 时，文件可包含占位值，例如不存在的密钥库路径，因为此时会用已保存的密钥库签署构建。
+
+<a id="version-code" />
+
+#### 版本代码
+
+`auto_increment` 为 `true` 时，作业会设置构建的版本代码。它会比较项目中的版本代码和 Expo Services 上次为该应用 ID 保存的值，然后在较大者上加一。如果 Expo Services 尚无记录且项目的版本代码为 1，构建会保留 1。Expo Services 会保存新值供下次构建使用。仓库内的值不会改变。
+
+作业不会读取 Google Play 商店中的版本代码。如果应用已上架，请将项目版本代码设为比商店中的最大值更大的数值，否则商店可能会拒绝此构建的版本代码。
+
+<a id="gradle-build-environment-variables" />
+
+#### Gradle 构建环境变量
+
+`store` 构建的作业从 `production` 环境读取 [Expo Services 环境变量](/eas/environment-variables/)，`internal` 构建从 `preview` 环境读取。可以在作业上设置 [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) 以使用其他环境。Gradle 和钩子的各个步骤都可读取这些变量。
+
+<a id="gradle-build-outputs" />
+
+#### Gradle 构建输出
+
+作业会设置以下 [Build 作业的输出](#outputs)：`build_id`、`app_build_version`、`app_identifier`、`app_version`、`distribution`、`git_commit_hash` 和 `platform`。
+
+<a id="gradle-build-hooks" />
+
+#### Gradle 构建钩子
+
+作业支持以下钩子：
+
+- `after_checkout`: steps to run after the job checks out your project.
+
+使用 `after_checkout` 准备项目。例如，可以在其中一步创建 Gradle 构建所需但仓库中缺失的文件。这些步骤先于作业的第一个 Gradle 命令运行。
+
+See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
+
+<a id="gradle-build-examples" />
+
+#### Gradle 构建示例
+
+以下是构建 Gradle 项目的示例：
+
+<Collapsible summary="在拉取请求中构建调试 APK">
+
+创建或更新以 main 分支为目标的拉取请求时，此工作流会构建应用的调试版 APK。此构建无需已保存的密钥库。
+
+```yaml .eas/workflows/build-android-debug.yml
+name: Build Android debug app
+
+on:
+  pull_request:
+    branches: ['main']
+
+jobs:
+  build_android_debug:
+    name: Build Android debug app
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      distribution: internal
+      credentials: none
+```
+
+</Collapsible>
+
+<Collapsible summary="构建 Google Play 商店版本">
+
+每次推送到 main 分支时，此工作流会构建用于 Google Play 商店的 AAB，这也是默认的 `distribution`。请将 `com.example.myapp` 替换为应用 ID。
+
+```yaml .eas/workflows/build-android-store.yml
+name: Build Android app for the Google Play Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android:
+    name: Build Android
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="构建用于内部分发的发布版 APK">
+
+每次推送到 main 分支时，此工作流会构建发布版 APK。请将 `com.example.myapp` 替换为应用 ID。
+
+```yaml .eas/workflows/build-android-internal.yml
+name: Build Android app for internal distribution
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android_internal:
+    name: Build Android internal
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      distribution: internal
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="构建单个产品变种">
+
+每次推送到 main 分支时，此工作流会构建应用用于 Google Play 商店的 `paid` 产品变种。请将 `:app:bundlePaidRelease` 替换为对应模块与变种的任务，将 `com.example.myapp.paid` 替换为该变种的应用 ID。
+
+```yaml .eas/workflows/build-android-paid.yml
+name: Build Android paid flavor for the Google Play Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android_paid:
+    name: Build Android paid flavor
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      app_identifier: com.example.myapp.paid
+      gradle_command: ':app:bundlePaidRelease'
+```
+
+</Collapsible>
+
+<a id="build-an-xcode-project" />
+
+### 构建 Xcode 项目
+
+设置 `builder: xcode`，可从 Xcode 项目构建 iOS 应用，包括使用 Swift 编写的应用。作业会使用 Xcode 构建应用的方案，并将应用添加到[项目的构建页面](https://expo.dev/accounts/[account]/projects/[project]/builds)。仓库必须在项目[基础目录](/build/building-from-github/#configure-your-repository-settings)的 **.eas/workflows** 中提供工作流文件，基础目录默认为仓库根目录。作业无需 **eas.json**、**package.json** 或[应用配置](/workflow/configuration/)。
+
+<Prerequisites>
+  <Requirement title="expo.dev 上的项目">
+    在 [expo.dev](https://expo.dev/) 上创建项目。若要构建 GitHub 提交，请[将仓库关联到项目](/eas/workflows/get-started/#automate-workflows-with-github-events)。未关联仓库时，也可以使用 `eas workflow:run` 命令启动工作流。该命令要求存在 **package.json** 和包含项目 ID 的[应用配置](/workflow/configuration/)。
+  </Requirement>
+  <Requirement title="应用的共享方案">
+    作业构建 Xcode 项目中的共享方案。在 Xcode 的 **Manage Schemes** 对话框中，为应用方案勾选 **Shared**，然后提交 **.xcscheme** 文件。
+  </Requirement>
+  <Requirement title="实体设备构建的签名凭据">
+    `store` 或 `internal` 构建需要为项目保存的分发证书和预置描述文件。详见 [iOS 签名凭据](#ios-signing-credentials)。模拟器构建无需凭据。
+  </Requirement>
+</Prerequisites>
+
+<a id="xcode-build-syntax" />
+
+#### Xcode 构建语法
+
+```yaml
+jobs:
+  build_ios:
+    type: build
+    runs_on: macos-medium | macos-large # optional
+    image: string # optional - see https://docs.expo.dev/build-reference/infrastructure/ for a list of available images.
+    params:
+      platform: ios # required
+      builder: xcode # required
+      distribution: store | internal | simulator # optional - default: store
+      app_identifier: string # required for store and internal builds
+      project_directory: string # optional
+      xcode_project_file: string # optional
+      xcode_scheme: string # optional
+      xcode_configuration: string # optional
+      enterprise_provisioning: adhoc | universal # optional - for internal builds
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional - steps to run after the job checks out your project.
+```
+
+<a id="xcode-build-parameters" />
+
+#### Xcode 构建参数
+
+你可以将以下参数传入 `params` 列表：
+
+| 参数 | 类型 | 描述 |
+| ----------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| platform | string | **必填。**设为 `ios`。 |
+| builder | string | **必填。**设为 `xcode`。 |
+| distribution | string | 选填。用于指定应用的分发方式。Apple App Store 使用 `store`，临时或企业分发使用 `internal`，模拟器构建使用 `simulator`。默认为 `store`。 |
+| app_identifier | string | `store` 与 `internal` 构建**必填**，模拟器构建选填。用于指定应用的捆绑包标识符。对于 `store` 和 `internal` 构建，作业用[为此标识符保存的凭据](#ios-signing-credentials)签名。 |
+| project_directory | string | 选填。包含 Xcode 项目的目录。`ios` 等相对路径从项目[基础目录](/build/building-from-github/#configure-your-repository-settings)解析。若要从仓库根目录解析，请让路径以 `/` 开头。默认为基础目录。 |
+| xcode_project_file | string | 选填。要构建的 **.xcworkspace** 或 **.xcodeproj**，相对于 `project_directory`。若要从仓库根目录解析，请让路径以 `/` 开头。默认值详见[检测项目和方案](#project-and-scheme-detection)。 |
+| xcode_scheme | string | 选填。要构建的共享方案。默认值详见[检测项目和方案](#project-and-scheme-detection)。 |
+| xcode_configuration | string | 选填。要使用的构建配置。默认值详见[检测项目和方案](#project-and-scheme-detection)。 |
+| enterprise_provisioning | string | 选填，用于 `internal` 构建。用来选择签名凭据，`adhoc` 对应临时分发凭据，`universal` 对应企业分发凭据。如果为同一个捆绑包标识符保存了两种凭据，请设置此参数。 |
+| auto_increment | boolean | 选填。作业是否设置应用的[构建编号](#build-number)。`store` 构建默认为 `true`，其他构建默认为 `false`。 |
+| message | string | 选填。随构建提供的自定义消息。 |
+
+作业默认使用 `latest` [iOS 服务器镜像](/build-reference/infrastructure/#ios-server-images)。若要用其他 Xcode 版本构建，请在作业中设置 [`image`](/eas/workflows/syntax/#jobsjob_idimage)。
+
+<a id="project-and-scheme-detection" />
+
+#### 检测项目和方案
+
+作业会检查 `project_directory`，决定要构建的内容：
+
+- **CocoaPods**：如果目录中包含 **Podfile**，作业会先运行 `pod install`。
+- **项目文件**：作业构建目录中的 **.xcworkspace**。如果没有工作区，则构建 **.xcodeproj**。如果找到多个工作区，或没有工作区但找到多个项目，请设置 `xcode_project_file`。
+- **方案**：作业会构建 **Archive** 操作用于构建应用的共享方案。模拟器构建会检查 **Run** 操作。有多个方案匹配时，作业会按名称顺序选择第一个。要构建其他方案，请设置 `xcode_scheme`。
+- **构建配置**：作业使用方案的 **Archive** 操作的配置。模拟器构建使用 **Run** 操作的配置。要用其他配置，请设置 `xcode_configuration`。
+
+构建日志会显示作业使用的项目文件、方案和构建配置。
+
+<a id="ios-signing-credentials" />
+
+#### iOS 签名凭据
+
+运行 `store` 或 `internal` 构建前，请在项目的 [Credentials 页面](https://expo.dev/accounts/[account]/projects/[project]/credentials)为应用捆绑包标识符添加签名凭据。页面要求提供：
+
+- **Distribution type**：`store` 构建请选择 **App Store**，`internal` 构建请选择 **Ad-hoc** 或 **Enterprise**。
+- **Distribution certificate**：上传 **.p12** 文件并输入密码。
+- **Provisioning profile**：上传符合捆绑包标识符、分发类型和证书的 **.mobileprovision** 文件。
+
+可以跳过推送密钥和 App Store Connect API 密钥。
+
+应用还可能有其他需要预置描述文件的目标，例如小组件扩展。请为每个目标的捆绑包标识符添加与应用分发类型相同的凭据。
+
+然后将作业中的 `app_identifier` 设为应用的捆绑包标识符。
+
+<a id="build-number" />
+
+#### 构建编号
+
+`auto_increment` 为 `true` 时，作业会在构建开始前设置应用的构建编号。它比较项目编号与 Expo Services 上次为应用保存的编号，然后在较大者上加一。如果编号有多段，例如 `1.2.3`，则将最后一段加一。如果 Expo Services 尚未保存编号且项目的构建编号为 1，构建会保留 1。Expo Services 会保存新编号供下次构建使用。仓库中的编号不会改变。
+
+<a id="xcode-build-environment-variables" />
+
+#### Xcode 构建环境变量
+
+`store` 构建的作业从 `production` 环境读取 [Expo Services 环境变量](/eas/environment-variables/)，其他构建从 `preview` 环境读取。如需使用其他环境，可在作业中设置 [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment)。
+
+<a id="xcode-build-outputs" />
+
+#### Xcode 构建输出
+
+作业会设置以下 [Build 作业的输出](#outputs)：`build_id`、`app_build_version`、`app_identifier`、`app_version`、`distribution`、`git_commit_hash` 和 `platform`。对于模拟器构建，`distribution` 为 `internal`，作业还会将 `simulator` 设为 `true`。
+
+<a id="xcode-build-hooks" />
+
+#### Xcode 构建钩子
+
+作业支持以下钩子：
+
+- `after_checkout`: steps to run after the job checks out your project.
+
+使用 `after_checkout` 准备或生成 Xcode 项目。这些步骤先于 `pod install` 和[项目检测](#project-and-scheme-detection)。
+
+See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
+
+<a id="xcode-build-examples" />
+
+#### Xcode 构建示例
+
+以下是构建 Xcode 项目的示例：
+
+<Collapsible summary="在拉取请求中构建模拟器版本">
+
+创建或更新以 main 分支为目标的拉取请求时，此工作流会为 iOS Simulator 构建应用。
+
+```yaml .eas/workflows/build-ios-simulator.yml
+name: Build iOS Simulator app
+
+on:
+  pull_request:
+    branches: ['main']
+
+jobs:
+  build_ios_simulator:
+    name: Build iOS Simulator app
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      distribution: simulator
+```
+
+</Collapsible>
+
+<Collapsible summary="构建 Apple App Store 版本">
+
+每次推送到 main 分支时，此工作流会构建用于 Apple App Store 的应用，这是默认的 `distribution`。请将 `com.example.myapp` 替换为应用的捆绑包标识符。
+
+```yaml .eas/workflows/build-ios-store.yml
+name: Build iOS app for the Apple App Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_ios:
+    name: Build iOS
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="构建内部分发版本">
+
+每次推送到 main 分支时，此工作流会构建用于内部分发的应用。请将 `com.example.myapp` 替换为应用的捆绑包标识符。
+
+```yaml .eas/workflows/build-ios-internal.yml
+name: Build iOS app for internal distribution
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_ios_internal:
+    name: Build iOS internal
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      distribution: internal
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
 ## Deploy
 
 使用 [Expo Hosting](/eas/hosting/introduction) 部署应用。
@@ -230,10 +704,13 @@ jobs:
       alias: string # optional
       prod: boolean # optional
       source_maps: boolean # optional
+      client_source_maps: boolean # optional
     hooks:
       after_checkout: step[] # optional - steps to run after the job checks out your project.
       before_install_node_modules: step[] # optional - steps to run before the job installs dependencies.
       after_install_node_modules: step[] # optional - steps to run after the job installs dependencies.
+      before_deploy: step[] # optional - steps to run before the job deploys your project.
+      after_deploy: step[] # optional - steps to run after the job deploys your project.
 ```
 
 #### 参数
@@ -241,10 +718,15 @@ jobs:
 你可以将以下参数传入 `params` 列表：
 
 | 参数 | 类型 | 描述 |
-| ----------- | ------- | ---------------------------------------------------------------------------------- |
-| alias       | string  | Optional. The [alias](/eas/hosting/deployments-and-aliases/#aliases) to deploy to. |
-| prod        | boolean | Optional. Whether to deploy to production.                                         |
-| source_maps | boolean | Optional. Whether to upload source maps with the deployment.                       |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| alias              | string  | Optional. The [alias](/eas/hosting/deployments-and-aliases/#aliases) to deploy to.                                                         |
+| prod               | boolean | Optional. Whether to deploy to production.                                                                                                 |
+| source_maps | boolean | 选填。是否随部署上传服务器端源映射。默认为 `true`。此参数不影响客户端源映射。 |
+| client_source_maps | boolean | 选填。是否导出客户端源映射。默认为 `false`。 |
+
+要向 Sentry 等错误监控服务上传客户端源映射，请将 `client_source_maps` 参数设为 `true`。作业随后会导出项目和客户端源映射，并可通过 `before_deploy` 钩子上传。
+
+> **warning** 客户端源映射含有应用的源代码。默认情况下，作业会将它们和导出项目一起部署，从而公开源映射。如果需要保密，可以在 `before_deploy` 钩子上传之后将其删除。
 
 #### 输出
 
@@ -266,6 +748,8 @@ The following hooks are supported for the Deploy job:
 - `after_checkout`: steps to run after the job checks out your project.
 - `before_install_node_modules`: steps to run before the job installs your project's dependencies.
 - `after_install_node_modules`: steps to run after the job installs your project's dependencies.
+- `before_deploy`：作业部署项目前要运行的步骤。这些步骤可以访问 **dist** 目录下导出的项目。任一步骤失败时，作业不会部署项目。
+- `after_deploy`：作业部署项目后要运行的步骤。
 
 See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
 
@@ -325,6 +809,36 @@ jobs:
     params:
       alias: my-custom-alias
       prod: true
+```
+
+</Collapsible>
+
+<Collapsible summary="在部署前上传源映射">
+
+此工作流会将客户端源映射上传到 Sentry，并在生产部署前从 **dist** 中移除。移除步骤会保留 **dist/server** 中的服务器端源映射。
+
+使用此工作流前，请先[在项目中设置 Sentry](/guides/using-sentry/#install-and-configure-sentry)。上传命令需要 `SENTRY_AUTH_TOKEN`。钩子步骤会继承作业的环境变量。请将令牌添加到 `production` 环境，并设为[敏感可见性](/eas/environment-variables/#visibility-settings-for-environment-variables)。若要上传到其他服务，请使用相应服务的上传命令。
+
+```yaml .eas/workflows/upload-source-maps-and-deploy.yml
+name: Upload source maps and deploy
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  deploy:
+    name: Deploy to production
+    type: deploy
+    params:
+      prod: true
+      client_source_maps: true
+    hooks:
+      before_deploy:
+        - name: Upload source maps to Sentry
+          run: npx sentry-expo-upload-sourcemaps dist
+        - name: Remove client source maps
+          run: find dist -type f -name '*.map' -not -path 'dist/server/*' -delete
 ```
 
 </Collapsible>
@@ -965,8 +1479,6 @@ jobs:
 | 输出 | 类型 | 说明 |
 | --------- | ------ | -------------------------------------- |
 | share_url | string | 已发布构建的分享链接。 |
-
-<a id="publish-every-build-to-one-share-link" />
 
 ### 将每次构建发布到同一个分享链接
 
@@ -2201,6 +2713,88 @@ jobs:
 
 </Collapsible>
 
+<a id="github-pull-request" />
+
+## GitHub 拉取请求
+
+在与项目关联的 GitHub 仓库中打开拉取请求。
+
+<Prerequisites>
+  <Requirement title="A GitHub repository connected to your project">
+    要使用 GitHub 拉取请求作业，项目须关联到 GitHub 仓库。请参阅[关联 GitHub 仓库](/build/building-from-github/)了解如何开始。
+  </Requirement>
+  <Requirement title="Developer 或更高角色">
+    启动运行的用户或机器人在项目所属账户中必须具有 Developer 或更高角色。
+  </Requirement>
+</Prerequisites>
+
+### 语法
+
+```yaml
+jobs:
+  open_pull_request:
+    type: github-pull-request
+    params:
+      head: string # required - the branch that contains the changes
+      title: string # required - the title of the pull request
+      base: string # optional - defaults to the default branch of the repository
+      body: string # optional - the description of the pull request
+      draft: boolean # optional - defaults to false
+```
+
+#### 参数
+
+| 参数 | 类型 | 描述 |
+| --------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| head | string | 必填。包含更改的分支。此分支须已存在于关联的 GitHub 仓库。 |
+| title | string | 必填。拉取请求标题。 |
+| base | string | 选填。要合入更改的分支。默认为仓库默认分支。 |
+| body | string | 选填。拉取请求说明。 |
+| draft | boolean | 选填。是否以草稿形式打开拉取请求。默认为 `false`。 |
+
+#### 输出
+
+| 输出 | 说明 |
+| ------------------------ | ------------------------------------ |
+| `pull_request_url` | 拉取请求的 URL。 |
+| `pull_request_number` | 拉取请求编号，以字符串表示。 |
+| `pull_request_operation` | `created`、`updated` 或 `reused`。 |
+
+<a id="run-the-job-again" />
+
+#### 再次运行作业
+
+作业先查找具有相同 `head` 和 `base` 的未关闭拉取请求。
+
+- 如果没有打开的拉取请求，作业会创建一个。`pull_request_operation` 为 `created`。
+- 如果拉取请求由同一工作流的同一作业创建，作业会更新它。`pull_request_operation` 为 `updated`。作业会替换标题。若设置了 `body`，还会替换说明，覆盖手动修改。作业不会修改草稿状态。
+- 如果拉取请求由其他人、作业或工作流创建，该作业不会修改它。`pull_request_operation` 为 `reused`。
+
+作业通过添加在说明中的标记来识别它创建的拉取请求。如果移除标记，作业会复用该拉取请求，但不会更新。
+
+<a id="example" />
+
+### 示例
+
+此示例为已推送的分支打开草稿拉取请求。请将 `feature/my-change` 替换为此分支的名称。
+
+```yaml
+name: Open a draft pull request
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  open_pull_request:
+    type: github-pull-request
+    params:
+      head: feature/my-change
+      title: My change
+      body: |
+        This pull request makes a change.
+      draft: true
+```
+
 ## Apple device registration request
 
 暂停工作流运行，直至 iOS 设备注册到指定的 [Apple 团队](https://expo.fyi/apple-team)，且团队成员在 [expo.dev](https://expo.dev) 上批准注册。使用此作业可在 Expo Workflows 中自动注册用于 [内部分发](/build/internal-distribution/) 的设备。
@@ -2316,15 +2910,10 @@ Maestro 命令（例如 [`takeScreenshot`](https://docs.maestro.dev/reference/co
 
 ### 语法
 
-```yaml maestro/flows/test-flow.yaml
-appId: com.myapp
----
-- launchApp
-- startRecording: my_recording
-- takeScreenshot: my_screenshot
-- tapOn: 'Login Button'
-- takeScreenshot: after_login_screenshot
-- stopRecording
+```yaml
+jobs:
+  require_approval:
+    type: require-approval
 ```
 
 #### 参数

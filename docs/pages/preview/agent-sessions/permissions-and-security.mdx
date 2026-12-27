@@ -1,0 +1,64 @@
+---
+title: 权限与安全
+description: 了解 Runner 角色、限制作用域的令牌和独立计算环境如何让智能体处理不可信输入，同时保护生产环境与凭据。
+---
+
+智能体作业可以处理你无法控制的输入，例如 Expo Observe 错误、议题或拉取请求说明。这类输入可能含有提示词注入，智能体也可能误解任务。Agent Sessions 会限制被误导或受到攻击的智能体可以执行的操作。使用默认的 Runner 角色时，智能体无法：
+
+- 发布更新或向应用商店提交构建。
+- 读取提供商令牌、生产环境变量或签名凭据。
+- 使用超出[预算](/preview/agent-sessions/budgets/)的构建次数、模拟器分钟数或沙盒分钟数。
+
+<a id="runner-role" />
+
+## Runner 角色
+
+智能体作业默认采用 Runner 角色。Runner 比 Viewer 高一级，可以查看项目、启动构建、运行沙盒和模拟器，并启动工作流。Runner 没有 [Developer 角色](/accounts/account-types/#manage-access)新增的权限，例如发布更新或管理凭据。Runner 也无法读取[受保护的环境变量](/eas/protected-resources/)。
+
+如果任务确实需要更高权限，可仅为该作业指定角色：
+
+```yaml
+jobs:
+  test:
+    type: agent
+    permissions:
+      account:
+        role: developer
+    params: ...
+```
+
+例如，向应用商店提交构建需要 Developer 角色。启动运行的人员或机器人必须拥有所请求的角色或更高角色。
+
+<a id="scoped-tokens" />
+
+## 限制作用域的令牌
+
+Expo 会为智能体作业创建令牌。工作流文件无需添加 `EXPO_TOKEN` 或提供商令牌。
+
+- **智能体虚拟机（VM）：** 智能体获得受作业角色和预算限制的 Expo 令牌。智能体启动的工作流使用相同的角色与预算，无法创建新的预算。
+- **沙盒：** 各沙盒会获得仅用于与 Expo 建立自身连接的令牌。
+
+<a id="separate-machines-for-the-agent-and-your" />
+
+## 将智能体和项目代码隔离到不同机器
+
+智能体在独立的虚拟机上运行。项目代码在沙盒中运行，与智能体分属不同虚拟机。Expo 为每项智能体作业及每个沙盒分别创建新的虚拟机。
+
+项目代码可能不可信，因此需要隔离。依赖的安装脚本、拉取请求中的代码或议题中的复现代码只在沙盒中运行。沙盒不含智能体的凭据，运行中的沙盒也无法获取面向你的仓库的新令牌。
+
+智能体没有 Shell 或网页工具，只能通过[模型上下文协议（MCP）工具](/preview/agent-sessions/mcp-tools/)执行操作。Expo 会按作业的角色和预算检查每次发往 Expo MCP 服务器的调用。你自行添加的[外部 MCP 服务器](/preview/agent-sessions/mcp-tools/#external-mcp-servers)不经过此检查。
+
+<a id="provider-token-protection" />
+
+## 保护提供商令牌
+
+Expo 在自己的服务器上保存你的 Claude Code 或 Codex 连接。各项智能体作业只会获得短期访问令牌，不会收到刷新令牌。智能体无法读取访问令牌，令牌也不会进入沙盒。
+
+<a id="what-you-still-review" />
+
+## 仍需人工审核的内容
+
+- **自行添加的密文：** 智能体可以看到提示词或作业所读取的环境中的值。请勿在其中放入生产环境密文。
+- **GitHub 访问权限：** Expo 角色不决定 GitHub 仓库的访问权限。请单独检查 Expo GitHub App 的权限。
+- **外部 MCP 服务器：** 智能体可调用这些服务器上获准的所有工具。请为各服务器提供任务所需的最小权限凭据，并设置 `allowed_tools`。
+- **智能体的输出：** 报告或补丁仅供审核。请在合并或部署前检查证据。

@@ -16,8 +16,6 @@ import { Tab, Tabs } from '~/ui/components/Tabs';
 
 Agentic CI 是一种自动化工作流，编码智能体会在远程 Android 或 iOS 模拟器上测试拉取请求（PR）。智能体测试 PR 中所描述的改动，随后在 PR 中报告测试结论和证据。
 
-<a id="how-agentic-ci-works" />
-
 ## Agentic CI 的运行方式
 
 有人向 `main` 发起 PR 时，Agentic CI 工作流会执行以下步骤：
@@ -57,8 +55,6 @@ Add the Agentic CI workflow to my Expo project. Use https://docs.expo.dev/agenti
 
 按照 [为智能体工作流设置项目](/agentic-workflows/setup/) 的步骤完成一次项目设置。Agentic CI 可以跳过 GitHub 令牌步骤。参阅 [智能体可以做什么](/agentic-workflows/setup/#what-the-agent-can-do) 了解适用于智能体的限制。
 
-<a id="add-the-agentic-ci-workflow" />
-
 ## 添加 Agentic CI 工作流
 
 <Step label="1">
@@ -79,6 +75,10 @@ on:
     branches: ['main']
     types: ['opened', 'reopened', 'synchronize', 'ready_for_review']
     if: ${{ !github.event.pull_request.draft }}
+
+permissions:
+  account:
+    role: developer
 
 jobs:
   fingerprint:
@@ -137,7 +137,7 @@ jobs:
             cat agent-output/device.md
           } > agent-output/prompt.md
 
-          env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+          env -u EXPO_TOKEN -u GITHUB_TOKEN \
             timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
 
           set-output verdict "$(head -n 1 agent-output/evidence/verdict.md 2> /dev/null || echo 'FAIL: The agent did not write a verdict.')"
@@ -187,6 +187,10 @@ on:
     branches: ['main']
     types: ['opened', 'reopened', 'synchronize', 'ready_for_review']
     if: ${{ !github.event.pull_request.draft }}
+
+permissions:
+  account:
+    role: developer
 
 jobs:
   fingerprint:
@@ -246,7 +250,7 @@ jobs:
             cat agent-output/device.md
           } > agent-output/prompt.md
 
-          env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+          env -u EXPO_TOKEN -u GITHUB_TOKEN \
             timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
 
           set-output verdict "$(head -n 1 agent-output/evidence/verdict.md 2> /dev/null || echo 'FAIL: The agent did not write a verdict.')"
@@ -303,8 +307,6 @@ jobs:
 
 <Step label="2">
 
-<a id="add-the-prompt" />
-
 ### 添加提示
 
 `check` 作业将 PR 的标题、说明及 **agent-output/device.md** 加到此提示末尾：
@@ -328,8 +330,6 @@ Write FAIL when you are not sure. Do not change the files of the project.
 
 <Step label="3">
 
-<a id="push-the-workflow" />
-
 ### 推送工作流
 
 <Terminal
@@ -342,8 +342,6 @@ Write FAIL when you are not sure. Do not change the files of the project.
 
 </Step>
 
-<a id="open-a-pull-request" />
-
 ## 发起拉取请求
 
 向 `main` 发起包含用户可见改动的 PR。在标题和说明中描述改动，因为智能体会据此进行测试。Expo Workflows 随后会启动工作流。
@@ -351,8 +349,6 @@ Write FAIL when you are not sure. Do not change the files of the project.
 首次运行需要创建构建产物，因此耗时更长。原生代码保持一致时，后续运行会复用该构建产物。
 
 每次运行需要构建或重新打包、使用至多 30 分钟的 Expo Simulators 会话，以及消耗智能体的模型 token。为减少用量，请先发起草稿 PR，并在需要检查时将其标记为可供审阅。
-
-<a id="read-the-result" />
 
 ## 查看结果
 
@@ -377,8 +373,6 @@ Write FAIL when you are not sure. Do not change the files of the project.
 结论为 `PASS` 以外的值时，`result` 作业会失败，工作流运行会显示失败。要再次测试 PR，请向其分支推送新提交。每次运行都会更新同一条评论，因此评论只显示最近一次运行的结果。
 
 > **warning** 智能体的结论可能有误。提示中的内容或遗漏的信息都可能导致 `FAIL`，即使应用功能正常。误报为 `FAIL` 也会导致 PR 检查失败。将此检查设为必需前，请查看几次运行的证据。与其他报告一样，必须由人员审阅证据并作出判断。要解决误报的 `FAIL`，请将应用的相关信息添加到 **.eas/agents/app-facts.md**。参阅 [添加设备控制工具](/agentic-workflows/setup/#add-the-device-controller)。
-
-<a id="next-steps" />
 
 ## 下一步
 

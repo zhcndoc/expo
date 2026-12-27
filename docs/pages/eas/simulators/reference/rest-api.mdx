@@ -1,7 +1,7 @@
 ---
 title: Expo Simulators REST API
 sidebar_title: REST API
-description: 使用 REST API 从您自己的系统创建、检查、连接和停止 Expo Simulators 会话。
+description: 通过 REST API 从自己的系统创建、列出、查看、连接和停止 Expo Simulators 会话。
 ---
 
 import { Cloud01Icon } from '@expo/styleguide-icons/outline/Cloud01Icon';
@@ -11,13 +11,13 @@ import { Terminal } from '~/ui/components/Snippet';
 
 Expo Simulators REST API 允许您通过 CI、代理或其他 HTTP 客户端管理远程设备会话，而无需运行 EAS CLI。所有端点均位于 `https://api.expo.dev` 下。请求和响应均为 JSON，成功响应会将结果封装在 `data` 中。
 
-创建会话，轮询直到连接详情可用，并在完成后停止会话。REST API 管理会话生命周期。使用所选控制器执行设备操作，例如安装应用、按下按钮或截取屏幕截图。
+创建会话后轮询至连接详情可用，使用完毕后停止会话。可以按标签、状态或名称查找已有会话。REST API 用于管理会话的生命周期。选用的控制器可在设备上执行安装应用、按键或截屏等操作。
 
 ## 身份验证
 
 所有端点都需要 [Expo 访问令牌](/accounts/programmatic-access/)，并通过 `Authorization` 标头以 bearer token 的形式发送。拥有该项目的账户必须具有 Expo Simulators 访问权限。
 
-对于生产集成，请在拥有该项目的账户上创建一个[机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)，并为其分配 [Developer 角色](/accounts/account-types/#manage-access)，这是能够创建和停止会话的最低角色。[个人访问令牌](/accounts/programmatic-access/#personal-access-tokens)也适用于脚本。
+对于生产环境的集成，请在项目所属的账户中创建[机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)并分配 [Runner 角色](/accounts/account-types/#manage-access)。这是创建和停止会话所需的最低角色。脚本也可使用[个人访问令牌](/accounts/programmatic-access/#personal-access-tokens)。
 
 ```text
 Authorization: Bearer <EXPO_TOKEN>
@@ -36,26 +36,25 @@ POST /v2/device-run-sessions
 
 创建会话并将远程设备加入队列。设备和控制器就绪之前，请求就会返回。
 
-<a id="request-body" />
-
 ### 请求体
 
-**最多选择一个应用来源：** `buildId`、`applicationArchiveUrl` 或 `expoGo: true`。提供多个值会返回 `400`。您可以省略这三项，以空白设备启动。
+**最多选择一种应用来源：** `buildId`、`buildFingerprint`、`applicationArchiveUrl` 或 `expoGo: true`。如果提供多个，API 会返回 `400`。全部省略即可启动空白设备。
 
 UUID 表示通用唯一标识符。
 
 | 字段 | 类型 | 必填 | 说明 |
-| ----------------------- | ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ------------------------- | ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `appId` | string (UUID) | 是 | Expo Services 项目 ID。可在项目页面或 [应用配置](/workflow/configuration/) 的 `extra.eas.projectId` 中找到。 |
 | `platform`              | string        | 是   | `android` 或 `ios`。                                                                                                                                                                                                          |
 | `name`                  | string        | 否   | 描述性会话名称，最多 255 个字符。不能为空白。                                                                                                                                                                                 |
 | `tags` | string[] | 否 | 将会话分组的标签，例如每个应用变体对应一个标签。最多 16 个标签，每个标签包含 1 到 64 个字符。Expo Simulators 以小写存储标签，去掉首尾空白并去重。 |
 | `type`                  | string        | 否   | `agent-device`、`appium`、`argent` 或 `web-preview-only`。默认为 `agent-device`。已移除的 `serve-sim` 类型会返回 `400`。请改用 `web-preview-only`。                                                                            |
 | `packageVersion`        | string        | 否   | 所选会话类型的软件包版本。省略时使用服务默认值。                                                                                                                                                                             |
-| `deviceIdentifier` | string | 否 | Android 虚拟设备硬件配置，或 iOS 模拟器的名称或唯一设备标识符（UDID）。省略时由运行器选择设备。 |
+| `deviceIdentifier` | string | 否 | Android 虚拟设备硬件配置，或 iOS Simulator 名称或唯一设备标识符（UDID）。iOS 默认为 `iPhone 17`，Android 默认为 `medium_phone`。详见[设备](/eas/simulators/reference/devices/)。 |
 | `maxDurationMinutes` | integer | 否 | 自动停止会话的时间，以分钟为单位。范围为 0 到 115，包含两端，且不得超过账户时长限制。负责运行会话的作业强制时限为此值加五分钟。省略时使用账户上限。 |
-| `maxIdleTimeMinutes` | integer | 否 | 会话无活动达到指定分钟数时停止。必须为正数，且不得超过 `maxDurationMinutes`。如果未设置该字段，则不得超过账户上限。省略时关闭空闲超时。Android 的 `web-preview-only` 不支持此配置。 |
+| `maxIdleTimeMinutes` | integer | 否 | 无操作达到此分钟数后停止会话。必须大于零，且不得超过 `maxDurationMinutes`。未设置该字段时，使用账户的上限。省略可禁用空闲超时。 |
 | `buildId`               | string (UUID) | 否   | 要下载、安装并启动的 Expo Build。使用 Android **.apk** 或 iOS Simulator 构建版本。                                                                                                                                             |
+| `buildFingerprint` | string | 否 | Expo Build 构建的指纹哈希。Expo Simulators 会安装指定平台中指纹一致、最新完成且尚未过期的构建。iOS 构建须以 iOS Simulator 为目标。Android 构建不限分发类型，因而应使用输出 **.apk** 的构建配置。未找到匹配项时返回 `400`。 |
 | `applicationArchiveUrl` | string | 否 | 可安装应用归档的 HTTP 或 HTTPS URL，最多 2,048 个字符。iOS 使用包含 **.app** 的 **.tar.gz** 或 **.tgz** 文件。Android 使用 **.apk**。 |
 | `expoGo`                | boolean       | 否   | 设置为 `true` 以安装并启动 Expo Go。                                                                                                                                                                                          |
 | `sdkVersion` | string | 否 | 用于选择 Expo Go 的 Expo SDK 版本，例如 `"58"`。仅在 `expoGo: true` 时有效。省略时使用该平台的 Expo Go 当前版本。 |
@@ -64,12 +63,18 @@ UUID 表示通用唯一标识符。
 | `publicPreview` | boolean | 否 | 设为 `true` 时，浏览器预览中的 **分享** 会复制含预览令牌的公开链接。默认值为 `false`，表示使用私有链接。参阅 [打开浏览器预览](#open-the-browser-preview)。 |
 | `frameAncestors` | string[] | 否 | 可以在 iframe 中嵌入浏览器预览的网页来源，例如 `https://app.example.com` 或 `https://*.example.com`。使用 `https`。对于 `localhost`、`127.0.0.1` 或 `[::1]`，可使用 `http`。最多允许 10 个来源。省略时仅允许 expo.dev。参阅 [在自己的网页上显示 Expo Simulators 会话](/eas/simulators/how-to/embed-a-session/)。 |
 | `corsOrigins` | string[] | 否 | 可以调用预览主机 API 的网页来源，例如使用 `@expo/hub-client` 渲染设备画面的网页。规则与 `frameAncestors` 相同。省略时仅允许 expo.dev。 |
+| `networkCapture` | boolean | 否 | 设置为 `true` 可记录设备上应用的 HTTP 和 HTTPS 请求。仅适用于 iOS，Android 上会返回 `400`。默认为 `false`。详见[记录网络流量](/eas/simulators/how-it-works/network-inspection/#record-network-traffic)。 |
+| `networkCaptureRecording` | boolean | 否 | 设置为 `true` 还会将捕获结果存为 HTTP Archive（HAR）会话产物，以便会话结束后获取。需要 `networkCapture: true`。默认为 `false`。 |
+| `networkCaptureFields` | string[](/eas/simulators/how-it-works/network-inspection/#choose-what-to-keep) | 否 | 额外保留的字段，可以是 `header`、`query`、`request-body` 或 `response-body`。需要 `networkCapture: true`。省略时，仅保留每个请求的方法、URL、状态、耗时和大小。详见[选择保留的内容]。 |
+| `android.logSources` | string[](#artifacts-and-errors) | 否 | 会话停止后将需要记录的 Android 日志上传为[会话产物]（`{"android": {"logSources": [...]}}`），可以是 `emulator-output`、`device-logcat` 或两者。默认为 `["emulator-output"]`。空数组表示不记录。仅适用于 Android，iOS 上会返回 `400`。`device-logcat` 会记录整台设备的日志，可能含有未脱敏的凭据和个人数据。 |
 
 应用来源选项会为每种会话类型安装并启动应用，包括 `appium`。
 
-REST API 会忽略此处未列出的字段。匹配构建指纹、本地出站访问和网络捕获只能通过 EAS CLI 使用，分别对应 `--build-fingerprint`、`--egress local` 和 `--network-capture`。
+REST API 忽略未在此处列出的顶级字段，`android` 中存在未知字段时则返回 `400`。本地出口仅通过 EAS CLI 的 `--egress local` 提供。
 
-`web-preview-only` 会话仅提供浏览器预览。在 Android 上，此类型不支持空闲超时。其他会话类型提供控制工具，也包含浏览器预览。在 Expo Simulators 移除 `serve-sim` 前创建的会话仍会返回 `"type": "serve-sim"`。
+> **warning** 网络捕获会解密 HTTPS。录制结果保留的字段可能含有明文凭据。请只保留必要的字段，并妥善保管预览链接和录制结果。响应中不会返回网络捕获字段。
+
+`web-preview-only` 会话提供浏览器预览，但不提供控制器。其他会话类型同时提供控制器和浏览器预览。在 Expo Simulators 移除 `serve-sim` 前创建的会话仍会返回 `"type": "serve-sim"`。
 
 ### 示例
 
@@ -112,6 +117,7 @@ REST API 会忽略此处未列出的字段。匹配构建指纹、本地出站�
     "buildId": "f9609423-5072-4ea2-a0a5-c345eedf2c2a",
     "applicationArchiveUrl": null,
     "platform": "ios",
+    "deviceIdentifier": "iPhone 17",
     "status": "new",
     "remoteConfig": null,
     "publicPreview": false,
@@ -129,6 +135,8 @@ REST API 会忽略此处未列出的字段。匹配构建指纹、本地出站�
 
 `buildId` 包含提供的构建 ID。`applicationArchiveUrl` 包含提供的归档 URL 或解析后的 Expo Go 归档 URL。使用 `buildId` 时，该字段为 `null`。省略 `name`、`packageVersion` 和 `maxIdleTimeMinutes` 等可选值时，它们会为 `null`。
 
+`deviceIdentifier` 表示会话使用的设备。请求中省略时，使用默认设备，即 iOS 的 `iPhone 17` 和 Android 的 `medium_phone`。在添加此字段前创建的会话可能返回 `null`。
+
 响应中的 `maxDurationMinutes` 与请求的会话时长一致。请求 30 分钟会返回 `30`。
 
 只有付费套餐才能启动会话，时长上限为 115 分钟。省略 `maxDurationMinutes` 时，会话使用此上限。参阅 [会话时长限制](/eas/simulators/reference/usage-and-billing/#session-duration-limits)。
@@ -143,7 +151,9 @@ REST API 会忽略此处未列出的字段。匹配构建指纹、本地出站�
 GET /v2/device-run-sessions/:deviceRunSessionId
 ```
 
-返回 `200 OK`，其中包含与创建端点相同的会话对象，包括当前状态、时间戳和 `remoteConfig`。将 `:deviceRunSessionId` 替换为会话 ID。无需单独发送连接请求。
+返回 `200 OK` 和与创建端点相同的会话对象，包括当前状态、时间戳与 `remoteConfig`，并包含会话的 `artifacts` 和 `errors`。用会话 ID 替换 `:deviceRunSessionId`。无需额外发送连接请求。
+
+只有这个端点会返回运行中会话的实时连接详情。请将它的响应作为密文妥善保管。
 
 ### 示例
 
@@ -173,6 +183,7 @@ GET /v2/device-run-sessions/:deviceRunSessionId
     "buildId": "f9609423-5072-4ea2-a0a5-c345eedf2c2a",
     "applicationArchiveUrl": null,
     "platform": "ios",
+    "deviceIdentifier": "iPhone 17",
     "status": "in-progress",
     "remoteConfig": {
       "agentDeviceRemoteSessionUrl": "https://controller.example.com",
@@ -186,10 +197,36 @@ GET /v2/device-run-sessions/:deviceRunSessionId
     "startedAt": "2026-08-28T10:01:00.000Z",
     "finishedAt": null,
     "createdAt": "2026-08-28T10:00:00.000Z",
-    "updatedAt": "2026-08-28T10:01:00.000Z"
+    "updatedAt": "2026-08-28T10:01:00.000Z",
+    "artifacts": [],
+    "errors": []
   }
 }
 ```
+
+<a id="artifacts-and-errors" />
+
+### 产物和错误
+
+`artifacts` 按从新到旧的顺序列出会话所保存的文件。没有保存文件时为空数组。每项产物包含以下字段：
+
+| 字段 | 类型 | 描述 |
+| --------------- | -------------- | ---------------------------------------------------------------- |
+| `id` | string | 产物 ID。 |
+| `name` | string | 产物名称。 |
+| `filename` | string | 文件名。 |
+| `kind` | string 或 null | 文件类型，例如 `agent-device-log-archive`，或 `null`。 |
+| `fileSizeBytes` | number 或 null | 文件大小（字节）。未知时为 `null`。 |
+| `downloadUrl` | string | expo.dev 上的文件下载链接。 |
+| `metadata` | object 或 null | 随文件保存的额外值，或 `null`。 |
+| `createdAt` | string | 产物创建时间，采用 ISO 8601 时间戳。 |
+| `updatedAt` | string | 产物最后更新时间，采用 ISO 8601 时间戳。 |
+
+`errors` 列出会话作业失败的原因。没有错误时为空数组。每项错误包含 `errorCode`、`message` 和 `docsUrl`。如果没有对应的文档页，该字段的值为 `null`。当 `status` 为 `errored` 时，请检查 `errors`。
+
+只有获取单个会话的端点会返回 `artifacts` 和 `errors`。
+
+<a id="session-status" />
 
 ### 会话状态
 
@@ -235,7 +272,7 @@ REST API 返回小写状态值：
 
 `<url>` 是会话的 `url` 字段。`publicPreview` 为 `false` 时，浏览器预览中的 **分享** 会复制此私有链接。
 
-也可以生成包含预览令牌的公开链接。任何持有公开链接的人都能查看模拟器，无需登录 Expo，在 iOS 上还可控制模拟器。`publicPreview` 为 `true` 时，浏览器预览中的 **分享** 会复制公开链接。无论 `publicPreview` 如何设置，响应都会包含令牌，因此应将每个会话的 `webPreviewToken` 作为机密信息保管。
+也可以创建带有预览令牌的公共链接。拿到链接的人可查看与控制模拟器，无需登录 Expo。`publicPreview` 为 `true` 时，浏览器预览中的 **Share** 会复制公共链接。`publicPreview` 设置不会从响应中移除令牌，请在各个会话中都将 `webPreviewToken` 作为密文保存。
 
 `webPreviewUrl` 是公开预览的地址。存在 `webPreviewToken` 时，必须提供令牌才能打开 `webPreviewUrl`。仅在需要公开链接时添加令牌：
 
@@ -245,6 +282,83 @@ REST API 返回小写状态值：
 要调用 `previewApiUrl`，请将令牌作为 `token` 查询参数。在两种情况下都要对令牌进行 URL 编码。如果会话的 `publicPreview` 设为 `true`，EAS CLI 会在 `eas simulator:get --json` 输出中生成这些 URL。对于其他会话，EAS CLI 仅显示私有链接。
 
 Android 会话也包含实时显示模拟器画面的浏览器预览。在 expo.dev 的会话页面选择 **打开预览**，即可在新标签页中打开。
+
+<a id="list-sessions" />
+
+## 列出会话
+
+```text
+GET /v2/device-run-sessions?appId=:appId
+```
+
+按从新到旧的顺序返回项目的会话。可以据此重新找到会话，例如按 CI 作业创建会话时所设置的标签查找。
+
+<a id="query-parameters" />
+
+### 查询参数
+
+重复传入 `tags`、`statuses`、`platforms` 或 `types` 可提供多个值，例如 `tags=checkout&tags=ios`。
+
+| 参数 | 类型 | 是否必填 | 说明 |
+| ----------- | ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appId` | string（UUID） | 是 | Expo Services 项目 ID。 |
+| `tags` | string | 否 | 只返回包含列出的全部标签的会话。不区分大小写。最多 16 个标签，每个标签长 1 至 64 个字符。 |
+| `statuses` | string | 否 | 只返回符合其中一种[状态](#session-status)的会话，例如 `in-progress`。 |
+| `platforms` | string | 否 | `android` 或 `ios`。 |
+| `types` | string | 否 | `agent-device`、`appium`、`argent` 或 `web-preview-only`。`web-preview-only` 也会返回使用已移除的 `serve-sim` 类型创建的会话。 |
+| `name` | string | 否 | 只返回名称包含指定文本的会话。不区分大小写。文本长 1 至 255 个字符。 |
+| `limit` | integer | 否 | 要返回的会话数，范围为 1 至 100。默认为 25。 |
+| `cursor` | string | 否 | 上一页的 `nextCursor` 值。首页省略。 |
+
+### 示例
+
+<Terminal
+  cmdCopy={`curl "https://api.expo.dev/v2/device-run-sessions?appId=a415eac6-231a-4b38-b481-3255a59f13b8&tags=checkout&statuses=in-progress" -H "Authorization: Bearer $EXPO_TOKEN"`}
+  cmd={[
+    `$ curl "https://api.expo.dev/v2/device-run-sessions?appId=a415eac6-231a-4b38-b481-3255a59f13b8&tags=checkout&statuses=in-progress" \\`,
+    `    -H "Authorization: Bearer $EXPO_TOKEN"`,
+  ]}
+/>
+
+### 响应
+
+返回 `200 OK`、一页会话及下一页游标：
+
+```json
+{
+  "data": {
+    "sessions": [
+      {
+        "id": "019d9d17-013a-7e05-89aa-4aa83ff68c32",
+        "appId": "a415eac6-231a-4b38-b481-3255a59f13b8",
+        "url": "https://expo.dev/accounts/acme/projects/example/simulator-sessions/019d9d17-013a-7e05-89aa-4aa83ff68c32",
+        "jobRunId": "019d9d17-1a3f-7c10-bdee-5f2811a9d6ad",
+        "name": "Checkout flow screenshots",
+        "tags": ["checkout"],
+        "type": "agent-device",
+        "packageVersion": null,
+        "buildId": "f9609423-5072-4ea2-a0a5-c345eedf2c2a",
+        "applicationArchiveUrl": null,
+        "platform": "ios",
+        "deviceIdentifier": "iPhone 17",
+        "status": "in-progress",
+        "publicPreview": false,
+        "maxDurationMinutes": 30,
+        "maxIdleTimeMinutes": 5,
+        "startedAt": "2026-08-28T10:01:00.000Z",
+        "finishedAt": null,
+        "createdAt": "2026-08-28T10:00:00.000Z",
+        "updatedAt": "2026-08-28T10:01:00.000Z"
+      }
+    ],
+    "nextCursor": null
+  }
+}
+```
+
+各个条目具有与创建端点的会话对象相同的字段，`remoteConfig` 除外。即使会话正在运行，列表项也不包含连接详情。若要连接列表中的会话，请按 `id` [获取会话](#get-a-session)。
+
+最后一页的 `nextCursor` 为 `null`。要获取下一页，请再次发送同一请求，将 `cursor` 设为 `nextCursor`。
 
 ## 停止会话
 

@@ -14,7 +14,7 @@ AI 智能体可通过 [Expo Model Context Protocol（MCP）服务器](/eas/obser
 ## 前置条件
 
 <Prerequisites>
-  <Requirement title="EAS CLI">
+  <Requirement title="The EAS CLI">
     按照[安装 CLI 的说明](/eas/cli#installation)进行操作。
   </Requirement>
   <Requirement title="已使用 Expo Observe 的应用">
@@ -23,6 +23,7 @@ AI 智能体可通过 [Expo Model Context Protocol（MCP）服务器](/eas/obser
   <Requirement title="在项目目录中通过 EAS CLI 进行身份验证">
     使用 `eas login` 登录。默认情况下，每条命令都会从当前目录中的应用配置读取项目 ID。使用有权访问该项目的账户，通过 `--project-id` 可从任何位置查询项目：
     <Terminal cmd={['$ eas observe:metrics-summary --project-id <project-id>']} />
+    除 `observe:feedback:set-status` 外，`eas observe` 命令都只读取数据。使用项目所属账户的 [Runner 角色](/accounts/account-types/#manage-access)即可运行。`observe:feedback:set-status` 会更改反馈报告的状态，因此要求 Developer 或更高角色，并且须以用户身份登录。机器人用户无法运行该命令。
   </Requirement>
 </Prerequisites>
 
@@ -35,17 +36,20 @@ AI 智能体可通过 [Expo Model Context Protocol（MCP）服务器](/eas/obser
 ## 命令
 
 | 命令                        | 显示内容                                               |
-| ----------------------------- | ----------------------------------------------------- |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
 | `eas observe:metrics-summary` | 按应用版本汇总的统计数据，例如中位数、p90 和 p99      |
 | `eas observe:metrics`         | 按数值或时间排序的单项指标样本                        |
 | `eas observe:routes`          | 按路由名称分组的导航指标                              |
 | `eas observe:session`         | 单个会话的完整事件时间线                              |
 | `eas observe:events`          | 使用 `Observe.logEvent` 记录的用户自定义事件          |
 | `eas observe:errors` | 按指纹分组的错误，或某个错误的各次发生记录 |
+| `eas observe:feedback` | 查看通过 `Observe.reportFeedback` 发送的用户反馈，可按反馈 ID 查看或列出报告 |
+| `eas observe:feedback:view` | 按 ID 查询一条反馈报告 |
+| `eas observe:feedback:set-status` | 将反馈报告设为 `new`、`reviewed` 或 `done` |
 | `eas observe:event` | 按 ID 查询某条指标、事件或错误 |
 | `eas observe:versions`        | 应用版本及其构建编号和更新 ID                          |
 
-各命令都接受以下标志，但 `observe:event` 只接受 `--project-id`、`--json` 和 `--non-interactive`。
+大多数命令都支持以下选项。
 
 - `--platform android` 或 `--platform ios`：按平台筛选。默认包含两个平台。`observe:session` 不支持此标志，因为该命令的目标已是单个会话。
 - `--days <number>`：显示最近 N 天的数据。
@@ -54,6 +58,8 @@ AI 智能体可通过 [Expo Model Context Protocol（MCP）服务器](/eas/obser
 - `--project-id <id>`：无需在项目目录中运行即可查询项目。
 - `--json`：输出机器可读的数据。隐含启用 `--non-interactive`。
 - `--non-interactive`：遇到需要提示的情况时直接失败。
+
+在这些选项中，`observe:event`、`observe:feedback:view` 和 `observe:feedback:set-status` 仅接受 `--project-id`、`--json` 和 `--non-interactive`。
 
 未指定时间范围时，命令会返回最近 60 天的数据。
 
@@ -73,7 +79,7 @@ AI 智能体可通过 [Expo Model Context Protocol（MCP）服务器](/eas/obser
 导航指标按路由统计。需要使用 SDK 56 或更高版本，并集成以下导航库之一：[Expo Router](/eas/observe/integrations/expo-router/) 或 [React Navigation](/eas/observe/integrations/react-navigation/)。
 
 | 名称           | 指标               |
-| -------------- | ------------------ |
+| -------------- | ----------------------------- |
 | `nav_cold_ttr` | 每个路由的首次渲染 |
 | `nav_warm_ttr` | 每个路由的热渲染   |
 | `nav_tti`      | 每个路由达到可交互状态的时间 |
@@ -241,6 +247,76 @@ AI 智能体可通过 [Expo Model Context Protocol（MCP）服务器](/eas/obser
 - `--limit <number>` 每页显示的发生记录数，默认为 10，上限为 100。需要 `--fingerprint`。
 - `--after <cursor>` 上次运行返回的 `endCursor`。需要 `--fingerprint`。
 
+## `eas observe:feedback`
+
+显示通过 `Observe.reportFeedback` 发送的[用户反馈](/eas/observe/feedback/)。不带参数时列出各反馈 ID、报告数、消息数、评分数、平均评分和最近出现的时间。传入反馈 ID 可列出该 ID 下的报告。
+
+> **info** `observe:feedback`、`observe:feedback:view` 和 `observe:feedback:set-status` 需要 EAS CLI 28.5.0 或更高版本。
+
+<Terminal
+  cmd={[
+    '# Feedback IDs with report counts and average ratings',
+    '$ eas observe:feedback --days 7',
+    '',
+    '# Reports of one feedback ID',
+    '$ eas observe:feedback checkout',
+    '',
+    '# Reports with a message and a rating of 1 on a 1 to 5 scale',
+    '$ eas observe:feedback checkout --has-message --rating 1 --rating-scale 1-5',
+    '',
+    '# New reports across all feedback IDs',
+    '$ eas observe:feedback --status new',
+  ]}
+/>
+
+命令标志：
+
+- `--all-reports`：列出所有反馈 ID 的报告。此选项直接列出报告，无概览，且不能与反馈 ID 同用。
+- `--has-message` 和 `--has-rating`：分别只返回包含消息或评分的报告。`--no-has-message` 返回有评分但无消息的报告，`--no-has-rating` 返回没有评分的报告。
+- `--rating <number>`：只返回此评分的报告。未设置 `--rating-scale` 时匹配所有评分范围。
+- `--rating-scale <min-max>`：只返回按此范围评分的报告，例如 `1-5` 或 `0-1`。
+- `--status <status>`：取值为 `new`、`reviewed` 或 `done`。
+- `--session-id <id>`：只返回单次会话发送的报告。
+- `--attribute <key=value>`：报告须满足指定的全部属性。此选项最多可使用 5 次，指定反馈 ID 时最多 4 次。各键只能出现一次。
+- `--app-version <version>` 和 `--build-number <number>`：筛选单个版本。
+- `--update-id <id>`：按 Expo Update ID 筛选。
+- `--limit <number>`：每页的报告数，默认为 20，上限为 100。
+- `--after <cursor>`：上一次运行返回的 `endCursor`。
+
+未指定反馈 ID 时，`--all-reports` 或任何报告筛选器会列出所有符合条件的报告。报告筛选器有 `--has-message`、`--has-rating`、`--rating`、`--rating-scale`、`--status`、`--session-id` 和 `--attribute`。单独使用 `--app-version` 等其他筛选器时，仍只显示概览。
+
+使用 `--limit` 和 `--after` 需要同时提供反馈 ID、`--all-reports` 或报告筛选器。可将列表中的报告 ID 用于 `observe:feedback:view` 和 `observe:feedback:set-status`。
+
+## `eas observe:feedback:view`
+
+通过 ID 显示一条反馈报告，包括完整消息、评分、状态与备注、设备与应用详情，以及应用添加的属性。
+
+<Terminal cmd={['$ eas observe:feedback:view <report-id>']} />
+
+报告 ID 是必填的位置参数。如果报告含会话 ID，输出结尾会给出可查看该会话时间线的 `eas observe:session` 命令。
+
+## `eas observe:feedback:set-status`
+
+设定某条反馈报告的状态，行为与控制台一致。`new` 表示尚未处理，`reviewed` 表示已查看并有待后续处理，`done` 表示已处理。`reviewed` 和 `done` 会记录操作人与操作时间。
+
+<Terminal
+  cmd={[
+    '# Mark a report as done, with notes',
+    '$ eas observe:feedback:set-status <report-id> done --notes "Fixed in 1.2.0"',
+    '',
+    '# Move a report back to new',
+    '$ eas observe:feedback:set-status <report-id> new',
+  ]}
+/>
+
+报告 ID 和状态是必填的位置参数。
+
+命令标志：
+
+- `--notes <text>`：为 `reviewed` 或 `done` 添加备注，最多 2048 个字符。传入 `""` 可删除之前的备注，省略该选项可保留原备注。
+
+将状态改回 `new` 会清除备注以及上一次修改状态的操作人和操作时间。运行命令需要 Developer 或更高角色，并须以用户身份登录。机器人用户无法运行。
+
 ## `eas observe:event`
 
 根据 ID 显示单条指标样本、事件或错误。
@@ -290,6 +366,20 @@ AI 智能体可通过 [Expo Model Context Protocol（MCP）服务器](/eas/obser
 
 <Terminal cmd={['$ eas observe:metrics-summary --metric update_download --days 7']} />
 
+**对新收到的用户反馈分类：**
+
+<Terminal
+  cmd={[
+    '$ eas observe:feedback --all-reports --status new',
+    '',
+    '# Then read one of the reports returned above and mark it as reviewed',
+    '$ eas observe:feedback:view <report-id>',
+    '$ eas observe:feedback:set-status <report-id> reviewed --notes "Planned for 1.3.0"',
+  ]}
+/>
+
 **根据指标控制脚本或 CI 任务：**
 
 <Terminal cmd={['$ eas observe:metrics-summary --metric tti --json --non-interactive']} />
+
+在 [Expo Workflows](/eas/workflows/introduction/) 作业中已经提供 `EXPO_TOKEN`，无需登录。将 [`permissions`](/eas/workflows/syntax/#permissions) 设为 `role: runner`，让作业只获得 `eas observe` 命令所需的权限。在其他 CI 服务中，可创建 Runner 角色的[机器人用户](/accounts/programmatic-access/#robot-users-and-access-tokens)，再将其访问令牌设为 `EXPO_TOKEN` 环境变量。
